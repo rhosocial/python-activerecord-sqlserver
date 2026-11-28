@@ -24,7 +24,7 @@ def _convert_to_expression(
     if isinstance(expr, bases.BaseExpression):
         return expr
     elif handle_numeric_literals and isinstance(expr, (int, float)):
-        return core.Literal(dialect, expr)
+        return core.Parameter(dialect, expr)
     else:
         return core.Column(dialect, expr)
 
@@ -62,7 +62,7 @@ def try_cast(
 ) -> "core.FunctionCall":
     """Creates a TRY_CAST function call (SQL Server 2012+)."""
     expr = _convert_to_expression(dialect, expression)
-    type_expr = core.Literal(dialect, data_type)
+    type_expr = core.Parameter(dialect, data_type)
     
     return core.FunctionCall(dialect, "TRY_CAST", [expr, type_expr])
 
@@ -74,12 +74,12 @@ def try_convert(
     style: Optional[int] = None,
 ) -> "core.FunctionCall":
     """Creates a TRY_CONVERT function call (SQL Server 2012+)."""
-    type_expr = core.Literal(dialect, data_type)
+    type_expr = core.Parameter(dialect, data_type)
     expr = _convert_to_expression(dialect, expression)
     args = [type_expr, expr]
     
     if style is not None:
-        args.append(core.Literal(dialect, style))
+        args.append(core.Parameter(dialect, style))
     
     return core.FunctionCall(dialect, "TRY_CONVERT", args)
 
@@ -92,11 +92,11 @@ def try_parse(
 ) -> "core.FunctionCall":
     """Creates a TRY_PARSE function call (SQL Server 2012+)."""
     expr = _convert_to_expression(dialect, expression)
-    type_expr = core.Literal(dialect, data_type)
+    type_expr = core.Parameter(dialect, data_type)
     args = [expr, type_expr]
     
     if culture:
-        culture_expr = core.Literal(dialect, culture)
+        culture_expr = core.Parameter(dialect, culture)
         args.append(culture_expr)
     
     return core.FunctionCall(dialect, "TRY_PARSE", args)

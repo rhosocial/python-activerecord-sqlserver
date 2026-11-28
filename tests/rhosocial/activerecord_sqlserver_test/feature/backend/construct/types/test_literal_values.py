@@ -1,7 +1,7 @@
 # tests/rhosocial/activerecord_sqlserver_test/feature/backend/construct/types/test_literal_values.py
 """The value literals on SQL Server: bindings and spellings.
 
-One ``Literal`` class carries every value now, and the only question it owns
+One ``Parameter`` class carries every value now, and the only question it owns
 is how the value reaches SQL: bound (``inline=False``, the data-position
 default -- a placeholder plus the host value handed to pyodbc untouched,
 because bytes, ``uuid.UUID``, ``bool`` and ``timedelta`` are all natively
@@ -33,7 +33,7 @@ import uuid as uuid_module
 
 import pytest
 
-from rhosocial.activerecord.backend.expression.core import Literal
+from rhosocial.activerecord.backend.expression.core import Parameter
 from rhosocial.activerecord.backend.impl.sqlserver.dialect import SQLServerDialect
 from rhosocial.activerecord.backend.impl.sqlserver.mixins.literal import (
     SQLServerLiteralValueMixin,
@@ -89,7 +89,7 @@ class TestDataPositionBindsTheHostValue:
     )
     def test_the_value_binds_untouched(self, value):
         dialect = SQLServerDialect(version=(16, 0, 0))
-        assert Literal(dialect, value).to_sql() == ("?", (value,))
+        assert Parameter(dialect, value).to_sql() == ("?", (value,))
 
 
 class TestInlinePositionSpellings:
@@ -98,34 +98,34 @@ class TestInlinePositionSpellings:
     def test_boolean_is_numeric(self):
         """T-SQL has no TRUE/FALSE keywords; BIT takes 1/0 (see the mixin)."""
         dialect = SQLServerDialect(version=(16, 0, 0))
-        assert Literal(dialect, True, inline=True).to_sql() == ("1", ())
-        assert Literal(dialect, False, inline=True).to_sql() == ("0", ())
+        assert Parameter(dialect, True, inline=True).to_sql() == ("1", ())
+        assert Parameter(dialect, False, inline=True).to_sql() == ("0", ())
 
     def test_binary_is_an_unquoted_hex_constant(self):
         dialect = SQLServerDialect(version=(16, 0, 0))
-        assert Literal(dialect, b"\x01\x02", inline=True).to_sql() == ("0x0102", ())
+        assert Parameter(dialect, b"\x01\x02", inline=True).to_sql() == ("0x0102", ())
 
     def test_binary_accepts_a_bytearray(self):
         dialect = SQLServerDialect(version=(16, 0, 0))
         assert (
-            Literal(dialect, bytearray(b"\xff\x00"), inline=True).to_sql()
+            Parameter(dialect, bytearray(b"\xff\x00"), inline=True).to_sql()
             == ("0xFF00", ())
         )
 
     def test_uuid_is_the_quoted_canonical_text(self):
         dialect = SQLServerDialect(version=(16, 0, 0))
         value = uuid_module.UUID(UUID_TEXT)
-        assert Literal(dialect, value, inline=True).to_sql() == (f"'{UUID_TEXT}'", ())
+        assert Parameter(dialect, value, inline=True).to_sql() == (f"'{UUID_TEXT}'", ())
 
     def test_tier_one_kinds_keep_the_base_spelling(self):
         """The portable scalars fall through to the base implementation."""
         dialect = SQLServerDialect(version=(16, 0, 0))
         assert (
-            Literal(dialect, datetime.date(2026, 10, 17), inline=True).to_sql()
+            Parameter(dialect, datetime.date(2026, 10, 17), inline=True).to_sql()
             == ("'2026-10-17'", ())
         )
-        assert Literal(dialect, "it's", inline=True).to_sql() == ("'it''s'", ())
-        assert Literal(dialect, 42, inline=True).to_sql() == ("42", ())
+        assert Parameter(dialect, "it's", inline=True).to_sql() == ("'it''s'", ())
+        assert Parameter(dialect, 42, inline=True).to_sql() == ("42", ())
 
     def test_interval_refuses_explicitly(self):
         """No interval literal exists in T-SQL; the refusal names the type.
@@ -136,4 +136,4 @@ class TestInlinePositionSpellings:
         """
         dialect = SQLServerDialect(version=(16, 0, 0))
         with pytest.raises(TypeError, match="timedelta"):
-            Literal(dialect, datetime.timedelta(days=1), inline=True).to_sql()
+            Parameter(dialect, datetime.timedelta(days=1), inline=True).to_sql()

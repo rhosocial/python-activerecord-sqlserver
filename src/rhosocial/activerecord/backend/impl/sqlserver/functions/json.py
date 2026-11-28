@@ -23,7 +23,7 @@ def _convert_to_expression(
     if isinstance(expr, bases.BaseExpression):
         return expr
     elif handle_numeric_literals and isinstance(expr, (int, float)):
-        return core.Literal(dialect, expr)
+        return core.Parameter(dialect, expr)
     else:
         return core.Column(dialect, expr)
 
@@ -35,7 +35,7 @@ def json_value(
 ) -> "core.FunctionCall":
     """Creates a JSON_VALUE function call."""
     json_expr = _convert_to_expression(dialect, json_doc)
-    path_literal = core.Literal(dialect, path)
+    path_literal = core.Parameter(dialect, path)
     return core.FunctionCall(dialect, "JSON_VALUE", [json_expr, path_literal])
 
 
@@ -46,7 +46,7 @@ def json_query(
 ) -> "core.FunctionCall":
     """Creates a JSON_QUERY function call."""
     json_expr = _convert_to_expression(dialect, json_doc)
-    path_literal = core.Literal(dialect, path)
+    path_literal = core.Parameter(dialect, path)
     return core.FunctionCall(dialect, "JSON_QUERY", [json_expr, path_literal])
 
 
@@ -66,7 +66,7 @@ def json_object(
     """Creates a JSON_OBJECT function call (SQL Server 2022+)."""
     args = []
     for key, value in pairs.items():
-        key_literal = core.Literal(dialect, key)
+        key_literal = core.Parameter(dialect, key)
         value_expr = _convert_to_expression(dialect, value)
         args.extend([key_literal, value_expr])
     return core.FunctionCall(dialect, "JSON_OBJECT", args)
@@ -88,7 +88,7 @@ def json_path_exists(
 ) -> "core.FunctionCall":
     """Creates a JSON_PATH_EXISTS function call (SQL Server 2022+)."""
     json_expr = _convert_to_expression(dialect, json_doc)
-    path_literal = core.Literal(dialect, path)
+    path_literal = core.Parameter(dialect, path)
     return core.FunctionCall(dialect, "JSON_PATH_EXISTS", [json_expr, path_literal])
 
 
@@ -103,7 +103,7 @@ def json_extract(
     already unquoted.
     """
     json_expr = _convert_to_expression(dialect, json_doc)
-    path_literal = core.Literal(dialect, path)
+    path_literal = core.Parameter(dialect, path)
     return core.FunctionCall(dialect, "JSON_VALUE", [json_expr, path_literal])
 
 
@@ -194,12 +194,12 @@ def json_set(
     """Creates a JSON_MODIFY function call (SQL Server equivalent of JSON_SET)."""
     args = [
         _convert_to_expression(dialect, json_doc),
-        core.Literal(dialect, path),
+        core.Parameter(dialect, path),
         _convert_to_expression(dialect, value),
     ]
     if path_value_pairs:
         for p, v in path_value_pairs:
-            args.append(core.Literal(dialect, p))
+            args.append(core.Parameter(dialect, p))
             args.append(_convert_to_expression(dialect, v))
     return core.FunctionCall(dialect, "JSON_MODIFY", args)
 
@@ -214,10 +214,10 @@ def json_remove(
 
     SQL Server removes a property by setting it to NULL via JSON_MODIFY.
     """
-    args = [_convert_to_expression(dialect, json_doc), core.Literal(dialect, path)]
+    args = [_convert_to_expression(dialect, json_doc), core.Parameter(dialect, path)]
     if paths:
         for p in paths:
-            args.append(core.Literal(dialect, p))
+            args.append(core.Parameter(dialect, p))
     return core.FunctionCall(dialect, "JSON_MODIFY", args)
 
 

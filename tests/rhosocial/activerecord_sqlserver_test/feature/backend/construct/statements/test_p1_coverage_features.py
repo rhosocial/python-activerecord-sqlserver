@@ -225,10 +225,10 @@ class TestTablesampleAndSelectInto:
         assert params == ()
 
     def test_select_into_with_where(self, dialect):
-        from rhosocial.activerecord.backend.expression import Column, Literal
+        from rhosocial.activerecord.backend.expression import Column, Parameter
         from rhosocial.activerecord.backend.expression.predicates import ComparisonPredicate
 
-        where = ComparisonPredicate(dialect, ">", Column(dialect, "id"), Literal(dialect, 5))
+        where = ComparisonPredicate(dialect, ">", Column(dialect, "id"), Parameter(dialect, 5))
         query = _make_query(dialect, where=where, select_into_table="new_table")
         sql, params = dialect.format_select_into_statement(query)
         assert sql == "SELECT [a], [b] INTO [new_table] FROM [t] WHERE [id] > ?"

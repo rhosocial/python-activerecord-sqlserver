@@ -23,7 +23,7 @@ def _convert_to_expression(
     if isinstance(expr, bases.BaseExpression):
         return expr
     elif handle_numeric_literals and isinstance(expr, (int, float)):
-        return core.Literal(dialect, expr)
+        return core.Parameter(dialect, expr)
     else:
         return core.Column(dialect, expr)
 
@@ -36,7 +36,7 @@ def round_(
     """Creates a ROUND function call."""
     args = [_convert_to_expression(dialect, value)]
     if digits is not None:
-        args.append(core.Literal(dialect, digits))
+        args.append(core.Parameter(dialect, digits))
     return core.FunctionCall(dialect, "ROUND", args)
 
 
@@ -111,5 +111,5 @@ def trunc(
     """Creates a TRUNC function call (approximation; SQL Server has no TRUNC)."""
     args = [_convert_to_expression(dialect, value)]
     if digits is not None:
-        args.append(core.Literal(dialect, digits))
+        args.append(core.Parameter(dialect, digits))
     return core.FunctionCall(dialect, "TRUNC", args)

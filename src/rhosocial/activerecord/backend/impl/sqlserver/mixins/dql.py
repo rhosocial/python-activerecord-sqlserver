@@ -8,7 +8,7 @@ if TYPE_CHECKING:
     from rhosocial.activerecord.backend.expression.query_parts import LimitOffsetClause
 
 from rhosocial.activerecord.backend.expression import (
-    Literal,
+    Parameter,
     OrderByClause,
     Subquery,
 )
@@ -108,7 +108,7 @@ class SQLServerDQLMixin:
             expressions=[
                 (
                     Subquery(
-                        self, QueryStatement(self, select=[Literal(self, None)])
+                        self, QueryStatement(self, select=[Parameter(self, None)])
                     ),
                     "ASC",
                 )

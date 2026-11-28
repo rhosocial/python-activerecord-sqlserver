@@ -87,13 +87,13 @@ class TestDialectDML:
         from rhosocial.activerecord.backend.expression import (
             InsertStatement, ValuesSource, ReturningClause, Column,
         )
-        from rhosocial.activerecord.backend.expression.core import Literal
+        from rhosocial.activerecord.backend.expression.core import Parameter
         from rhosocial.activerecord.backend.expression.objects import Table
         insert = InsertStatement(
             dialect=dialect,
             into=Table(dialect, "users"),
             columns=["name"],
-            source=ValuesSource(dialect, [[Literal(dialect, "Alice")]]),
+            source=ValuesSource(dialect, [[Parameter(dialect, "Alice")]]),
             returning=ReturningClause(dialect, [Column(dialect, "id")]),
         )
 
@@ -121,12 +121,12 @@ class TestDialectDML:
         from rhosocial.activerecord.backend.expression import (
             UpdateStatement, ReturningClause, Column,
         )
-        from rhosocial.activerecord.backend.expression.core import Literal
+        from rhosocial.activerecord.backend.expression.core import Parameter
         from rhosocial.activerecord.backend.expression.objects import Table
         update = UpdateStatement(
             dialect=dialect,
             table=Table(dialect, "users"),
-            assignments={"name": Literal(dialect, "Bob")},
+            assignments={"name": Parameter(dialect, "Bob")},
             returning=ReturningClause(dialect, [Column(dialect, "id")]),
         )
 
@@ -158,15 +158,15 @@ class TestDialectDML:
             ValuesSource,
         )
         from rhosocial.activerecord.backend.expression.objects import Table
-        from rhosocial.activerecord.backend.expression.core import Literal
+        from rhosocial.activerecord.backend.expression.core import Parameter
 
         insert = InsertStatement(
             dialect=dialect,
             into=Table(dialect, "users"),
             columns=["name"],
             source=ValuesSource(dialect, [
-                [Literal(dialect, "A")],
-                [Literal(dialect, "B")],
+                [Parameter(dialect, "A")],
+                [Parameter(dialect, "B")],
             ]),
         )
 
@@ -352,7 +352,7 @@ class TestDialectLateral:
         what ``LateralExpression.to_sql()`` passes, and the previous signature
         made every LateralExpression on SQL Server raise TypeError.
         """
-        from rhosocial.activerecord.backend.expression.core import Literal, Subquery
+        from rhosocial.activerecord.backend.expression.core import Parameter, Subquery
         from rhosocial.activerecord.backend.expression.objects import Table
         from rhosocial.activerecord.backend.expression.query_sources import (
             LateralExpression,
@@ -362,7 +362,7 @@ class TestDialectLateral:
         )
 
         query = QueryStatement(
-            dialect, select=[Literal(dialect, 1)], from_=Table(dialect, "items")
+            dialect, select=[Parameter(dialect, 1)], from_=Table(dialect, "items")
         )
         return LateralExpression(
             dialect, Subquery(dialect, query), join_type=join_type, alias="i"

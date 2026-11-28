@@ -15,7 +15,7 @@ import pytest
 
 from rhosocial.activerecord.backend.dialect.partition_capability import PartitionCapability
 from rhosocial.activerecord.backend.expression import Column as ExprColumn
-from rhosocial.activerecord.backend.expression import Literal
+from rhosocial.activerecord.backend.expression import Parameter
 from rhosocial.activerecord.backend.expression.objects import Table as TableObject
 from rhosocial.activerecord.backend.expression.predicates import ComparisonPredicate
 from rhosocial.activerecord.backend.expression.statements import (
@@ -502,7 +502,7 @@ class TestEnrichedChangePointContext:
                 TableCheckConstraint(
                     dialect,
                     ComparisonPredicate(
-                        dialect, ">", ExprColumn(dialect, "age"), Literal(dialect, 18, inline=True)
+                        dialect, ">", ExprColumn(dialect, "age"), Parameter(dialect, 18, inline=True)
                     ),
                 ),
                 "CHECK ([age] > 18)",
@@ -567,7 +567,7 @@ class TestEnrichedChangePointContext:
                 branch=TableCheckConstraint(
                     dialect,
                     ComparisonPredicate(
-                        dialect, ">", ExprColumn(dialect, "age"), Literal(dialect, 18, inline=True)
+                        dialect, ">", ExprColumn(dialect, "age"), Parameter(dialect, 18, inline=True)
                     ),
                 ),
                 name="c1",

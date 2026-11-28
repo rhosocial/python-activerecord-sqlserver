@@ -68,7 +68,7 @@ def main():
     # SECTION: Business Logic (the pattern to learn)
     # ============================================================
     from rhosocial.activerecord.backend.expression import InsertStatement, ValuesSource
-    from rhosocial.activerecord.backend.expression.core import Literal
+    from rhosocial.activerecord.backend.expression.core import Parameter
 
     # Prepare batch data
     users = [
@@ -84,7 +84,7 @@ def main():
         columns=['name', 'email'],
         source=ValuesSource(
             dialect,
-            [[Literal(dialect, name), Literal(dialect, email)] for name, email in users],
+            [[Parameter(dialect, name), Parameter(dialect, email)] for name, email in users],
         ),
     )
 

@@ -38,7 +38,7 @@ def main():
         InsertStatement,
         ValuesSource,
     )
-    from rhosocial.activerecord.backend.expression.core import Literal
+    from rhosocial.activerecord.backend.expression.core import Parameter
     from rhosocial.activerecord.backend.expression.objects import Table
     from rhosocial.activerecord.backend.expression.statements import (
         ColumnDefinition,
@@ -102,7 +102,7 @@ def main():
             dialect=dialect,
             into=Table(dialect, 'join_users'),
             columns=['name'],
-            source=ValuesSource(dialect, [[Literal(dialect, v) for v in user]]),
+            source=ValuesSource(dialect, [[Parameter(dialect, v) for v in user]]),
         )
         sql, params = insert_expr.to_sql()
         backend.execute(sql, params)
@@ -117,7 +117,7 @@ def main():
             dialect=dialect,
             into=Table(dialect, 'join_orders'),
             columns=['user_id', 'amount'],
-            source=ValuesSource(dialect, [[Literal(dialect, v) for v in row]]),
+            source=ValuesSource(dialect, [[Parameter(dialect, v) for v in row]]),
         )
         sql, params = insert_expr.to_sql()
         backend.execute(sql, params)

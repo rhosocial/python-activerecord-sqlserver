@@ -23,7 +23,7 @@ def _convert_to_expression(
     if isinstance(expr, bases.BaseExpression):
         return expr
     elif handle_numeric_literals and isinstance(expr, (int, float)):
-        return core.Literal(dialect, expr)
+        return core.Parameter(dialect, expr)
     else:
         return core.Column(dialect, expr)
 
@@ -37,7 +37,7 @@ def string_agg(
 ) -> "core.FunctionCall":
     """Creates a STRING_AGG function call (SQL Server 2017+)."""
     expr = _convert_to_expression(dialect, expression)
-    sep = core.Literal(dialect, separator)
+    sep = core.Parameter(dialect, separator)
     
     args = [expr, sep]
     
@@ -55,7 +55,7 @@ def concat_ws(
     *expressions: Any,
 ) -> "core.FunctionCall":
     """Creates a CONCAT_WS function call (SQL Server 2017+)."""
-    sep = core.Literal(dialect, separator)
+    sep = core.Parameter(dialect, separator)
     args = [sep]
     args.extend(_convert_to_expression(dialect, e) for e in expressions)
     return core.FunctionCall(dialect, "CONCAT_WS", args)
@@ -77,7 +77,7 @@ def trim(
     expr = _convert_to_expression(dialect, expression)
 
     if characters:
-        char_literal = core.Literal(dialect, characters)
+        char_literal = core.Parameter(dialect, characters)
         return TrimExpression(dialect, expr, char_literal)
 
     return TrimExpression(dialect, expr)
@@ -91,11 +91,11 @@ def format(
 ) -> "core.FunctionCall":
     """Creates a FORMAT function call."""
     val_expr = _convert_to_expression(dialect, value)
-    fmt = core.Literal(dialect, format)
+    fmt = core.Parameter(dialect, format)
     args = [val_expr, fmt]
     
     if culture:
-        culture_expr = core.Literal(dialect, culture)
+        culture_expr = core.Parameter(dialect, culture)
         args.append(culture_expr)
     
     return core.FunctionCall(dialect, "FORMAT", args)
@@ -109,11 +109,11 @@ def string_split(
 ) -> "core.FunctionCall":
     """Creates a STRING_SPLIT function call (SQL Server 2016+)."""
     str_expr = _convert_to_expression(dialect, string)
-    sep = core.Literal(dialect, separator)
+    sep = core.Parameter(dialect, separator)
     args = [str_expr, sep]
     
     if enable_ordinal and dialect.version >= (14, 0, 1):
-        ordinal = core.Literal(dialect, True)
+        ordinal = core.Parameter(dialect, True)
         args.append(ordinal)
     
     return core.FunctionCall(dialect, "STRING_SPLIT", args)
@@ -170,5 +170,5 @@ def match_against(
     return core.FunctionCall(
         dialect,
         "CONTAINS",
-        [_convert_to_expression(dialect, column), core.Literal(dialect, search_string)],
+        [_convert_to_expression(dialect, column), core.Parameter(dialect, search_string)],
     )

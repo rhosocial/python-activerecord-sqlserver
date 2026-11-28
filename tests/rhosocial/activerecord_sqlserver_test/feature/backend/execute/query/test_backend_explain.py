@@ -6,7 +6,7 @@ from rhosocial.activerecord.backend.expression import (
     QueryStatement,
     AllColumnsWildcard,
     Column,
-    Literal,
+    Parameter,
     WhereClause,
 )
 from rhosocial.activerecord.backend.expression.objects import Table

@@ -60,9 +60,9 @@ def literal(dialect: "SQLDialectBase", value: Any, inline: bool = False):
     those are part of what the query asks, not data it carries, and the
     callers' parameter tuples are a contract this refactor does not move.
     """
-    from rhosocial.activerecord.backend.expression import Literal
+    from rhosocial.activerecord.backend.expression import Parameter
 
-    return Literal(dialect, value, inline=inline)
+    return Parameter(dialect, value, inline=inline)
 
 
 def relation(

@@ -27,7 +27,7 @@ def main():
         WhereClause,
     )
     from rhosocial.activerecord.backend.expression.objects import Table
-    from rhosocial.activerecord.backend.expression.core import Column, Literal
+    from rhosocial.activerecord.backend.expression.core import Column, Parameter
     from rhosocial.activerecord.backend.expression.predicates import ComparisonPredicate
     from rhosocial.activerecord.backend.expression.statements import (
         ColumnConstraint,
@@ -126,8 +126,8 @@ def main():
         source=ValuesSource(
             dialect,
             [
-                [Literal(dialect, 'Alice'), Literal(dialect, 'active')],
-                [Literal(dialect, 'Bob'), Literal(dialect, 'inactive')],
+                [Parameter(dialect, 'Alice'), Parameter(dialect, 'active')],
+                [Parameter(dialect, 'Bob'), Parameter(dialect, 'inactive')],
             ],
         ),
     )
@@ -151,7 +151,7 @@ def main():
                 dialect,
                 '=',
                 Column(dialect, 'status'),
-                Literal(dialect, 'active'),
+                Parameter(dialect, 'active'),
             ),
         ),
     )
@@ -188,8 +188,8 @@ def main():
             condition=LogicalPredicate(
                 dialect,
                 'AND',
-                ComparisonPredicate(dialect, '=', Column(dialect, 'id'), Literal(dialect, 1)),
-                ComparisonPredicate(dialect, '=', Column(dialect, 'status'), Literal(dialect, 'active')),
+                ComparisonPredicate(dialect, '=', Column(dialect, 'id'), Parameter(dialect, 1)),
+                ComparisonPredicate(dialect, '=', Column(dialect, 'status'), Parameter(dialect, 'active')),
             ),
         ),
     )
@@ -209,7 +209,7 @@ def main():
             dialect=dialect,
             into=Table(dialect, 'quickstart_logs'),
             columns=['message'],
-            source=ValuesSource(dialect, [[Literal(dialect, 'quickstart transaction')]]),
+            source=ValuesSource(dialect, [[Parameter(dialect, 'quickstart transaction')]]),
         )
         execute_expression(insert_log)
 

@@ -13,7 +13,7 @@ import pytest
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.expression import (
     Column,
-    Literal,
+    Parameter,
     QueryStatement,
     seconds_between,
 )
@@ -53,8 +53,8 @@ class TestSecondsBetweenSqlText:
     def test_literal_params_follow_sql_order(self, dialect):
         expr = seconds_between(
             dialect,
-            Literal(dialect, "2026-01-01 00:00:00"),
-            Literal(dialect, "2026-01-02 00:00:00"),
+            Parameter(dialect, "2026-01-01 00:00:00"),
+            Parameter(dialect, "2026-01-02 00:00:00"),
         )
 
         sql, params = expr.to_sql()
@@ -82,8 +82,8 @@ class TestSecondsBetweenSqlText:
     def test_alias_keeps_bind_order(self, dialect):
         expr = seconds_between(
             dialect,
-            Literal(dialect, "2026-01-01 00:00:00"),
-            Literal(dialect, "2026-01-02 00:00:00"),
+            Parameter(dialect, "2026-01-01 00:00:00"),
+            Parameter(dialect, "2026-01-02 00:00:00"),
         ).as_("elapsed")
 
         sql, params = expr.to_sql()
@@ -154,8 +154,8 @@ def _elapsed(backend, start: str, end: str) -> float:
     dialect = backend.dialect
     expr = seconds_between(
         dialect,
-        Literal(dialect, start),
-        Literal(dialect, end),
+        Parameter(dialect, start),
+        Parameter(dialect, end),
     )
     query = QueryStatement(dialect, select=[expr.as_("seconds")])
     sql, params = query.to_sql()

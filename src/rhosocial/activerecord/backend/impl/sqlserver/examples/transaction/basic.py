@@ -68,7 +68,7 @@ def main():
     # SECTION: Business Logic (the pattern to learn)
     # ============================================================
     from rhosocial.activerecord.backend.expression import InsertStatement, ValuesSource
-    from rhosocial.activerecord.backend.expression.core import Literal
+    from rhosocial.activerecord.backend.expression.core import Parameter
 
     # Use transaction context manager for automatic commit/rollback
     # If an exception occurs, the transaction is automatically rolled back
@@ -77,7 +77,7 @@ def main():
             dialect=dialect,
             into=Table(dialect, 'txn_users'),
             columns=['name'],
-            source=ValuesSource(dialect, [[Literal(dialect, 'Alice')]]),
+            source=ValuesSource(dialect, [[Parameter(dialect, 'Alice')]]),
         )
         sql, params = insert_expr.to_sql()
         backend.execute(sql, params)
@@ -86,7 +86,7 @@ def main():
             dialect=dialect,
             into=Table(dialect, 'txn_users'),
             columns=['name'],
-            source=ValuesSource(dialect, [[Literal(dialect, 'Bob')]]),
+            source=ValuesSource(dialect, [[Parameter(dialect, 'Bob')]]),
         )
         sql, params = insert_expr2.to_sql()
         backend.execute(sql, params)

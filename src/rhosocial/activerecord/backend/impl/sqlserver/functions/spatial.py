@@ -28,7 +28,7 @@ def _convert_to_expression(
     if isinstance(expr, bases.BaseExpression):
         return expr
     elif handle_numeric_literals and isinstance(expr, (int, float)):
-        return core.Literal(dialect, expr)
+        return core.Parameter(dialect, expr)
     else:
         return core.Column(dialect, expr)
 
@@ -41,7 +41,7 @@ def st_geom_from_text(
     """Creates a ST_GeomFromText function call (SQL Server 2008+)."""
     args = [_convert_to_expression(dialect, wkt)]
     if srid is not None:
-        args.append(core.Literal(dialect, srid))
+        args.append(core.Parameter(dialect, srid))
     return core.FunctionCall(dialect, "ST_GeomFromText", args)
 
 
@@ -53,7 +53,7 @@ def st_geom_from_wkb(
     """Creates a ST_GeomFromWKB function call (SQL Server 2008+)."""
     args = [_convert_to_expression(dialect, wkb)]
     if srid is not None:
-        args.append(core.Literal(dialect, srid))
+        args.append(core.Parameter(dialect, srid))
     return core.FunctionCall(dialect, "ST_GeomFromWKB", args)
 
 

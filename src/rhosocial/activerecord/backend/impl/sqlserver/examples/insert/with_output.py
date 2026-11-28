@@ -74,13 +74,13 @@ def main():
         ReturningClause,
         Column,
     )
-    from rhosocial.activerecord.backend.expression.core import Literal
+    from rhosocial.activerecord.backend.expression.core import Parameter
 
     # SQL Server uses 'returning' attribute which dialect converts to OUTPUT clause
     insert_expr = InsertStatement(
         dialect=dialect,
         into=Table(dialect, 'output_users'),
-        source=ValuesSource(dialect, [[Literal(dialect, 'Alice')]]),
+        source=ValuesSource(dialect, [[Parameter(dialect, 'Alice')]]),
         columns=['name'],
         returning=ReturningClause(dialect, [Column(dialect, 'id')]),
     )

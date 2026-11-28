@@ -15,7 +15,7 @@ import pytest
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.expression import (
     Column,
-    Literal,
+    Parameter,
     StringColumn,
     UUIDCastFunction,
     UUIDConstantExpression,
@@ -77,7 +77,7 @@ def test_constants_are_cast_literals(which, expected):
 
 def test_cast_uses_the_t_sql_form():
     dialect = _dialect()
-    expr = UUIDCastFunction(dialect, Literal(dialect, "not-a-uuid"))
+    expr = UUIDCastFunction(dialect, Parameter(dialect, "not-a-uuid"))
     assert expr.to_sql() == ("CAST(? AS UNIQUEIDENTIFIER)", ("not-a-uuid",))
 
 

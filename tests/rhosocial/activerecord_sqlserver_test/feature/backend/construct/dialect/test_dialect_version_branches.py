@@ -425,7 +425,7 @@ class TestRenderingSnapshots:
         assert d.render_top_n_clause(5, percentage=True) == ("TOP 5 PERCENT", ())
 
     def test_lateral_renders_as_apply(self):
-        from rhosocial.activerecord.backend.expression.core import Literal, Subquery
+        from rhosocial.activerecord.backend.expression.core import Parameter, Subquery
         from rhosocial.activerecord.backend.expression.objects import Table
         from rhosocial.activerecord.backend.expression.query_sources import (
             LateralExpression,
@@ -440,7 +440,7 @@ class TestRenderingSnapshots:
             # The formatter takes the LateralExpression node, which is what
             # to_sql() passes; it no longer takes the node's pieces.
             query = QueryStatement(
-                d, select=[Literal(d, 1)], from_=Table(d, "items")
+                d, select=[Parameter(d, 1)], from_=Table(d, "items")
             )
             return LateralExpression(
                 d, Subquery(d, query), join_type=join_type, alias="x"

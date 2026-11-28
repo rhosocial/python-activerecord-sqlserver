@@ -230,14 +230,13 @@ class SQLServerRenameTypeStatement(BaseExpression):
         self.schema_name = schema_name
 
 
-# No registration block here. The kinds these classes declare are discovered
-# from this package by ``backend_registry()`` (``..registry``), whose frozen
-# table is what ``SQLServerDialect.artifact_registry()`` hands the artifact
-# reader. Writing into a process-global table would make what a reader can
-# resolve depend on import order. The nullability enum needs no registration
-# of its own: an artifact carries only JSON scalars, and this package normalises
-# the enum to a bool at construction (see _normalise_nullability), so no member
-# ever reaches the wire.
+# No registration block here. The kinds these classes declare are collected
+# from this package into ``SQLSERVER_EXPRESSIONS`` (``..expression_registry``),
+# and the published table is core's mapping merged with it. Writing into a
+# process-global table would make what a reader can resolve depend on import
+# order. The nullability enum needs no registration of its own: an artifact
+# carries a typed text value, and this package normalises the enum to a bool at
+# construction (see _normalise_nullability), so no member ever reaches the wire.
 
 
 __all__ = [

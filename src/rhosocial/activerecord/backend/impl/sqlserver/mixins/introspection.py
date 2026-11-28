@@ -1931,8 +1931,8 @@ class SQLServerIntrospectionMixin(SQLServerNodeBuilderMixin):
     def _data_profile_label(self, text: Optional[str], alias: str):
         """A constant label as a named select-list entry.
 
-        ``Literal`` is deliberately unaliasable -- a value has nothing to name
-        (see :class:`~...expression.core.Literal`) -- so the constant is cast
+        ``Parameter`` is deliberately unaliasable -- a value has nothing to name
+        (see :class:`~...expression.core.Parameter`) -- so the constant is cast
         to text, which is the smallest node in the tree that produces a named
         result. The cast is not there for its type: it is there so the label
         can be called ``source``, which is what the parser reads. The width is

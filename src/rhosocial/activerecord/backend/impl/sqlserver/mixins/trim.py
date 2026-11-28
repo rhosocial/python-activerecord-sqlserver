@@ -26,7 +26,7 @@ optional alias) is the default's.
 from typing import Tuple, TYPE_CHECKING
 
 if TYPE_CHECKING:  # pragma: no cover
-    from ...expression.advanced_functions import TrimExpression
+    from ....expression.advanced_functions import TrimExpression
 
 
 class SQLServerTrimMixin:

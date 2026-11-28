@@ -21,7 +21,7 @@ Two follow-ups the core has already landed and this backend owed:
 import pytest
 
 from rhosocial.activerecord.backend.expression import Column, TrimExpression
-from rhosocial.activerecord.backend.expression.core import FunctionCall, Literal
+from rhosocial.activerecord.backend.expression.core import FunctionCall, Parameter
 from rhosocial.activerecord.backend.expression.functions.datetime import (
     current_date,
     current_time,
@@ -125,7 +125,7 @@ class TestClassedNiladicSpellings:
     def test_a_precision_is_refused_rather_than_dropped(self, factory):
         """No T-SQL spelling takes a precision, so one is an explicit error."""
         with pytest.raises(UnsupportedFeatureError, match="precision"):
-            factory(DIALECT, precision=Literal(DIALECT, 3)).to_sql()
+            factory(DIALECT, precision=Parameter(DIALECT, 3)).to_sql()
 
 
 class TestClassedStringEntries:
@@ -198,6 +198,6 @@ class TestInsertBareValuesCells:
             dialect=DIALECT,
             into=Table(DIALECT, "t"),
             columns=["a"],
-            source=ValuesSource(DIALECT, [[Literal(DIALECT, 7)]]),
+            source=ValuesSource(DIALECT, [[Parameter(DIALECT, 7)]]),
         )
         assert insert.to_sql() == ("INSERT INTO [t] ([a]) VALUES (?)", (7,))

@@ -95,13 +95,13 @@ class TestOutputClauseExpression:
             Column,
         )
         from rhosocial.activerecord.backend.expression.objects import Table
-        from rhosocial.activerecord.backend.expression.core import Literal
+        from rhosocial.activerecord.backend.expression.core import Parameter
 
         insert = InsertStatement(
             dialect=dialect,
             into=Table(dialect, "users"),
             columns=["name"],
-            source=ValuesSource(dialect, [[Literal(dialect, "Alice")]]),
+            source=ValuesSource(dialect, [[Parameter(dialect, "Alice")]]),
             returning=ReturningClause(dialect, [Column(dialect, "id")]),
         )
 
@@ -119,13 +119,13 @@ class TestOutputClauseExpression:
             Column,
         )
         from rhosocial.activerecord.backend.expression.objects import Table
-        from rhosocial.activerecord.backend.expression.core import Literal
+        from rhosocial.activerecord.backend.expression.core import Parameter
 
         insert = InsertStatement(
             dialect=dialect,
             into=Table(dialect, "products"),
             columns=["name", "price"],
-            source=ValuesSource(dialect, [[Literal(dialect, "Widget"), Literal(dialect, 9.99)]]),
+            source=ValuesSource(dialect, [[Parameter(dialect, "Widget"), Parameter(dialect, 9.99)]]),
             returning=ReturningClause(dialect, [Column(dialect, "id"), Column(dialect, "created_at")]),
         )
 

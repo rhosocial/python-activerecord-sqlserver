@@ -23,7 +23,7 @@ def _convert_to_expression(
     if isinstance(expr, bases.BaseExpression):
         return expr
     elif handle_numeric_literals and isinstance(expr, (int, float)):
-        return core.Literal(dialect, expr)
+        return core.Parameter(dialect, expr)
     else:
         return core.Column(dialect, expr)
 
@@ -37,7 +37,7 @@ def eomonth(
     date_expr = _convert_to_expression(dialect, date)
     
     if month_offset is not None:
-        offset = core.Literal(dialect, month_offset)
+        offset = core.Parameter(dialect, month_offset)
         return core.FunctionCall(dialect, "EOMONTH", [date_expr, offset])
     
     return core.FunctionCall(dialect, "EOMONTH", [date_expr])
@@ -53,7 +53,7 @@ def datefromparts(
     return core.FunctionCall(
         dialect,
         "DATEFROMPARTS",
-        [core.Literal(dialect, year), core.Literal(dialect, month), core.Literal(dialect, day)],
+        [core.Parameter(dialect, year), core.Parameter(dialect, month), core.Parameter(dialect, day)],
     )
 
 
@@ -70,17 +70,17 @@ def datetime2fromparts(
 ) -> "core.FunctionCall":
     """Creates a DATETIME2FROMPARTS function call (SQL Server 2012+)."""
     args = [
-        core.Literal(dialect, year),
-        core.Literal(dialect, month),
-        core.Literal(dialect, day),
-        core.Literal(dialect, hour),
-        core.Literal(dialect, minute),
-        core.Literal(dialect, second),
-        core.Literal(dialect, fractions),
+        core.Parameter(dialect, year),
+        core.Parameter(dialect, month),
+        core.Parameter(dialect, day),
+        core.Parameter(dialect, hour),
+        core.Parameter(dialect, minute),
+        core.Parameter(dialect, second),
+        core.Parameter(dialect, fractions),
     ]
     
     if precision is not None:
-        args.append(core.Literal(dialect, precision))
+        args.append(core.Parameter(dialect, precision))
     
     return core.FunctionCall(dialect, "DATETIME2FROMPARTS", args)
 
@@ -95,14 +95,14 @@ def timefromparts(
 ) -> "core.FunctionCall":
     """Creates a TIMEFROMPARTS function call (SQL Server 2012+)."""
     args = [
-        core.Literal(dialect, hour),
-        core.Literal(dialect, minute),
-        core.Literal(dialect, second),
-        core.Literal(dialect, fractions),
+        core.Parameter(dialect, hour),
+        core.Parameter(dialect, minute),
+        core.Parameter(dialect, second),
+        core.Parameter(dialect, fractions),
     ]
     
     if precision is not None:
-        args.append(core.Literal(dialect, precision))
+        args.append(core.Parameter(dialect, precision))
     
     return core.FunctionCall(dialect, "TIMEFROMPARTS", args)
 
@@ -116,6 +116,6 @@ def datediff_big(
     """Creates a DATEDIFF_BIG function call (SQL Server 2016+)."""
     start_expr = _convert_to_expression(dialect, start_date)
     end_expr = _convert_to_expression(dialect, end_date)
-    part = core.Literal(dialect, datepart)
+    part = core.Parameter(dialect, datepart)
     
     return core.FunctionCall(dialect, "DATEDIFF_BIG", [part, start_expr, end_expr])

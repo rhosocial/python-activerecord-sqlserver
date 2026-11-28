@@ -23,7 +23,7 @@ connection*:
   the inner statement's parameters through unchanged.
 
 The statement being explained is always built with the expression system
-(``QueryStatement`` / ``Column`` / ``Literal`` / predicates / ``Table``), never
+(``QueryStatement`` / ``Column`` / ``Parameter`` / predicates / ``Table``), never
 from a hand-written SQL string. SQL text appears only as assertion expectations.
 All rendering assertions run against several explicit server versions so the
 output is proven version-invariant and no server probe ever happens.
@@ -40,7 +40,7 @@ from rhosocial.activerecord.backend.expression import (
     ExplainFormat,
     ExplainOptions,
     ExplainStatement,
-    Literal,
+    Parameter,
     LogicalPredicate,
     QueryStatement,
 )
@@ -85,9 +85,9 @@ def _build_query(dialect: SQLServerDialect) -> QueryStatement:
             condition=LogicalPredicate(
                 dialect,
                 "AND",
-                ComparisonPredicate(dialect, ">", Column(dialect, "price"), Literal(dialect, 100)),
+                ComparisonPredicate(dialect, ">", Column(dialect, "price"), Parameter(dialect, 100)),
                 ComparisonPredicate(
-                    dialect, "=", Column(dialect, "name"), Literal(dialect, "alice")
+                    dialect, "=", Column(dialect, "name"), Parameter(dialect, "alice")
                 ),
             ),
         ),

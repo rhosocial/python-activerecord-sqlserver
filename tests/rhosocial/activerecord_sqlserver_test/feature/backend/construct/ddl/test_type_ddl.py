@@ -10,14 +10,6 @@ from rhosocial.activerecord.backend.dialect.protocols import (
     CreateTypeSupport,
     DropTypeSupport,
 )
-from rhosocial.activerecord.backend.expression.serialization import (
-    deserialize,
-    deserialize_json,
-    deserialize_xml,
-    serialize,
-    serialize_json,
-    serialize_xml,
-)
 from rhosocial.activerecord.backend.expression.statements import (
     AlterTypeStatement,
     ColumnCheckConstraint,
@@ -620,41 +612,6 @@ def test_rename_type_uses_sp_rename():
         "N'new]name', N'USERDATATYPE'",
         (),
     )
-
-
-def test_type_expressions_resolve_through_the_dialects_registry():
-    """The backend's type nodes are discovered into the dialect's own table.
-
-    Writing an artifact needs no registry: the node reports its own kind.
-    Reading one resolves the kind through ``dialect.artifact_registry()``,
-    which this backend assembles from its expression package -- so the three
-    codec channels round-trip these backend-owned kinds without any caller
-    registering them into a process-global table.
-    """
-    dialect = SQLServerDialect(SQL_SERVER_2022)
-    expressions = (
-        SQLServerAliasTypeDefinition(dialect, IntegerType(dialect)),
-        SQLServerClrTypeDefinition(dialect, "assembly", "Class"),
-        SQLServerTableTypeDefinition(
-            dialect,
-            columns=[ColumnDefinition(dialect, "id", IntegerType(dialect))],
-        ),
-        SQLServerDropTypeExpression(dialect, Type(dialect, "type_name")),
-        SQLServerRenameTypeStatement(dialect, "old_name", "new_name"),
-    )
-    for expression in expressions:
-        # The kind whitelist is keyed by the kind derived from the class
-        # name; the dialect's registry is what resolves it.
-        kind = type(expression).kind()
-        assert dialect.artifact_registry().resolve_node(kind) is type(expression)
-        for encoder, decoder in (
-            (serialize, deserialize),
-            (serialize_json, deserialize_json),
-            (serialize_xml, deserialize_xml),
-        ):
-            restored = decoder(encoder(expression), dialect)
-            assert type(restored) is type(expression)
-            assert encoder(restored) == encoder(expression)
 
 
 def test_table_type_rejects_foreign_key_constraint():
