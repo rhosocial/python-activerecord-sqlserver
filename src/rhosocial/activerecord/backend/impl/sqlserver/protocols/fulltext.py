@@ -3,13 +3,13 @@
 
 The ``render_*`` half is the name-and-arguments convenience form; the
 ``format_*`` half is the per-node formatter every statement in
-``expression.fulltext`` dispatches through.
+``expression.statements.fulltext`` dispatches through.
 """
 
 from typing import TYPE_CHECKING, List, Protocol, Tuple, Optional, runtime_checkable
 
 if TYPE_CHECKING:
-    from ..expression.fulltext import (
+    from ..expression.statements.fulltext import (
         SQLServerCreateFullTextCatalogStatement,
         SQLServerCreateFullTextIndexStatement,
         SQLServerDropFullTextCatalogStatement,

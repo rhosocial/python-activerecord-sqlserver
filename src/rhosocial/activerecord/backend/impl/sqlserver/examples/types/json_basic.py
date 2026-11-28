@@ -68,7 +68,7 @@ def main():
     # SECTION: Business Logic (the pattern to learn)
     # ============================================================
     from rhosocial.activerecord.backend.expression import InsertStatement, ValuesSource
-    from rhosocial.activerecord.backend.expression.core import Parameter
+    from rhosocial.activerecord.backend.expression.value_types.parameter import Parameter
 
     # Insert JSON data as string literal
     # Note: SQL Server 2022+ supports JSON_OBJECT function

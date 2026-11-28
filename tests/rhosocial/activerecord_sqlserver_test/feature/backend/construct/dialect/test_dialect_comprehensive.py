@@ -87,7 +87,7 @@ class TestDialectDML:
         from rhosocial.activerecord.backend.expression import (
             InsertStatement, ValuesSource, ReturningClause, Column,
         )
-        from rhosocial.activerecord.backend.expression.core import Parameter
+        from rhosocial.activerecord.backend.expression.value_types.parameter import Parameter
         from rhosocial.activerecord.backend.expression.objects import Table
         insert = InsertStatement(
             dialect=dialect,
@@ -121,7 +121,7 @@ class TestDialectDML:
         from rhosocial.activerecord.backend.expression import (
             UpdateStatement, ReturningClause, Column,
         )
-        from rhosocial.activerecord.backend.expression.core import Parameter
+        from rhosocial.activerecord.backend.expression.value_types.parameter import Parameter
         from rhosocial.activerecord.backend.expression.objects import Table
         update = UpdateStatement(
             dialect=dialect,
@@ -158,7 +158,7 @@ class TestDialectDML:
             ValuesSource,
         )
         from rhosocial.activerecord.backend.expression.objects import Table
-        from rhosocial.activerecord.backend.expression.core import Parameter
+        from rhosocial.activerecord.backend.expression.value_types.parameter import Parameter
 
         insert = InsertStatement(
             dialect=dialect,
@@ -352,9 +352,10 @@ class TestDialectLateral:
         what ``LateralExpression.to_sql()`` passes, and the previous signature
         made every LateralExpression on SQL Server raise TypeError.
         """
-        from rhosocial.activerecord.backend.expression.core import Parameter, Subquery
+        from rhosocial.activerecord.backend.expression.value_types.parameter import Parameter
+        from rhosocial.activerecord.backend.expression.sources.subquery import Subquery
         from rhosocial.activerecord.backend.expression.objects import Table
-        from rhosocial.activerecord.backend.expression.query_sources import (
+        from rhosocial.activerecord.backend.expression.sources.query_sources import (
             LateralExpression,
         )
         from rhosocial.activerecord.backend.expression.statements.dql import (
@@ -401,7 +402,7 @@ class TestDialectSetOperation:
             Column,
         )
         from rhosocial.activerecord.backend.expression.objects import Table
-        from rhosocial.activerecord.backend.expression.query_sources import SetOperation
+        from rhosocial.activerecord.backend.expression.sources.query_sources import SetOperation
 
         left = QueryStatement(
             dialect=dialect,
@@ -428,7 +429,7 @@ class TestDialectSetOperation:
             Column,
         )
         from rhosocial.activerecord.backend.expression.objects import Table
-        from rhosocial.activerecord.backend.expression.query_sources import SetOperation
+        from rhosocial.activerecord.backend.expression.sources.query_sources import SetOperation
 
         left = QueryStatement(
             dialect=dialect,
@@ -453,7 +454,7 @@ class TestDialectSetOperation:
             Column,
         )
         from rhosocial.activerecord.backend.expression.objects import Table
-        from rhosocial.activerecord.backend.expression.query_sources import SetOperation
+        from rhosocial.activerecord.backend.expression.sources.query_sources import SetOperation
 
         left = QueryStatement(
             dialect=dialect,
@@ -786,7 +787,7 @@ class TestDialectTryCast:
         from rhosocial.activerecord.backend.impl.sqlserver.expression import (
             SQLServerTryCastExpression,
         )
-        from rhosocial.activerecord.backend.expression.core import Column
+        from rhosocial.activerecord.backend.expression.column_types.column import Column
 
         expr = SQLServerTryCastExpression(dialect, Column(dialect, "value"), "INT")
         sql, params = expr.to_sql()
@@ -796,7 +797,7 @@ class TestDialectTryCast:
         from rhosocial.activerecord.backend.impl.sqlserver.expression import (
             SQLServerTryConvertExpression,
         )
-        from rhosocial.activerecord.backend.expression.core import Column
+        from rhosocial.activerecord.backend.expression.column_types.column import Column
 
         expr = SQLServerTryConvertExpression(dialect, "NVARCHAR(50)", Column(dialect, "value"))
         sql, params = expr.to_sql()
@@ -806,7 +807,7 @@ class TestDialectTryCast:
         from rhosocial.activerecord.backend.impl.sqlserver.expression import (
             SQLServerTryConvertExpression,
         )
-        from rhosocial.activerecord.backend.expression.core import Column
+        from rhosocial.activerecord.backend.expression.column_types.column import Column
 
         expr = SQLServerTryConvertExpression(dialect, "DATE", Column(dialect, "date_str"), style=100)
         sql, params = expr.to_sql()
@@ -951,14 +952,14 @@ class TestDialectTransaction:
         return SQLServerDialect(SQL_SERVER_2022)
 
     def test_begin_transaction(self, dialect):
-        from rhosocial.activerecord.backend.expression.transaction import BeginTransactionStatement
+        from rhosocial.activerecord.backend.expression.statements.transaction import BeginTransactionStatement
 
         expr = BeginTransactionStatement(dialect)
         sql, params = dialect.format_begin_transaction_statement(expr)
         assert sql == "BEGIN TRANSACTION"
 
     def test_set_transaction_isolation(self, dialect):
-        from rhosocial.activerecord.backend.expression.transaction import SetTransactionStatement
+        from rhosocial.activerecord.backend.expression.statements.transaction import SetTransactionStatement
         from rhosocial.activerecord.backend.transaction import IsolationLevel
 
         expr = SetTransactionStatement(dialect).with_isolation_level(IsolationLevel.READ_COMMITTED)

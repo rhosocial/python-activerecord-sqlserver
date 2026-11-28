@@ -9,7 +9,7 @@ plus JSON_OBJECT and JSON_ARRAY (2022+).
 """
 import pytest
 
-from rhosocial.activerecord.backend.impl.sqlserver.expression.json import (
+from rhosocial.activerecord.backend.impl.sqlserver.expression.functions.json import (
     SQLServerJSONExtractExpression,
 )
 

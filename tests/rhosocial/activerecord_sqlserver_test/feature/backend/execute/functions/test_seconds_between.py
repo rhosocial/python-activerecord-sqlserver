@@ -18,7 +18,7 @@ from rhosocial.activerecord.backend.expression import (
     seconds_between,
 )
 from rhosocial.activerecord.backend.expression.column_types import TimestampColumn
-from rhosocial.activerecord.backend.expression.datetime import SecondsBetweenExpression
+from rhosocial.activerecord.backend.expression.functions.datetime import SecondsBetweenExpression
 from rhosocial.activerecord.backend.expression.value_types import NumericValue
 from rhosocial.activerecord.backend.impl.sqlserver.dialect import SQLServerDialect
 from rhosocial.activerecord.backend.options import ExecutionOptions

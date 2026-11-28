@@ -10,7 +10,7 @@ SQL Server returns affected rows with the `OUTPUT` clause. The backend declares
 `supports_output_clause() == True` and renders DML through the OUTPUT path, so a
 `RETURNING`-style call maps onto native T-SQL rather than a second SELECT.
 
-Expressions live in `expression/output.py` and `expression/dml.py`, with the
+Expressions live in `expression/operators/output.py` and `expression/operators/dml.py`, with the
 mixin in `mixins/output.py` / `mixins/returning.py`. A typical statement returns
 the inserted identity value:
 
@@ -80,7 +80,7 @@ of the dialect; the corresponding `supports_*` answers live in the mixins.
 
 `WITH (...)` table hints, `OPTION (...)` query hints and `INDEX` / `FORCESEEK`
 style hints are available through `mixins/table_hint.py` and
-`expression/option_hint.py`. `EXPLAIN` maps to execution-plan output, with
+`expression/query_parts/option_hint.py`. `EXPLAIN` maps to execution-plan output, with
 `supports_explain_analyze()` plus one switch per plan format
 (`supports_explain_format_text()` / `supports_explain_format_xml()`) answering
 for the supported forms; the other format switches and the option switches

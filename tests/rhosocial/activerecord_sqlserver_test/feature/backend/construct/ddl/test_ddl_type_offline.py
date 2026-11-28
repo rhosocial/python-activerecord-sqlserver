@@ -36,18 +36,18 @@ from rhosocial.activerecord.backend.expression.statements.ddl_type import (
 )
 from rhosocial.activerecord.backend.impl.dummy.expression import _DummyTypeAlterAction
 from rhosocial.activerecord.backend.impl.sqlserver.dialect import SQLServerDialect
-from rhosocial.activerecord.backend.impl.sqlserver.expression.ddl.type import (
+from rhosocial.activerecord.backend.impl.sqlserver.expression.statements.ddl.type import (
     SQLServerAliasTypeDefinition,
     SQLServerClrTypeDefinition,
     SQLServerDropTypeExpression,
     SQLServerRenameTypeStatement,
     SQLServerTableTypeDefinition,
 )
-from rhosocial.activerecord.backend.impl.sqlserver.expression.index import (
+from rhosocial.activerecord.backend.impl.sqlserver.expression.objects.index import (
     SQLServerIndexDefinition,
 )
 import rhosocial.activerecord.backend.expression.types as core_types
-import rhosocial.activerecord.backend.impl.sqlserver.expression.types as ss_types
+import rhosocial.activerecord.backend.impl.sqlserver.expression.types.types as ss_types
 
 
 V2005 = (9, 0, 0)

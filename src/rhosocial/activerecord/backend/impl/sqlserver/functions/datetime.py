@@ -7,7 +7,10 @@ Functions: eomonth, datefromparts, datetime2fromparts, datediff_big
 
 from typing import Union, Any, Optional, TYPE_CHECKING
 
-from rhosocial.activerecord.backend.expression import bases, core
+from rhosocial.activerecord.backend.expression import bases
+from rhosocial.activerecord.backend.expression.column_types import Column
+from rhosocial.activerecord.backend.expression.functions import FunctionCall
+from rhosocial.activerecord.backend.expression.value_types import Parameter
 
 if TYPE_CHECKING:
     from rhosocial.activerecord.backend.dialect import SQLDialectBase
@@ -23,24 +26,24 @@ def _convert_to_expression(
     if isinstance(expr, bases.BaseExpression):
         return expr
     elif handle_numeric_literals and isinstance(expr, (int, float)):
-        return core.Parameter(dialect, expr)
+        return Parameter(dialect, expr)
     else:
-        return core.Column(dialect, expr)
+        return Column(dialect, expr)
 
 
 def eomonth(
     dialect: "SQLServerDialect",
     date: Union[str, "bases.BaseExpression"],
     month_offset: Optional[int] = None,
-) -> "core.FunctionCall":
+) -> "FunctionCall":
     """Creates an EOMONTH function call (SQL Server 2012+)."""
     date_expr = _convert_to_expression(dialect, date)
     
     if month_offset is not None:
-        offset = core.Parameter(dialect, month_offset)
-        return core.FunctionCall(dialect, "EOMONTH", [date_expr, offset])
+        offset = Parameter(dialect, month_offset)
+        return FunctionCall(dialect, "EOMONTH", [date_expr, offset])
     
-    return core.FunctionCall(dialect, "EOMONTH", [date_expr])
+    return FunctionCall(dialect, "EOMONTH", [date_expr])
 
 
 def datefromparts(
@@ -48,12 +51,12 @@ def datefromparts(
     year: int,
     month: int,
     day: int,
-) -> "core.FunctionCall":
+) -> "FunctionCall":
     """Creates a DATEFROMPARTS function call (SQL Server 2012+)."""
-    return core.FunctionCall(
+    return FunctionCall(
         dialect,
         "DATEFROMPARTS",
-        [core.Parameter(dialect, year), core.Parameter(dialect, month), core.Parameter(dialect, day)],
+        [Parameter(dialect, year), Parameter(dialect, month), Parameter(dialect, day)],
     )
 
 
@@ -67,22 +70,22 @@ def datetime2fromparts(
     second: int,
     fractions: int = 0,
     precision: Optional[int] = None,
-) -> "core.FunctionCall":
+) -> "FunctionCall":
     """Creates a DATETIME2FROMPARTS function call (SQL Server 2012+)."""
     args = [
-        core.Parameter(dialect, year),
-        core.Parameter(dialect, month),
-        core.Parameter(dialect, day),
-        core.Parameter(dialect, hour),
-        core.Parameter(dialect, minute),
-        core.Parameter(dialect, second),
-        core.Parameter(dialect, fractions),
+        Parameter(dialect, year),
+        Parameter(dialect, month),
+        Parameter(dialect, day),
+        Parameter(dialect, hour),
+        Parameter(dialect, minute),
+        Parameter(dialect, second),
+        Parameter(dialect, fractions),
     ]
     
     if precision is not None:
-        args.append(core.Parameter(dialect, precision))
+        args.append(Parameter(dialect, precision))
     
-    return core.FunctionCall(dialect, "DATETIME2FROMPARTS", args)
+    return FunctionCall(dialect, "DATETIME2FROMPARTS", args)
 
 
 def timefromparts(
@@ -92,19 +95,19 @@ def timefromparts(
     second: int,
     fractions: int = 0,
     precision: Optional[int] = None,
-) -> "core.FunctionCall":
+) -> "FunctionCall":
     """Creates a TIMEFROMPARTS function call (SQL Server 2012+)."""
     args = [
-        core.Parameter(dialect, hour),
-        core.Parameter(dialect, minute),
-        core.Parameter(dialect, second),
-        core.Parameter(dialect, fractions),
+        Parameter(dialect, hour),
+        Parameter(dialect, minute),
+        Parameter(dialect, second),
+        Parameter(dialect, fractions),
     ]
     
     if precision is not None:
-        args.append(core.Parameter(dialect, precision))
+        args.append(Parameter(dialect, precision))
     
-    return core.FunctionCall(dialect, "TIMEFROMPARTS", args)
+    return FunctionCall(dialect, "TIMEFROMPARTS", args)
 
 
 def datediff_big(
@@ -112,10 +115,10 @@ def datediff_big(
     start_date: Union[str, "bases.BaseExpression"],
     end_date: Union[str, "bases.BaseExpression"],
     datepart: str,
-) -> "core.FunctionCall":
+) -> "FunctionCall":
     """Creates a DATEDIFF_BIG function call (SQL Server 2016+)."""
     start_expr = _convert_to_expression(dialect, start_date)
     end_expr = _convert_to_expression(dialect, end_date)
-    part = core.Parameter(dialect, datepart)
+    part = Parameter(dialect, datepart)
     
-    return core.FunctionCall(dialect, "DATEDIFF_BIG", [part, start_expr, end_expr])
+    return FunctionCall(dialect, "DATEDIFF_BIG", [part, start_expr, end_expr])

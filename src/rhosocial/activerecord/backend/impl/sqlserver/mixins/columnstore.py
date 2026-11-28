@@ -14,7 +14,7 @@ from typing import Tuple, TYPE_CHECKING
 from rhosocial.activerecord.backend.expression.objects import Index, Table
 
 if TYPE_CHECKING:
-    from ..expression.columnstore import SQLServerColumnstoreIndexStatement
+    from ..expression.statements.columnstore import SQLServerColumnstoreIndexStatement
 
 
 _SQL_SERVER_NONCLUSTERED_COLUMNSTORE_VERSION = (11, 0, 0)

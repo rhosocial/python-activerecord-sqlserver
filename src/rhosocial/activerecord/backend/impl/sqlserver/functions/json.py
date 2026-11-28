@@ -7,7 +7,10 @@ Functions: json_value, json_query, isjson, openjson, json_object, json_array
 
 from typing import Union, Optional, Any, NoReturn, TYPE_CHECKING
 
-from rhosocial.activerecord.backend.expression import bases, core
+from rhosocial.activerecord.backend.expression import bases
+from rhosocial.activerecord.backend.expression.column_types import Column
+from rhosocial.activerecord.backend.expression.functions import FunctionCall
+from rhosocial.activerecord.backend.expression.value_types import Parameter
 
 if TYPE_CHECKING:
     from rhosocial.activerecord.backend.dialect import SQLDialectBase
@@ -23,88 +26,88 @@ def _convert_to_expression(
     if isinstance(expr, bases.BaseExpression):
         return expr
     elif handle_numeric_literals and isinstance(expr, (int, float)):
-        return core.Parameter(dialect, expr)
+        return Parameter(dialect, expr)
     else:
-        return core.Column(dialect, expr)
+        return Column(dialect, expr)
 
 
 def json_value(
     dialect: "SQLServerDialect",
     json_doc: Union[str, "bases.BaseExpression"],
     path: str,
-) -> "core.FunctionCall":
+) -> "FunctionCall":
     """Creates a JSON_VALUE function call."""
     json_expr = _convert_to_expression(dialect, json_doc)
-    path_literal = core.Parameter(dialect, path)
-    return core.FunctionCall(dialect, "JSON_VALUE", [json_expr, path_literal])
+    path_literal = Parameter(dialect, path)
+    return FunctionCall(dialect, "JSON_VALUE", [json_expr, path_literal])
 
 
 def json_query(
     dialect: "SQLServerDialect",
     json_doc: Union[str, "bases.BaseExpression"],
     path: str,
-) -> "core.FunctionCall":
+) -> "FunctionCall":
     """Creates a JSON_QUERY function call."""
     json_expr = _convert_to_expression(dialect, json_doc)
-    path_literal = core.Parameter(dialect, path)
-    return core.FunctionCall(dialect, "JSON_QUERY", [json_expr, path_literal])
+    path_literal = Parameter(dialect, path)
+    return FunctionCall(dialect, "JSON_QUERY", [json_expr, path_literal])
 
 
 def is_json(
     dialect: "SQLServerDialect",
     json_doc: Union[str, "bases.BaseExpression"],
-) -> "core.FunctionCall":
+) -> "FunctionCall":
     """Creates an ISJSON function call."""
     json_expr = _convert_to_expression(dialect, json_doc)
-    return core.FunctionCall(dialect, "ISJSON", [json_expr])
+    return FunctionCall(dialect, "ISJSON", [json_expr])
 
 
 def json_object(
     dialect: "SQLServerDialect",
     pairs: dict,
-) -> "core.FunctionCall":
+) -> "FunctionCall":
     """Creates a JSON_OBJECT function call (SQL Server 2022+)."""
     args = []
     for key, value in pairs.items():
-        key_literal = core.Parameter(dialect, key)
+        key_literal = Parameter(dialect, key)
         value_expr = _convert_to_expression(dialect, value)
         args.extend([key_literal, value_expr])
-    return core.FunctionCall(dialect, "JSON_OBJECT", args)
+    return FunctionCall(dialect, "JSON_OBJECT", args)
 
 
 def json_array(
     dialect: "SQLServerDialect",
     *values: Any,
-) -> "core.FunctionCall":
+) -> "FunctionCall":
     """Creates a JSON_ARRAY function call (SQL Server 2022+)."""
     args = [_convert_to_expression(dialect, v) for v in values]
-    return core.FunctionCall(dialect, "JSON_ARRAY", args)
+    return FunctionCall(dialect, "JSON_ARRAY", args)
 
 
 def json_path_exists(
     dialect: "SQLServerDialect",
     json_doc: Union[str, "bases.BaseExpression"],
     path: str,
-) -> "core.FunctionCall":
+) -> "FunctionCall":
     """Creates a JSON_PATH_EXISTS function call (SQL Server 2022+)."""
     json_expr = _convert_to_expression(dialect, json_doc)
-    path_literal = core.Parameter(dialect, path)
-    return core.FunctionCall(dialect, "JSON_PATH_EXISTS", [json_expr, path_literal])
+    path_literal = Parameter(dialect, path)
+    return FunctionCall(dialect, "JSON_PATH_EXISTS", [json_expr, path_literal])
 
 
 def json_extract(
     dialect: "SQLServerDialect",
     json_doc: Union[str, "bases.BaseExpression"],
     path: str,
-) -> "core.FunctionCall":
+) -> "FunctionCall":
     """Creates a JSON_VALUE function call (SQL Server equivalent of JSON_EXTRACT).
 
     SQL Server's JSON_VALUE returns the scalar value at the given path,
     already unquoted.
     """
     json_expr = _convert_to_expression(dialect, json_doc)
-    path_literal = core.Parameter(dialect, path)
-    return core.FunctionCall(dialect, "JSON_VALUE", [json_expr, path_literal])
+    path_literal = Parameter(dialect, path)
+    return FunctionCall(dialect, "JSON_VALUE", [json_expr, path_literal])
 
 
 def json_unquote(
@@ -136,7 +139,7 @@ def json_unquote(
         UnsupportedFeatureError: If no path is given.
     """
     from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
-    from ..expression.json import SQLServerJSONExtractExpression
+    from ..expression.functions.json import SQLServerJSONExtractExpression
 
     if path is None:
         raise UnsupportedFeatureError(
@@ -173,7 +176,7 @@ def json_contains(
     Returns:
         A ``SQLServerJSONContainsExpression``.
     """
-    from ..expression.json import SQLServerJSONContainsExpression
+    from ..expression.functions.json import SQLServerJSONContainsExpression
 
     return SQLServerJSONContainsExpression(
         dialect,
@@ -190,18 +193,18 @@ def json_set(
     path: str,
     value: Any,
     path_value_pairs: Optional[list] = None,
-) -> "core.FunctionCall":
+) -> "FunctionCall":
     """Creates a JSON_MODIFY function call (SQL Server equivalent of JSON_SET)."""
     args = [
         _convert_to_expression(dialect, json_doc),
-        core.Parameter(dialect, path),
+        Parameter(dialect, path),
         _convert_to_expression(dialect, value),
     ]
     if path_value_pairs:
         for p, v in path_value_pairs:
-            args.append(core.Parameter(dialect, p))
+            args.append(Parameter(dialect, p))
             args.append(_convert_to_expression(dialect, v))
-    return core.FunctionCall(dialect, "JSON_MODIFY", args)
+    return FunctionCall(dialect, "JSON_MODIFY", args)
 
 
 def json_remove(
@@ -209,16 +212,16 @@ def json_remove(
     json_doc: Union[str, "bases.BaseExpression"],
     path: str,
     paths: Optional[list] = None,
-) -> "core.FunctionCall":
+) -> "FunctionCall":
     """Creates a JSON_MODIFY function call (SQL Server equivalent of JSON_REMOVE).
 
     SQL Server removes a property by setting it to NULL via JSON_MODIFY.
     """
-    args = [_convert_to_expression(dialect, json_doc), core.Parameter(dialect, path)]
+    args = [_convert_to_expression(dialect, json_doc), Parameter(dialect, path)]
     if paths:
         for p in paths:
-            args.append(core.Parameter(dialect, p))
-    return core.FunctionCall(dialect, "JSON_MODIFY", args)
+            args.append(Parameter(dialect, p))
+    return FunctionCall(dialect, "JSON_MODIFY", args)
 
 
 def json_type(
@@ -246,9 +249,9 @@ def json_type(
 def json_valid(
     dialect: "SQLServerDialect",
     json_val: Union[str, "bases.BaseExpression"],
-) -> "core.FunctionCall":
+) -> "FunctionCall":
     """Creates an ISJSON function call (SQL Server equivalent of JSON_VALID)."""
-    return core.FunctionCall(dialect, "ISJSON", [_convert_to_expression(dialect, json_val)])
+    return FunctionCall(dialect, "ISJSON", [_convert_to_expression(dialect, json_val)])
 
 
 def json_search(

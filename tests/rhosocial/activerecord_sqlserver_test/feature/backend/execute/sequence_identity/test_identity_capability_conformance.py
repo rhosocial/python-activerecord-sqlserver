@@ -32,7 +32,7 @@ from rhosocial.activerecord.backend.expression import (
     ColumnDefinition,
     CreateTableStatement,
 )
-from rhosocial.activerecord.backend.expression.execution_testing import (
+from rhosocial.activerecord.backend.expression.statements.execution_testing import (
     ExecutionConfirmationError,
     ExecutionOutcome,
     classify_execution,

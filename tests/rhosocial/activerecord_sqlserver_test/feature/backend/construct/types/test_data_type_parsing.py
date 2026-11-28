@@ -1,6 +1,6 @@
 import pytest
 from rhosocial.activerecord.backend.impl.sqlserver.dialect import SQLServerDialect
-from rhosocial.activerecord.backend.impl.sqlserver.expression.types import (
+from rhosocial.activerecord.backend.impl.sqlserver.expression.types.types import (
     SQLServerBitType,
     SQLServerImageType,
     SQLServerNCharType,

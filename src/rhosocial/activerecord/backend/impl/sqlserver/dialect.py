@@ -151,7 +151,7 @@ from .mixins.set_operation import SQLServerSetOperationMixin
 from .mixins.ddl_table import SQLServerTableMixin
 from .mixins.namespace import SQLServerNamespaceMixin
 from .mixins.identifier import SQLServerIdentifierMixin
-from .expression.objects import SQLServerTable
+from .expression.objects.objects import SQLServerTable
 from .mixins.transaction import SQLServerTransactionMixin
 from .mixins.function import SQLServerFunctionMixin
 from .mixins.version_constants import (
@@ -168,9 +168,12 @@ from .reserved_words import SQLSERVER_RESERVED_WORDS
 
 if TYPE_CHECKING:
     from rhosocial.activerecord.backend.expression import bases
-    from .expression.option_hint import SQLServerOptionHintClause
-    from rhosocial.activerecord.backend.expression.advanced_functions import ArrayOperation, OrderedSetAggregation
-    from rhosocial.activerecord.backend.expression.graph import MatchClause
+    from .expression.query_parts.option_hint import SQLServerOptionHintClause
+    from rhosocial.activerecord.backend.expression.functions import (
+        ArrayOperation,
+        OrderedSetAggregation,
+    )
+    from rhosocial.activerecord.backend.expression.statements import MatchClause
     from rhosocial.activerecord.backend.expression.query_parts import (
         QualifyClause,
     )
@@ -184,7 +187,7 @@ if TYPE_CHECKING:
         MergeStatement,
         TruncateStatement,
     )
-    from rhosocial.activerecord.backend.expression.statements.fulltext_match import (
+    from rhosocial.activerecord.backend.expression.statements import (
         FulltextMatch,
     )
 
@@ -715,7 +718,7 @@ class SQLServerDialect(
         # SQL Graph edge constraints (CONNECTION) are table-level constraints
         # declared by the SQL Server CREATE TABLE node; the generic statement
         # has no such field, so the dispatch is on the declared class.
-        from .expression.create_table import SQLServerCreateTableStatement
+        from .expression.statements.create_table import SQLServerCreateTableStatement
 
         edge_constraints = (
             expr.edge_constraints if isinstance(expr, SQLServerCreateTableStatement) else None
@@ -733,7 +736,7 @@ class SQLServerDialect(
             parts.append(partition_sql)
             all_params.extend(partition_params)
 
-        from .expression.table_options import SQLServerCreateTableOptions
+        from .expression.statements.table_options import SQLServerCreateTableOptions
         table_options = expr.table_options
         if isinstance(table_options, SQLServerCreateTableOptions) and table_options.memory_optimized:
             durability = table_options.durability or "SCHEMA_ONLY"
@@ -745,7 +748,7 @@ class SQLServerDialect(
             expr.graph_table_kind if isinstance(expr, SQLServerCreateTableStatement) else None
         )
         if graph_kind is not None:
-            from .expression.ddl.graph import (
+            from .expression.statements.ddl.graph import (
                 SQLServerAsGraphTableExpression,
                 SQLServerGraphTableKind,
             )
@@ -813,7 +816,7 @@ class SQLServerDialect(
             ColumnPrimaryKeyConstraint,
             ColumnUniqueConstraint,
         )
-        from rhosocial.activerecord.backend.impl.sqlserver.expression.column import (
+        from rhosocial.activerecord.backend.impl.sqlserver.expression.column_types import (
             SQLServerColumnDefinition,
         )
         if col_def.comment:
@@ -1322,7 +1325,7 @@ class SQLServerDialect(
         # OUTPUT / HOLDLOCK are declared by the SQL Server MERGE node; the
         # generic statement has no such fields, so the dispatch is on the
         # declared class and the generic node renders the plain MERGE form.
-        from .expression.dml import SQLServerMergeExpression
+        from .expression.operators.dml import SQLServerMergeExpression
 
         output_columns = None
         output_action = False
@@ -1470,7 +1473,7 @@ class SQLServerDialect(
             OPTION (hint1, hint2, ...)
 
         The clause holds pre-rendered hint strings (see
-        ``expression.option_hint`` factories such as ``recompile_hint``,
+        ``expression.query_parts.option_hint`` factories such as ``recompile_hint``,
         ``maxdop_hint``, and ``optimize_for_hint``).
         """
         return f"OPTION ({', '.join(expr.hints)})", ()
@@ -1544,7 +1547,7 @@ class SQLServerDialect(
             TimeType,
             VarCharType,
         )
-        from .expression.types import SQLServerUniqueIdentifierType
+        from .expression.types.types import SQLServerUniqueIdentifierType
 
         return SubstituteTypeSuggestion(mapping={
             "binary": BlobType,

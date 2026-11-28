@@ -5,7 +5,7 @@ from .version_constants import SQL_SERVER_2019
 
 if TYPE_CHECKING:
     from rhosocial.activerecord.backend.expression.query_parts import ForUpdateClause
-    from ..expression.locking import SQLServerTableHintClause
+    from ..expression.query_parts.locking import SQLServerTableHintClause
 
 
 class SQLServerLockingMixin:

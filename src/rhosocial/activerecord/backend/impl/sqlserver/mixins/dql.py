@@ -93,7 +93,7 @@ class SQLServerDQLMixin:
         the generic formatter -- the produced SQL is never patched afterwards,
         because a formatter only concatenates what the clause objects return.
         """
-        from ..expression.dml import SQLServerSelectIntoExpression
+        from ..expression.operators.dml import SQLServerSelectIntoExpression
 
         # SELECT INTO has no generic node kind: the SQL Server node carries an
         # extra ``select_into_table`` field. Dispatch to its own renderer here

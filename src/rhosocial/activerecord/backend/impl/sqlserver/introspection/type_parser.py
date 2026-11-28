@@ -35,7 +35,7 @@ from rhosocial.activerecord.backend.expression.types import (
 
 from .._scan import find_argument_list, leading_word
 
-from ..expression.types import (
+from ..expression.types.types import (
     SQLServerBitType,
     SQLServerImageType,
     SQLServerNCharType,

@@ -18,7 +18,7 @@ import pytest
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.impl.sqlserver.dialect import SQLServerDialect
-from rhosocial.activerecord.backend.impl.sqlserver.expression.option_hint import (
+from rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.option_hint import (
     SQLServerOptionHintClause,
     recompile_hint,
     maxdop_hint,
@@ -27,11 +27,11 @@ from rhosocial.activerecord.backend.impl.sqlserver.expression.option_hint import
     loop_join_hint,
     merge_join_hint,
 )
-from rhosocial.activerecord.backend.impl.sqlserver.expression.pivot import (
+from rhosocial.activerecord.backend.impl.sqlserver.expression.operators.pivot import (
     SQLServerPivotExpression,
     SQLServerUnpivotExpression,
 )
-from rhosocial.activerecord.backend.impl.sqlserver.expression.columnstore import (
+from rhosocial.activerecord.backend.impl.sqlserver.expression.statements.columnstore import (
     SQLServerColumnstoreIndexStatement,
 )
 from rhosocial.activerecord.backend.impl.sqlserver.mixins import (

@@ -17,7 +17,7 @@ from rhosocial.activerecord.backend.expression.objects import NodeTable, Table
 from .version_constants import SQL_SERVER_2017, SQL_SERVER_2019
 
 if TYPE_CHECKING:  # pragma: no cover
-    from ..expression.graph import (
+    from ..expression.sources.graph import (
         SQLServerGraphEdgeRef,
         SQLServerGraphNodeRef,
         SQLServerGraphPathAggregate,
@@ -26,7 +26,7 @@ if TYPE_CHECKING:  # pragma: no cover
         SQLServerShortestPathExpression,
         SQLServerForPathTable,
     )
-    from ..expression.ddl.graph import (
+    from ..expression.statements.ddl.graph import (
         SQLServerAsGraphTableExpression,
         SQLServerEdgeConstraint,
     )
@@ -130,7 +130,7 @@ class SQLServerGraphMixin:
                 self.name, "SQL Graph MATCH pattern",
                 "SQL Graph requires SQL Server 2017 or later.",
             )
-        from ..expression.graph import SQLServerGraphDirection
+        from ..expression.sources.graph import SQLServerGraphDirection
 
         edge = self.format_identifier(expr.edge)
         if expr.direction == SQLServerGraphDirection.LEFT:

@@ -26,7 +26,7 @@ written here too, in ``format_*_query_statement``: a SQL string is a formatting
 artefact and belongs to the dialect (org guide §16.2). That covers the families
 core models *and* the ones only SQL Server has -- the primary key, schemas,
 extended properties, routines and sequences -- whose statements live in
-``expression/introspection.py``. The introspector above this layer constructs a
+``expression/introspection/introspection.py``. The introspector above this layer constructs a
 statement and executes what these return, so no family is spelled anywhere but
 in this module.
 """
@@ -57,7 +57,7 @@ if TYPE_CHECKING:  # pragma: no cover
         RuntimeMetricsQueryStatement,
         ObjectDependencyQueryStatement,
     )
-    from ..expression.introspection import (
+    from ..expression.introspection.introspection import (
         SQLServerConstraintListQueryStatement,
         SQLServerExtendedPropertyListQueryStatement,
         SQLServerPrimaryKeyQueryStatement,
@@ -264,7 +264,7 @@ class SQLServerIntrospectionMixin(SQLServerNodeBuilderMixin):
         inline: the request carries no parameters.
         """
         from rhosocial.activerecord.backend.expression import FunctionCall
-        from ..expression.types import SQLServerNVarCharType
+        from ..expression.types.types import SQLServerNVarCharType
 
         node = FunctionCall(
             self._node_dialect, "SERVERPROPERTY", self._lit(name, inline=True)
@@ -1919,7 +1919,7 @@ class SQLServerIntrospectionMixin(SQLServerNodeBuilderMixin):
         ``MAX`` is not a numeric precision, while the backend parser maps it to
         the unbounded text type the dialect renders back as ``NVARCHAR(MAX)``.
         """
-        from rhosocial.activerecord.backend.expression.core import CastExpression
+        from rhosocial.activerecord.backend.expression.functions import CastExpression
 
         from ..introspection.type_parser import SQLServerTypeParser
 
@@ -1932,7 +1932,7 @@ class SQLServerIntrospectionMixin(SQLServerNodeBuilderMixin):
         """A constant label as a named select-list entry.
 
         ``Parameter`` is deliberately unaliasable -- a value has nothing to name
-        (see :class:`~...expression.core.Parameter`) -- so the constant is cast
+        (see :class:`~...expression.value_types.parameter.Parameter`) -- so the constant is cast
         to text, which is the smallest node in the tree that produces a named
         result. The cast is not there for its type: it is there so the label
         can be called ``source``, which is what the parser reads. The width is

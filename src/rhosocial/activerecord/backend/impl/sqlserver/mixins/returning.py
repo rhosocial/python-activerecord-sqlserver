@@ -5,7 +5,7 @@ from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeature
 
 if TYPE_CHECKING:
     from rhosocial.activerecord.backend.expression.statements import ReturningClause
-    from ..expression.output import (
+    from ..expression.operators.output import (
         SQLServerOutputDeletedExpression,
         SQLServerOutputInsertedExpression,
     )
@@ -77,7 +77,7 @@ class SQLServerReturningMixin:
                 expression.
         """
         from rhosocial.activerecord.backend.expression.column_types import ColumnBase
-        from rhosocial.activerecord.backend.expression.core import (
+        from rhosocial.activerecord.backend.expression.value_types import (
             AllColumnsWildcard,
             RowCountWildcard,
         )

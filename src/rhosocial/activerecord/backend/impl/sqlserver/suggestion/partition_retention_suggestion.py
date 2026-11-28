@@ -12,7 +12,7 @@ from __future__ import annotations
 from typing import Any, List, Sequence, TYPE_CHECKING
 
 from ....suggestion import PartitionRetentionSuggestion
-from ..expression.partition import SQLServerPartitionFunctionMergeExpression
+from ..expression.query_parts.partition import SQLServerPartitionFunctionMergeExpression
 from ._common import SQLServerPartitionSuggestionBase, _coerce_boundary, _get, _is_range
 
 if TYPE_CHECKING:  # pragma: no cover

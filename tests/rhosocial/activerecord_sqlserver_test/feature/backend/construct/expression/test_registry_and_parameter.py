@@ -6,7 +6,7 @@ The expression table contract now lives in the shared rules backend contract.
 """
 
 from rhosocial.activerecord.backend.expression import Parameter
-from rhosocial.activerecord.backend.expression.core import Column
+from rhosocial.activerecord.backend.expression.column_types.column import Column
 from rhosocial.activerecord.backend.expression.predicates import ComparisonPredicate
 from rhosocial.activerecord.backend.impl.sqlserver.dialect import SQLServerDialect
 

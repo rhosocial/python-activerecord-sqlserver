@@ -31,7 +31,7 @@ from rhosocial.activerecord.backend.impl.sqlserver.expression import (
     SQLServerMatchPredicate,
     SQLServerShortestPathExpression,
 )
-from rhosocial.activerecord.backend.impl.sqlserver.expression.ddl import (
+from rhosocial.activerecord.backend.impl.sqlserver.expression.statements.ddl import (
     SQLServerAsGraphTableExpression,
     SQLServerEdgeConstraint,
     SQLServerGraphTableKind,
@@ -437,7 +437,7 @@ class TestCorePgqStillRejected:
     """Core SQL/PGQ ``MatchClause`` must remain rejected (independent families)."""
 
     def test_core_match_clause_rejected(self, dialect):
-        from rhosocial.activerecord.backend.expression.graph import GraphVertex, MatchClause
+        from rhosocial.activerecord.backend.expression.statements.graph import GraphVertex, MatchClause
 
         clause = MatchClause(dialect, GraphVertex(dialect, "p", NodeTable(dialect, "Person")))
         with pytest.raises(UnsupportedFeatureError, match="graph MATCH clause"):

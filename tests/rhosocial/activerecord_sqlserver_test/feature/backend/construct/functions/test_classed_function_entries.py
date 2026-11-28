@@ -21,7 +21,8 @@ Two follow-ups the core has already landed and this backend owed:
 import pytest
 
 from rhosocial.activerecord.backend.expression import Column, TrimExpression
-from rhosocial.activerecord.backend.expression.core import FunctionCall, Parameter
+from rhosocial.activerecord.backend.expression.functions.function_call import FunctionCall
+from rhosocial.activerecord.backend.expression.value_types.parameter import Parameter
 from rhosocial.activerecord.backend.expression.functions.datetime import (
     current_date,
     current_time,

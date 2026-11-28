@@ -5,7 +5,7 @@ from .version_constants import SQL_SERVER_2016
 
 if TYPE_CHECKING:
     from rhosocial.activerecord.backend.expression.bases import BaseExpression
-    from ..expression.openjson import SQLServerOpenJsonExpression
+    from ..expression.functions.openjson import SQLServerOpenJsonExpression
 
 
 class SQLServerJSONMixin:

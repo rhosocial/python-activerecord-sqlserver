@@ -8,7 +8,7 @@ geometry type (``geometry::STGeomFromText``, ``geom.STAsText()``, ...).
 """
 import pytest
 
-from rhosocial.activerecord.backend.impl.sqlserver.expression.spatial import (
+from rhosocial.activerecord.backend.impl.sqlserver.expression.functions.spatial import (
     SQLServerCreateSpatialIndexStatement,
     SQLServerSpatialLiteralExpression,
     SQLServerSTContainsExpression,

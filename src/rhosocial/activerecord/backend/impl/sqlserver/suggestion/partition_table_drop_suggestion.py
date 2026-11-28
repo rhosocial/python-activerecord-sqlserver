@@ -12,7 +12,7 @@ from typing import List, TYPE_CHECKING
 
 from ....expression.bases import BaseExpression
 from ....suggestion import PartitionTableDropSuggestion
-from ..expression.partition import (
+from ..expression.query_parts.partition import (
     SQLServerDropPartitionFunctionExpression,
     SQLServerDropPartitionSchemeExpression,
 )

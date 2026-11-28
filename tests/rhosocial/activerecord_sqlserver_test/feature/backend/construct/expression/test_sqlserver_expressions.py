@@ -95,7 +95,7 @@ class TestOutputClauseExpression:
             Column,
         )
         from rhosocial.activerecord.backend.expression.objects import Table
-        from rhosocial.activerecord.backend.expression.core import Parameter
+        from rhosocial.activerecord.backend.expression.value_types.parameter import Parameter
 
         insert = InsertStatement(
             dialect=dialect,
@@ -119,7 +119,7 @@ class TestOutputClauseExpression:
             Column,
         )
         from rhosocial.activerecord.backend.expression.objects import Table
-        from rhosocial.activerecord.backend.expression.core import Parameter
+        from rhosocial.activerecord.backend.expression.value_types.parameter import Parameter
 
         insert = InsertStatement(
             dialect=dialect,

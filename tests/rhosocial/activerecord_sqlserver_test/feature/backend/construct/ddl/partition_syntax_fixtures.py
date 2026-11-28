@@ -25,7 +25,7 @@ from typing import Any, Callable, Optional, Sequence, Tuple
 import pytest
 
 from rhosocial.activerecord.backend.impl.sqlserver.dialect import SQLServerDialect
-from rhosocial.activerecord.backend.impl.sqlserver.expression.partition import (
+from rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.partition import (
     SQLServerDropPartitionFunctionExpression,
     SQLServerDropPartitionSchemeExpression,
     SQLServerPartitionFunctionExpression,

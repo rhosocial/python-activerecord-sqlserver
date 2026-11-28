@@ -14,7 +14,7 @@ from typing import Any, List, Optional, Tuple, TYPE_CHECKING
 from rhosocial.activerecord.backend.expression.objects import Function, Procedure
 
 if TYPE_CHECKING:
-    from ..expression.ddl.routine import (
+    from ..expression.statements.ddl.routine import (
         SQLServerCreateFunctionStatement,
         SQLServerCreateProcedureStatement,
         SQLServerDropRoutineStatement,

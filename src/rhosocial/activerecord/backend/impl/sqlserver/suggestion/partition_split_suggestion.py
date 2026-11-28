@@ -12,7 +12,7 @@ from typing import List, TYPE_CHECKING
 
 from ....expression.bases import BaseExpression
 from ....suggestion import PartitionSplitSuggestion
-from ..expression.partition import SQLServerPartitionFunctionSplitExpression
+from ..expression.query_parts.partition import SQLServerPartitionFunctionSplitExpression
 from ._common import SQLServerPartitionSuggestionBase, _is_range
 
 if TYPE_CHECKING:  # pragma: no cover

@@ -14,7 +14,7 @@ from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeature
 from rhosocial.activerecord.backend.expression.objects import Table, Trigger
 
 if TYPE_CHECKING:
-    from ..expression.ddl.trigger import (
+    from ..expression.statements.ddl.trigger import (
         SQLServerCreateTriggerStatement,
         SQLServerDropTriggerStatement,
     )
@@ -81,7 +81,7 @@ class SQLServerTriggerDdlMixin:
         # The T-SQL form is rendered from this dialect's own trigger node; the
         # SQL:1999 statement (no raw ``body`` -- it names a function instead)
         # is refused by class rather than probed for the field.
-        from ..expression.ddl.trigger import SQLServerCreateTriggerStatement
+        from ..expression.statements.ddl.trigger import SQLServerCreateTriggerStatement
 
         if not isinstance(expr, SQLServerCreateTriggerStatement):
             raise UnsupportedFeatureError(

@@ -25,7 +25,7 @@ override.
 
 from typing import Tuple
 
-from ..expression.extended_property import (
+from ..expression.statements.extended_property import (
     EXTENDED_PROPERTY_OPERATIONS,
     SQLServerExtendedPropertyWriteStatement,
 )

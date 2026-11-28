@@ -8,7 +8,7 @@ comma-separated membership predicates the dialect provides.
 """
 import pytest
 from rhosocial.activerecord.backend.impl.sqlserver.dialect import SQLServerDialect
-from rhosocial.activerecord.backend.impl.sqlserver.expression.set_type import (
+from rhosocial.activerecord.backend.impl.sqlserver.expression.value_types.set_type import (
     SQLServerFindInSetExpression,
     SQLServerSetContainsExpression,
     SQLServerSetLiteralExpression,

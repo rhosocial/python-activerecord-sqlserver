@@ -9,7 +9,7 @@ formatter takes exactly its own node.
 from typing import Protocol, Tuple, TYPE_CHECKING, runtime_checkable
 
 if TYPE_CHECKING:  # pragma: no cover - import only for type checkers
-    from ..expression.constraint_state import (
+    from ..expression.statements.constraint_state import (
         SQLServerCheckConstraintStatement,
         SQLServerNocheckConstraintStatement,
     )

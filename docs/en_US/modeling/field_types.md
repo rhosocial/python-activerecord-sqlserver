@@ -14,7 +14,7 @@ treated as aliases: `NVARCHAR` stores UCS-2/UTF-16, while `VARCHAR` follows the
 database collation's code page. They are not interchangeable.
 
 The SQL Server type classes live in
-`rhosocial.activerecord.backend.impl.sqlserver.expression.types` and carry a
+`rhosocial.activerecord.backend.impl.sqlserver.expression.types.types` and carry a
 reserved `KIND_RESERVED = ("SQLServer",)` marker.
 
 | Backend type class | SQL type | Notes |
@@ -36,7 +36,7 @@ Pin a type on a field with the core `UseSqlType` annotation:
 from typing import Annotated, ClassVar
 from rhosocial.activerecord.base import FieldProxy, UseSqlType
 from rhosocial.activerecord.model import ActiveRecord
-from rhosocial.activerecord.backend.impl.sqlserver.expression.types import SQLServerNVarCharType
+from rhosocial.activerecord.backend.impl.sqlserver.expression.types.types import SQLServerNVarCharType
 
 class Article(ActiveRecord):
     c: ClassVar[FieldProxy] = FieldProxy()

@@ -5,7 +5,7 @@ Tests for expression-level COLLATE support on SQL Server.
 
 import pytest
 from rhosocial.activerecord.backend.expression import Column, Parameter
-from rhosocial.activerecord.backend.expression.collation import collate
+from rhosocial.activerecord.backend.expression.functions.collation import collate
 
 from rhosocial.activerecord.backend.impl.sqlserver.collation import SQLServerCollation
 from rhosocial.activerecord.backend.impl.sqlserver.dialect import SQLServerDialect

@@ -12,7 +12,7 @@ from typing import Tuple, TYPE_CHECKING
 from rhosocial.activerecord.backend.dialect.mixins.pivot import PivotMixin
 
 if TYPE_CHECKING:
-    from ..expression.pivot import (
+    from ..expression.operators.pivot import (
         SQLServerPivotExpression,
         SQLServerUnpivotExpression,
     )

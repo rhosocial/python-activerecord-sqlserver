@@ -44,14 +44,14 @@ from rhosocial.activerecord.backend.expression.statements.ddl_table import (
 from rhosocial.activerecord.backend.expression.types import IntegerType
 from rhosocial.activerecord.backend.impl.sqlserver.backend.backend import SQLServerUnicodeDialect
 from rhosocial.activerecord.backend.impl.sqlserver.dialect import SQLServerDialect
-from rhosocial.activerecord.backend.impl.sqlserver.expression.partition import (
+from rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.partition import (
     SQLServerDropPartitionFunctionExpression,
     SQLServerDropPartitionSchemeExpression,
     SQLServerPartitionFunctionExpression,
     SQLServerPartitionSchemeExpression,
     SQLServerSwitchPartitionExpression,
 )
-from rhosocial.activerecord.backend.impl.sqlserver.expression.index import SQLServerIndexDefinition
+from rhosocial.activerecord.backend.impl.sqlserver.expression.objects.index import SQLServerIndexDefinition
 from rhosocial.activerecord.backend.suggestion import (
     ColumnReorderSuggestion,
     PartitionSchemeChangeSuggestion,

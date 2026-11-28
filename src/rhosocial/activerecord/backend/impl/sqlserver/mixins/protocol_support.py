@@ -27,20 +27,20 @@ from rhosocial.activerecord.backend.suggestion.definitions import ConcatenationF
 from .dql import SQLServerDQLMixin
 
 if TYPE_CHECKING:
-    from ..expression.dml import SQLServerSelectIntoExpression
-    from ..expression.fulltext import (
+    from ..expression.operators.dml import SQLServerSelectIntoExpression
+    from ..expression.statements.fulltext import (
         SQLServerCreateFullTextCatalogStatement,
         SQLServerCreateFullTextIndexStatement,
         SQLServerDropFullTextCatalogStatement,
         SQLServerDropFullTextIndexStatement,
     )
-    from ..expression.functions import (
+    from ..expression.functions.functions import (
         SQLServerContainsPredicate,
         SQLServerFreetextPredicate,
         SQLServerTryCastExpression,
         SQLServerTryConvertExpression,
     )
-    from ..expression.json import (
+    from ..expression.functions.json import (
         SQLServerJSONArrayExpression,
         SQLServerJSONContainsExpression,
         SQLServerJSONExtractExpression,
@@ -51,12 +51,12 @@ if TYPE_CHECKING:
         SQLServerJSONUnquoteExpression,
         SQLServerJSONValidExpression,
     )
-    from ..expression.set_type import (
+    from ..expression.value_types.set_type import (
         SQLServerFindInSetExpression,
         SQLServerSetContainsExpression,
         SQLServerSetLiteralExpression,
     )
-    from ..expression.spatial import (
+    from ..expression.functions.spatial import (
         SQLServerCreateSpatialIndexStatement,
         SQLServerSpatialLiteralExpression,
         SQLServerSTAsGeoJSONExpression,
@@ -97,7 +97,7 @@ class SQLServerProtocolSupportMixin:
         Returns:
             Tuple of (SQL string, params tuple), e.g. ``OUTPUT INSERTED.[id]``.
         """
-        from rhosocial.activerecord.backend.expression.core import Column
+        from rhosocial.activerecord.backend.expression.column_types import Column
         from rhosocial.activerecord.backend.expression.statements import ReturningClause
 
         default_table = clause_type.upper()
@@ -147,7 +147,7 @@ class SQLServerProtocolSupportMixin:
         self, catalog_name: str, as_default: bool = False
     ) -> Tuple[str, tuple]:
         """Format CREATE FULLTEXT CATALOG statement from its parts."""
-        from ..expression.fulltext import SQLServerCreateFullTextCatalogStatement
+        from ..expression.statements.fulltext import SQLServerCreateFullTextCatalogStatement
 
         return self.format_create_full_text_catalog_statement(
             SQLServerCreateFullTextCatalogStatement(self, catalog_name, as_default)
@@ -205,7 +205,7 @@ class SQLServerProtocolSupportMixin:
         catalog_name: str,
     ) -> Tuple[str, tuple]:
         """Format CREATE FULLTEXT INDEX statement from its parts."""
-        from ..expression.fulltext import SQLServerCreateFullTextIndexStatement
+        from ..expression.statements.fulltext import SQLServerCreateFullTextIndexStatement
 
         return self.format_create_full_text_index_statement(
             SQLServerCreateFullTextIndexStatement(
@@ -255,13 +255,13 @@ class SQLServerProtocolSupportMixin:
 
     def render_contains_predicate(self, column: str, search_string: str) -> Tuple[str, tuple]:
         """Format a CONTAINS predicate delegating to format_fulltext_match."""
-        from rhosocial.activerecord.backend.expression.statements.fulltext_match import FulltextMatch
+        from rhosocial.activerecord.backend.expression.statements import FulltextMatch
         expr = FulltextMatch(self, [column], search_string)
         return self.format_fulltext_match(expr)
 
     def render_freetext_predicate(self, column: str, search_string: str) -> Tuple[str, tuple]:
         """Format a FREETEXT predicate."""
-        from ..expression.functions import SQLServerFreetextPredicate
+        from ..expression.functions.functions import SQLServerFreetextPredicate
 
         return self.format_sqlserver_freetext_predicate(
             SQLServerFreetextPredicate(self, column, search_string)
@@ -287,7 +287,7 @@ class SQLServerProtocolSupportMixin:
 
     def render_table_hint_locking(self, expr: str) -> Tuple[str, tuple]:
         """Format a locking table hint delegating to SQLServerTableHintClause."""
-        from ..expression.locking import SQLServerTableHint, SQLServerTableHintClause
+        from ..expression.query_parts.locking import SQLServerTableHint, SQLServerTableHintClause
 
         hint_type = expr.upper()
         hints = [SQLServerTableHint("UPDLOCK"), SQLServerTableHint("ROWLOCK")]
@@ -328,7 +328,7 @@ class SQLServerProtocolSupportMixin:
 
     def render_try_cast_expression(self, expr_sql: str, target_type: str) -> Tuple[str, tuple]:
         """Format TRY_CAST(expr AS type)."""
-        from ..expression.functions import SQLServerTryCastExpression
+        from ..expression.functions.functions import SQLServerTryCastExpression
 
         return self.format_sqlserver_try_cast_expression(
             SQLServerTryCastExpression(self, expr_sql, target_type)
@@ -364,7 +364,7 @@ class SQLServerProtocolSupportMixin:
         self, expr_sql: str, target_type: str, style: Optional[int] = None
     ) -> Tuple[str, tuple]:
         """Format TRY_CONVERT(type, expr[, style])."""
-        from ..expression.functions import SQLServerTryConvertExpression
+        from ..expression.functions.functions import SQLServerTryConvertExpression
 
         return self.format_sqlserver_try_convert_expression(
             SQLServerTryConvertExpression(self, target_type, expr_sql, style)
@@ -376,7 +376,7 @@ class SQLServerProtocolSupportMixin:
 
     def render_table_hint(self, expr: List[str]) -> Tuple[str, tuple]:
         """Format a WITH (hint1, hint2, ...) table hint clause."""
-        from ..expression.locking import SQLServerTableHint, SQLServerTableHintClause
+        from ..expression.query_parts.locking import SQLServerTableHint, SQLServerTableHintClause
 
         clause = SQLServerTableHintClause(
             self, [SQLServerTableHint(hint) for hint in expr]
@@ -474,7 +474,7 @@ class SQLServerProtocolSupportMixin:
         alias: Optional[str] = None,
     ) -> Tuple[str, tuple]:
         """Format an OPENJSON expression delegating to SQLServerOpenJsonExpression."""
-        from ..expression.openjson import OpenJsonColumn, SQLServerOpenJsonExpression
+        from ..expression.functions.openjson import OpenJsonColumn, SQLServerOpenJsonExpression
 
         columns: List[OpenJsonColumn] = []
         if schema:
@@ -489,7 +489,7 @@ class SQLServerProtocolSupportMixin:
 
     def render_temporal_period_definition(self, start_column: str, end_column: str) -> Tuple[str, tuple]:
         """Format PERIOD FOR SYSTEM_TIME (start, end)."""
-        from ..expression.temporal import SQLServerTemporalPeriodDefinition
+        from ..expression.query_parts.temporal import SQLServerTemporalPeriodDefinition
 
         return SQLServerTemporalPeriodDefinition(
             self, start_column, end_column

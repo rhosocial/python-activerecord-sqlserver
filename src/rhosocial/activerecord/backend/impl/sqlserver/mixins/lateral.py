@@ -2,7 +2,7 @@
 from typing import Tuple, TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from rhosocial.activerecord.backend.expression.query_sources import LateralExpression
+    from rhosocial.activerecord.backend.expression.sources import LateralExpression
 
 
 class SQLServerLateralMixin:

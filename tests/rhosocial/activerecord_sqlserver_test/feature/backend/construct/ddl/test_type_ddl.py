@@ -33,14 +33,14 @@ from rhosocial.activerecord.backend.impl.dummy.expression import _DummyTypeAlter
 from rhosocial.activerecord.backend.impl.sqlserver.backend import SQLServerBackend
 from rhosocial.activerecord.backend.impl.sqlserver.config import SQLServerConnectionConfig
 from rhosocial.activerecord.backend.impl.sqlserver.dialect import SQLServerDialect
-from rhosocial.activerecord.backend.impl.sqlserver.expression.ddl.type import (
+from rhosocial.activerecord.backend.impl.sqlserver.expression.statements.ddl.type import (
     SQLServerAliasTypeDefinition,
     SQLServerClrTypeDefinition,
     SQLServerDropTypeExpression,
     SQLServerRenameTypeStatement,
     SQLServerTableTypeDefinition,
 )
-from rhosocial.activerecord.backend.impl.sqlserver.expression.index import (
+from rhosocial.activerecord.backend.impl.sqlserver.expression.objects.index import (
     SQLServerIndexDefinition,
 )
 from rhosocial.activerecord.backend.impl.sqlserver.mixins import SQLServerTypeDDLMixin

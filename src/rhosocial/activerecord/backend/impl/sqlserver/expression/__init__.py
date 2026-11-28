@@ -13,77 +13,82 @@ suffix kept on both sides of the core/backend seam. The audit that settles the
 set is ``scripts/expression_lineage.py``, read off the running code.
 """
 
-from .objects import (
-    SQLServerTable,
-    SQLServerPartitionFunction,
-    SQLServerPartitionScheme,
-    PartitionFunction,
-    PartitionScheme,
-)
-from .output import SQLServerOutputInsertedExpression, SQLServerOutputDeletedExpression
-from .locking import SQLServerTableHintClause, SQLServerTableHint, SQLServerReadPastHint
-from .temporal import SQLServerTemporalPeriodDefinition, SQLServerSystemVersioningClause
-from .openjson import SQLServerOpenJsonExpression, OpenJsonColumn
-from .sequence import SQLServerNextValueForExpression
-from .option_hint import (
-    SQLServerOptionHintClause,
-    recompile_hint,
-    maxdop_hint,
-    optimize_for_hint,
-    hash_join_hint,
-    loop_join_hint,
-    merge_join_hint,
-)
-from .pivot import SQLServerPivotExpression, SQLServerUnpivotExpression
-from .graph import (
-    SQLServerGraphDirection,
-    SQLServerGraphPseudoColumn,
-    SQLServerGraphNodeRef,
-    SQLServerGraphEdgeRef,
-    SQLServerGraphPattern,
-    SQLServerMatchPredicate,
-    SQLServerShortestPathExpression,
-    SQLServerGraphPathAggregate,
-    SQLServerForPathTable,
-)
-from .column import SQLServerColumnDefinition, SQLServerColumnOptions
-from .alter_column import SQLServerAlterColumn
-from .table_options import SQLServerCreateTableOptions
-from .index import SQLServerIndexDefinition
-from .create_table import SQLServerCreateTableStatement
-from .dml import SQLServerMergeExpression, SQLServerSelectIntoExpression
-from .columnstore import SQLServerColumnstoreIndexStatement
-from .constraint_state import (
-    SQLServerCheckConstraintStatement,
-    SQLServerNocheckConstraintStatement,
-)
-from .extended_property import SQLServerExtendedPropertyWriteStatement
-from .rename import SQLServerRenameObjectStatement
-from .default_constraint import SQLServerAddDefaultConstraintAction
-from .fulltext import (
-    SQLServerCreateFullTextCatalogStatement,
-    SQLServerDropFullTextCatalogStatement,
-    SQLServerCreateFullTextIndexStatement,
-    SQLServerDropFullTextIndexStatement,
-)
-from .ddl import (
-    SQLServerCreateProcedureStatement,
-    SQLServerCreateFunctionStatement,
-    SQLServerDropRoutineStatement,
-    SQLServerCreateTriggerStatement,
-    SQLServerDropTriggerStatement,
-    SQLServerTypeNullability,
-    SQLServerAliasTypeDefinition,
-    SQLServerTableTypeDefinition,
-    SQLServerClrTypeDefinition,
-    SQLServerDropTypeExpression,
-    SQLServerRenameTypeStatement,
-)
+from .column_types import SQLServerColumnDefinition, SQLServerColumnOptions
 from .functions import (
-    SQLServerTryCastExpression,
-    SQLServerTryConvertExpression,
     SQLServerContainsPredicate,
     SQLServerFreetextPredicate,
+    SQLServerTryCastExpression,
+    SQLServerTryConvertExpression,
+)
+from .objects import (
+    PartitionFunction,
+    PartitionScheme,
+    SQLServerIndexDefinition,
+    SQLServerPartitionFunction,
+    SQLServerPartitionScheme,
+    SQLServerTable,
+)
+from .operators import (
+    SQLServerAddDefaultConstraintAction,
+    SQLServerAlterColumn,
+    SQLServerMergeExpression,
+    SQLServerOutputDeletedExpression,
+    SQLServerOutputInsertedExpression,
+    SQLServerPivotExpression,
+    SQLServerSelectIntoExpression,
+    SQLServerUnpivotExpression,
+)
+from .query_parts import (
+    SQLServerOptionHintClause,
+    SQLServerReadPastHint,
+    SQLServerSystemVersioningClause,
+    SQLServerTableHint,
+    SQLServerTableHintClause,
+    SQLServerTemporalPeriodDefinition,
+    hash_join_hint,
+    loop_join_hint,
+    maxdop_hint,
+    merge_join_hint,
+    optimize_for_hint,
+    recompile_hint,
+)
+from .sources import (
+    OpenJsonColumn,
+    SQLServerForPathTable,
+    SQLServerGraphDirection,
+    SQLServerGraphEdgeRef,
+    SQLServerGraphNodeRef,
+    SQLServerGraphPathAggregate,
+    SQLServerGraphPattern,
+    SQLServerGraphPseudoColumn,
+    SQLServerMatchPredicate,
+    SQLServerOpenJsonExpression,
+    SQLServerShortestPathExpression,
+)
+from .statements import (
+    SQLServerAliasTypeDefinition,
+    SQLServerCheckConstraintStatement,
+    SQLServerClrTypeDefinition,
+    SQLServerColumnstoreIndexStatement,
+    SQLServerCreateFullTextCatalogStatement,
+    SQLServerCreateFullTextIndexStatement,
+    SQLServerCreateFunctionStatement,
+    SQLServerCreateProcedureStatement,
+    SQLServerCreateTableOptions,
+    SQLServerCreateTableStatement,
+    SQLServerCreateTriggerStatement,
+    SQLServerDropFullTextCatalogStatement,
+    SQLServerDropFullTextIndexStatement,
+    SQLServerDropRoutineStatement,
+    SQLServerDropTriggerStatement,
+    SQLServerDropTypeExpression,
+    SQLServerExtendedPropertyWriteStatement,
+    SQLServerNextValueForExpression,
+    SQLServerNocheckConstraintStatement,
+    SQLServerRenameObjectStatement,
+    SQLServerRenameTypeStatement,
+    SQLServerTableTypeDefinition,
+    SQLServerTypeNullability,
 )
 
 __all__ = [

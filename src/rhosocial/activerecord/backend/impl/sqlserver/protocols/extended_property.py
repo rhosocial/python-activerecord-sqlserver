@@ -10,7 +10,7 @@ part of this protocol.
 from typing import Protocol, Tuple, TYPE_CHECKING, runtime_checkable
 
 if TYPE_CHECKING:  # pragma: no cover - import only for type checkers
-    from ..expression.extended_property import SQLServerExtendedPropertyWriteStatement
+    from ..expression.statements.extended_property import SQLServerExtendedPropertyWriteStatement
 
 
 @runtime_checkable

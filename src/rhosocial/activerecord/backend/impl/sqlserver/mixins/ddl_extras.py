@@ -16,8 +16,8 @@ action carries everything the clause needs.
 
 from typing import Tuple, TYPE_CHECKING
 
-from ..expression.rename import RENAME_OBJECT_KINDS, SQLServerRenameObjectStatement
-from ..expression.default_constraint import SQLServerAddDefaultConstraintAction
+from ..expression.statements.rename import RENAME_OBJECT_KINDS, SQLServerRenameObjectStatement
+from ..expression.operators.default_constraint import SQLServerAddDefaultConstraintAction
 
 if TYPE_CHECKING:  # pragma: no cover
     pass

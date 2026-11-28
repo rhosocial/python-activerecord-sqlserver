@@ -19,7 +19,7 @@ from rhosocial.activerecord.backend.expression.statements import (
 from rhosocial.activerecord.backend.expression.types import DateType, IntegerType, VarCharType
 from rhosocial.activerecord.backend.impl.sqlserver.dialect import SQLServerDialect
 from rhosocial.activerecord.backend.impl.sqlserver.protocols import SQLServerPartitionSupport
-from rhosocial.activerecord.backend.impl.sqlserver.expression.partition import (
+from rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.partition import (
     SQLServerPartitionFunctionExpression,
     SQLServerPartitionSchemeExpression,
     SQLServerPartitionByRangeClause,

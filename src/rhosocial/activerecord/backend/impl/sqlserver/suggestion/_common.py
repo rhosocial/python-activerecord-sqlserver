@@ -20,7 +20,7 @@ from datetime import date, datetime, time
 from decimal import Decimal
 from typing import Any, Optional
 
-from ..expression.partition import (
+from ..expression.query_parts.partition import (
     SQLServerPartitionSchemeExpression,
     SQLServerPartitionSchemeNextUsedExpression,
 )

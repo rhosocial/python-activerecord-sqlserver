@@ -13,7 +13,7 @@ This module tests SQL Server-specific JSON function functionality including:
 import pytest
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.impl.sqlserver.dialect import SQLServerDialect
-from rhosocial.activerecord.backend.impl.sqlserver.expression.json import (
+from rhosocial.activerecord.backend.impl.sqlserver.expression.functions.json import (
     SQLServerJSONArrayExpression,
     SQLServerJSONContainsExpression,
     SQLServerJSONExtractExpression,

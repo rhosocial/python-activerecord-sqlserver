@@ -19,11 +19,11 @@ from rhosocial.activerecord.backend.impl.sqlserver.dialect import (
     SQL_SERVER_2022,
     SQLServerDialect,
 )
-from rhosocial.activerecord.backend.impl.sqlserver.expression.locking import (
+from rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.locking import (
     SQLServerTableHint,
     SQLServerTableHintClause,
 )
-from rhosocial.activerecord.backend.impl.sqlserver.expression.option_hint import (
+from rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.option_hint import (
     SQLServerOptionHintClause,
 )
 from rhosocial.activerecord.backend.expression.query_parts import GroupingClause
@@ -425,9 +425,10 @@ class TestRenderingSnapshots:
         assert d.render_top_n_clause(5, percentage=True) == ("TOP 5 PERCENT", ())
 
     def test_lateral_renders_as_apply(self):
-        from rhosocial.activerecord.backend.expression.core import Parameter, Subquery
+        from rhosocial.activerecord.backend.expression.value_types.parameter import Parameter
+        from rhosocial.activerecord.backend.expression.sources.subquery import Subquery
         from rhosocial.activerecord.backend.expression.objects import Table
-        from rhosocial.activerecord.backend.expression.query_sources import (
+        from rhosocial.activerecord.backend.expression.sources.query_sources import (
             LateralExpression,
         )
         from rhosocial.activerecord.backend.expression.statements.dql import (

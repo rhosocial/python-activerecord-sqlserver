@@ -11,12 +11,14 @@ and dispatches to its own dialect formatter (core 9b559030); the generic
 
 from typing import Union, TYPE_CHECKING
 
-from rhosocial.activerecord.backend.expression import bases, core
+from rhosocial.activerecord.backend.expression import bases
+from rhosocial.activerecord.backend.expression.column_types import Column
 from rhosocial.activerecord.backend.expression.functions import (
     AvgFunction,
     MaxFunction,
     MinFunction,
 )
+from rhosocial.activerecord.backend.expression.value_types import Parameter
 
 if TYPE_CHECKING:
     from rhosocial.activerecord.backend.dialect import SQLDialectBase
@@ -32,9 +34,9 @@ def _convert_to_expression(
     if isinstance(expr, bases.BaseExpression):
         return expr
     elif handle_numeric_literals and isinstance(expr, (int, float)):
-        return core.Parameter(dialect, expr)
+        return Parameter(dialect, expr)
     else:
-        return core.Column(dialect, expr)
+        return Column(dialect, expr)
 
 
 def max_(

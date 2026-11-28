@@ -14,7 +14,7 @@ from typing import List, TYPE_CHECKING
 from ....expression import Column
 from ....expression.bases import BaseExpression
 from ....suggestion import PartitionBuildSuggestion
-from ..expression.partition import (
+from ..expression.query_parts.partition import (
     SQLServerPartitionByRangeClause,
     SQLServerPartitionFunctionExpression,
 )

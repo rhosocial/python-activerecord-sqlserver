@@ -68,7 +68,7 @@ def main():
     # SECTION: Business Logic (the pattern to learn)
     # ============================================================
     from rhosocial.activerecord.backend.expression import InsertStatement, ValuesSource
-    from rhosocial.activerecord.backend.expression.core import Parameter
+    from rhosocial.activerecord.backend.expression.value_types.parameter import Parameter
 
     # Use transaction context manager for automatic commit/rollback
     # If an exception occurs, the transaction is automatically rolled back

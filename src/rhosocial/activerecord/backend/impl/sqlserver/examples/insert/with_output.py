@@ -74,7 +74,7 @@ def main():
         ReturningClause,
         Column,
     )
-    from rhosocial.activerecord.backend.expression.core import Parameter
+    from rhosocial.activerecord.backend.expression.value_types.parameter import Parameter
 
     # SQL Server uses 'returning' attribute which dialect converts to OUTPUT clause
     insert_expr = InsertStatement(

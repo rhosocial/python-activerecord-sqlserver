@@ -9,7 +9,7 @@ This module tests SQL Server-specific spatial data type functionality including:
 - SPATIAL index creation
 """
 from rhosocial.activerecord.backend.impl.sqlserver.dialect import SQLServerDialect
-from rhosocial.activerecord.backend.impl.sqlserver.expression.spatial import (
+from rhosocial.activerecord.backend.impl.sqlserver.expression.functions.spatial import (
     SQLServerCreateSpatialIndexStatement,
     SQLServerSpatialLiteralExpression,
     SQLServerSTAsGeoJSONExpression,

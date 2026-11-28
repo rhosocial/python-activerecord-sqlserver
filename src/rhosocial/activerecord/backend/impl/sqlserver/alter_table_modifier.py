@@ -9,7 +9,7 @@ the circular import triggered by the eager ``mixins/__init__.py`` chain
 from typing import TYPE_CHECKING, Any, Tuple
 
 if TYPE_CHECKING:
-    from .expression.alter_column import SQLServerAlterColumn
+    from .expression.operators.alter_column import SQLServerAlterColumn
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 

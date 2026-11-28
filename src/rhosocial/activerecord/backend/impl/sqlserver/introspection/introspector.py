@@ -60,7 +60,7 @@ from .types import (
 
 if TYPE_CHECKING:  # pragma: no cover
     from rhosocial.activerecord.backend.dialect import SQLDialectBase
-    from ..expression.introspection import (
+    from ..expression.introspection.introspection import (
         SQLServerConstraintListQueryStatement,
         SQLServerExtendedPropertyListQueryStatement,
         SQLServerPrimaryKeyQueryStatement,
@@ -70,7 +70,7 @@ if TYPE_CHECKING:  # pragma: no cover
         SQLServerTemporalHistoryListQueryStatement,
         SQLServerTypeListQueryStatement,
     )
-    from ..expression.partition import (
+    from ..expression.query_parts.partition import (
         SQLServerPartitionFunctionQueryStatement,
         SQLServerPartitionRangeQueryStatement,
         SQLServerPartitionSchemeQueryStatement,
@@ -251,13 +251,13 @@ class SQLServerIntrospectorMixin(SQLServerNodeBuilderMixin, IntrospectorMixin):
         self, *, table_name: str, schema: str
     ) -> "SQLServerPrimaryKeyQueryStatement":
         """Return the statement that lists one table's primary-key columns."""
-        from ..expression.introspection import SQLServerPrimaryKeyQueryStatement
+        from ..expression.introspection.introspection import SQLServerPrimaryKeyQueryStatement
 
         return SQLServerPrimaryKeyQueryStatement(self.dialect, table_name=table_name, schema=schema)
 
     def schema_list_statement(self) -> "SQLServerSchemaListQueryStatement":
         """Return the statement that lists this database's schemas."""
-        from ..expression.introspection import SQLServerSchemaListQueryStatement
+        from ..expression.introspection.introspection import SQLServerSchemaListQueryStatement
 
         return SQLServerSchemaListQueryStatement(self.dialect)
 
@@ -280,7 +280,7 @@ class SQLServerIntrospectorMixin(SQLServerNodeBuilderMixin, IntrospectorMixin):
         something for the object-scoped classes, and the formatter refuses it
         for a family that has none rather than returning nothing.
         """
-        from ..expression.introspection import (
+        from ..expression.introspection.introspection import (
             SQLServerExtendedPropertyListQueryStatement,
         )
 
@@ -301,7 +301,7 @@ class SQLServerIntrospectorMixin(SQLServerNodeBuilderMixin, IntrospectorMixin):
         One statement class for both routine families -- what separates a
         procedure from a function is the ``sys.objects.type`` code set.
         """
-        from ..expression.introspection import SQLServerRoutineListQueryStatement
+        from ..expression.introspection.introspection import SQLServerRoutineListQueryStatement
 
         return SQLServerRoutineListQueryStatement(
             self.dialect, type_codes=type_codes, schema=schema
@@ -323,7 +323,7 @@ class SQLServerIntrospectorMixin(SQLServerNodeBuilderMixin, IntrospectorMixin):
         self, *, schema: Optional[str]
     ) -> "SQLServerSequenceListQueryStatement":
         """Return the statement that lists this database's sequences."""
-        from ..expression.introspection import SQLServerSequenceListQueryStatement
+        from ..expression.introspection.introspection import SQLServerSequenceListQueryStatement
 
         return SQLServerSequenceListQueryStatement(self.dialect, schema=schema)
 
@@ -337,7 +337,7 @@ class SQLServerIntrospectorMixin(SQLServerNodeBuilderMixin, IntrospectorMixin):
         the three facts ``get_partition_state`` needs before it can ask for
         bounds.
         """
-        from ..expression.partition import SQLServerPartitionTableQueryStatement
+        from ..expression.query_parts.partition import SQLServerPartitionTableQueryStatement
 
         return SQLServerPartitionTableQueryStatement(
             self.dialect, table_name=table_name, schema=schema
@@ -353,7 +353,7 @@ class SQLServerIntrospectorMixin(SQLServerNodeBuilderMixin, IntrospectorMixin):
         direction says which side of each boundary belongs to the upper
         partition.
         """
-        from ..expression.partition import SQLServerPartitionFunctionQueryStatement
+        from ..expression.query_parts.partition import SQLServerPartitionFunctionQueryStatement
 
         return SQLServerPartitionFunctionQueryStatement(
             self.dialect, function_name=function_name
@@ -363,7 +363,7 @@ class SQLServerIntrospectorMixin(SQLServerNodeBuilderMixin, IntrospectorMixin):
         self, *, scheme_name: str
     ) -> "SQLServerPartitionSchemeQueryStatement":
         """Return the statement that reads one partition scheme by name."""
-        from ..expression.partition import SQLServerPartitionSchemeQueryStatement
+        from ..expression.query_parts.partition import SQLServerPartitionSchemeQueryStatement
 
         return SQLServerPartitionSchemeQueryStatement(
             self.dialect, scheme_name=scheme_name
@@ -382,7 +382,7 @@ class SQLServerIntrospectorMixin(SQLServerNodeBuilderMixin, IntrospectorMixin):
         builds bounds from the function's boundary rows in that case, and
         nothing touches ``sys.dm_db_partition_stats``.
         """
-        from ..expression.partition import SQLServerPartitionRangeQueryStatement
+        from ..expression.query_parts.partition import SQLServerPartitionRangeQueryStatement
 
         return SQLServerPartitionRangeQueryStatement(
             self.dialect, table_name=table_name, schema=schema
@@ -392,7 +392,7 @@ class SQLServerIntrospectorMixin(SQLServerNodeBuilderMixin, IntrospectorMixin):
         self, *, table_name: str, schema: Optional[str] = None
     ) -> "SQLServerTemporalHistoryListQueryStatement":
         """Return the statement that reads a table's temporal history table."""
-        from ..expression.introspection import (
+        from ..expression.introspection.introspection import (
             SQLServerTemporalHistoryListQueryStatement,
         )
 
@@ -404,7 +404,7 @@ class SQLServerIntrospectorMixin(SQLServerNodeBuilderMixin, IntrospectorMixin):
         self, *, schema: Optional[str] = None
     ) -> "SQLServerTypeListQueryStatement":
         """Return the statement that lists one schema's user-defined types."""
-        from ..expression.introspection import SQLServerTypeListQueryStatement
+        from ..expression.introspection.introspection import SQLServerTypeListQueryStatement
 
         return SQLServerTypeListQueryStatement(self.dialect, schema=schema)
 
@@ -412,7 +412,7 @@ class SQLServerIntrospectorMixin(SQLServerNodeBuilderMixin, IntrospectorMixin):
         self, *, table_name: Optional[str] = None, schema: Optional[str] = None
     ) -> "SQLServerConstraintListQueryStatement":
         """Return the statement that lists one schema's or table's constraints."""
-        from ..expression.introspection import SQLServerConstraintListQueryStatement
+        from ..expression.introspection.introspection import SQLServerConstraintListQueryStatement
 
         return SQLServerConstraintListQueryStatement(
             self.dialect, table_name=table_name, schema=schema

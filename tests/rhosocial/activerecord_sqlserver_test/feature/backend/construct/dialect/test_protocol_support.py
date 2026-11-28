@@ -18,27 +18,27 @@ import pytest
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.impl.sqlserver.dialect import SQLServerDialect
-from rhosocial.activerecord.backend.impl.sqlserver.expression.fulltext import (
+from rhosocial.activerecord.backend.impl.sqlserver.expression.statements.fulltext import (
     SQLServerCreateFullTextCatalogStatement,
 )
-from rhosocial.activerecord.backend.impl.sqlserver.expression.functions import (
+from rhosocial.activerecord.backend.impl.sqlserver.expression.functions.functions import (
     SQLServerContainsPredicate,
     SQLServerFreetextPredicate,
     SQLServerTryCastExpression,
     SQLServerTryConvertExpression,
 )
-from rhosocial.activerecord.backend.impl.sqlserver.expression.locking import (
+from rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.locking import (
     SQLServerTableHint,
     SQLServerTableHintClause,
 )
-from rhosocial.activerecord.backend.impl.sqlserver.expression.openjson import (
+from rhosocial.activerecord.backend.impl.sqlserver.expression.functions.openjson import (
     OpenJsonColumn,
     SQLServerOpenJsonExpression,
 )
-from rhosocial.activerecord.backend.impl.sqlserver.expression.sequence import (
+from rhosocial.activerecord.backend.impl.sqlserver.expression.statements.sequence import (
     SQLServerNextValueForExpression,
 )
-from rhosocial.activerecord.backend.impl.sqlserver.expression.temporal import (
+from rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.temporal import (
     SQLServerTemporalPeriodDefinition,
 )
 from rhosocial.activerecord.backend.impl.sqlserver.protocols import (

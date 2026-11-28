@@ -7,7 +7,7 @@ from typing import Tuple, TYPE_CHECKING
 from rhosocial.activerecord.backend.expression.objects import Database
 
 if TYPE_CHECKING:
-    from rhosocial.activerecord.backend.expression.statements.ddl_database import (
+    from rhosocial.activerecord.backend.expression.statements import (
         AlterDatabaseStatement,
         CreateDatabaseStatement,
         DropDatabaseStatement,
@@ -95,7 +95,7 @@ class SQLServerDatabaseMixin:
                 would render as a well-formed ``ALTER DATABASE`` over that
                 schema's name.
         """
-        from rhosocial.activerecord.backend.expression.statements.ddl_database import AlterDatabaseAction
+        from rhosocial.activerecord.backend.expression.statements import AlterDatabaseAction
 
         if not isinstance(expr.database, Database):
             raise TypeError(

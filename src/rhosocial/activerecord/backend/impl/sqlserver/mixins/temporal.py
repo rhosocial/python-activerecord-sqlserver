@@ -16,7 +16,7 @@ from typing import Tuple, TYPE_CHECKING
 from .version_constants import SQL_SERVER_2016
 
 if TYPE_CHECKING:
-    from ..expression.temporal import (
+    from ..expression.query_parts.temporal import (
         SQLServerSystemVersioningClause,
         SQLServerTemporalPeriodDefinition,
     )

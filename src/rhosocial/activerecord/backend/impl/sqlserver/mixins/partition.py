@@ -19,12 +19,12 @@ from typing import Optional, Tuple, TYPE_CHECKING
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.expression.objects import Table
 
-from ..expression.objects import PartitionFunction, PartitionScheme
-from ..expression.partition import SQLServerPartitionByRangeClause
+from ..expression.objects.objects import PartitionFunction, PartitionScheme
+from ..expression.query_parts.partition import SQLServerPartitionByRangeClause
 
 if TYPE_CHECKING:
     from rhosocial.activerecord.backend.expression.statements import PartitionClause
-    from ..expression.partition import (
+    from ..expression.query_parts.partition import (
         SQLServerDropPartitionFunctionExpression,
         SQLServerDropPartitionSchemeExpression,
         SQLServerPartitionBoundaryQueryStatement,

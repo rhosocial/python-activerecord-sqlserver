@@ -49,7 +49,7 @@ from typing import Optional, Type
 from rhosocial.activerecord.backend.dialect.mixins.schema_namespace import NamespaceMixin
 from rhosocial.activerecord.backend.expression.objects import SchemaObject
 
-from ..expression.objects import SQLServerTable
+from ..expression.objects.objects import SQLServerTable
 
 #: A qualified name has at most three parts: catalog, schema, name.
 _MAX_QUALIFIED_PARTS = 3

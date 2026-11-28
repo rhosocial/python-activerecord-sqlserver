@@ -17,18 +17,18 @@ import pytest
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.expression.objects import Table, View
 from rhosocial.activerecord.backend.impl.sqlserver.dialect import SQLServerDialect
-from rhosocial.activerecord.backend.impl.sqlserver.expression.fulltext import (
+from rhosocial.activerecord.backend.impl.sqlserver.expression.statements.fulltext import (
     SQLServerCreateFullTextCatalogStatement,
     SQLServerDropFullTextCatalogStatement,
     SQLServerCreateFullTextIndexStatement,
     SQLServerDropFullTextIndexStatement,
 )
-from rhosocial.activerecord.backend.impl.sqlserver.expression.ddl.routine import (
+from rhosocial.activerecord.backend.impl.sqlserver.expression.statements.ddl.routine import (
     SQLServerCreateProcedureStatement,
     SQLServerCreateFunctionStatement,
     SQLServerDropRoutineStatement,
 )
-from rhosocial.activerecord.backend.impl.sqlserver.expression.ddl.trigger import (
+from rhosocial.activerecord.backend.impl.sqlserver.expression.statements.ddl.trigger import (
     SQLServerCreateTriggerStatement,
     SQLServerDropTriggerStatement,
 )

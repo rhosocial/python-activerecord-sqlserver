@@ -57,7 +57,7 @@ Each statement is an expression node; the dialect renders the text.
 ```python
 from datetime import date
 
-from rhosocial.activerecord.backend.impl.sqlserver.expression.partition import (
+from rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.partition import (
     SQLServerDropPartitionFunctionExpression,
     SQLServerDropPartitionSchemeExpression,
     SQLServerPartitionFunctionExpression,

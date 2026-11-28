@@ -12,7 +12,7 @@ Every question here is a ``QueryStatement`` over expression nodes, rendered by
 the dialect (org guide §16.2). For the families core models that means the
 dialect's ``format_*_query_statement`` writes the text -- the introspector only
 constructs the statement; for the families only this backend has, the
-statement class lives in ``expression/introspection.py`` and its formatter in
+statement class lives in ``expression/introspection/introspection.py`` and its formatter in
 ``mixins/introspection.py``, and the introspector's ``*_statement`` factory
 names one. Either way what the assertions read is the *rendered* statement: the
 value the caller passed became a bind parameter and no value leaked into the
@@ -39,7 +39,7 @@ from rhosocial.activerecord.backend.impl.sqlserver.introspection.type_parser imp
 from rhosocial.activerecord.backend.introspection.types import TableType
 from rhosocial.activerecord.backend.impl.sqlserver.backend import SQLServerBackend
 from rhosocial.activerecord.backend.impl.sqlserver.config import SQLServerConnectionConfig
-from rhosocial.activerecord.backend.impl.sqlserver.expression.types import (
+from rhosocial.activerecord.backend.impl.sqlserver.expression.types.types import (
     SQLServerImageType,
     SQLServerNVarCharType,
     SQLServerVarBinaryMaxType,

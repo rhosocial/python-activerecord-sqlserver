@@ -22,7 +22,7 @@ from rhosocial.activerecord.backend.expression import (
     UUIDGenerationExpression,
 )
 from rhosocial.activerecord.backend.impl.sqlserver.dialect import SQLServerDialect
-from rhosocial.activerecord.backend.impl.sqlserver.expression.types import (
+from rhosocial.activerecord.backend.impl.sqlserver.expression.types.types import (
     SQLServerUniqueIdentifierType,
 )
 from rhosocial.activerecord.backend.impl.sqlserver.functions import json as json_functions

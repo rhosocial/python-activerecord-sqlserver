@@ -18,7 +18,7 @@ server-verified: the scenario ports were refused while this was written, so a
 reachable server is what confirms it.
 """
 
-from rhosocial.activerecord.backend.expression.execution_testing import (
+from rhosocial.activerecord.backend.expression.statements.execution_testing import (
     ExecutionOutcome,
     classify_execution,
 )

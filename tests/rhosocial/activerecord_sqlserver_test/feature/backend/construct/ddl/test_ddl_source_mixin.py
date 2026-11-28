@@ -8,7 +8,8 @@ except ImportError:
 import pytest
 
 from rhosocial.activerecord.backend.expression import ColumnDefinition, ComparisonPredicate
-from rhosocial.activerecord.backend.expression.core import Column, Parameter
+from rhosocial.activerecord.backend.expression.column_types.column import Column
+from rhosocial.activerecord.backend.expression.value_types.parameter import Parameter
 from rhosocial.activerecord.backend.expression.statements import (
     ColumnCheckConstraint,
     ColumnDefaultConstraint,
@@ -30,13 +31,13 @@ from rhosocial.activerecord.backend.expression.statements.ddl_table import (
     TableUniqueConstraint,
 )
 from rhosocial.activerecord.backend.impl.sqlserver.dialect import SQLServerDialect
-from rhosocial.activerecord.backend.impl.sqlserver.expression.column import (
+from rhosocial.activerecord.backend.impl.sqlserver.expression.column_types.column import (
     SQLServerColumnOptions,
 )
-from rhosocial.activerecord.backend.impl.sqlserver.expression.table_options import (
+from rhosocial.activerecord.backend.impl.sqlserver.expression.statements.table_options import (
     SQLServerCreateTableOptions,
 )
-from rhosocial.activerecord.backend.impl.sqlserver.expression.types import (
+from rhosocial.activerecord.backend.impl.sqlserver.expression.types.types import (
     SQLServerNCharType,
     SQLServerNVarCharType,
 )

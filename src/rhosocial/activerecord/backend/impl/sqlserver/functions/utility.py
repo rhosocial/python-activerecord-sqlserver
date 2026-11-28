@@ -7,8 +7,11 @@ Functions: iif, choose, try_cast, try_convert, try_parse, choose
 
 from typing import Union, Any, Optional, TYPE_CHECKING
 
-from rhosocial.activerecord.backend.expression import bases, core
-from rhosocial.activerecord.backend.expression.functions.string import CoalesceFunction
+from rhosocial.activerecord.backend.expression import bases
+from rhosocial.activerecord.backend.expression.column_types import Column
+from rhosocial.activerecord.backend.expression.functions import FunctionCall
+from rhosocial.activerecord.backend.expression.functions import CoalesceFunction
+from rhosocial.activerecord.backend.expression.value_types import Parameter
 
 if TYPE_CHECKING:
     from rhosocial.activerecord.backend.dialect import SQLDialectBase
@@ -24,9 +27,9 @@ def _convert_to_expression(
     if isinstance(expr, bases.BaseExpression):
         return expr
     elif handle_numeric_literals and isinstance(expr, (int, float)):
-        return core.Parameter(dialect, expr)
+        return Parameter(dialect, expr)
     else:
-        return core.Column(dialect, expr)
+        return Column(dialect, expr)
 
 
 def iif(
@@ -34,37 +37,37 @@ def iif(
     condition: Union[str, "bases.BaseExpression"],
     true_value: Any,
     false_value: Any,
-) -> "core.FunctionCall":
+) -> "FunctionCall":
     """Creates an IIF function call (SQL Server 2012+)."""
     cond_expr = _convert_to_expression(dialect, condition)
     true_expr = _convert_to_expression(dialect, true_value)
     false_expr = _convert_to_expression(dialect, false_value)
     
-    return core.FunctionCall(dialect, "IIF", [cond_expr, true_expr, false_expr])
+    return FunctionCall(dialect, "IIF", [cond_expr, true_expr, false_expr])
 
 
 def choose(
     dialect: "SQLServerDialect",
     index: Union[int, "bases.BaseExpression"],
     *choices: Any,
-) -> "core.FunctionCall":
+) -> "FunctionCall":
     """Creates a CHOOSE function call (SQL Server 2012+)."""
     idx_expr = _convert_to_expression(dialect, index)
     choice_exprs = [_convert_to_expression(dialect, c) for c in choices]
     
-    return core.FunctionCall(dialect, "CHOOSE", [idx_expr, *choice_exprs])
+    return FunctionCall(dialect, "CHOOSE", [idx_expr, *choice_exprs])
 
 
 def try_cast(
     dialect: "SQLServerDialect",
     expression: Any,
     data_type: str,
-) -> "core.FunctionCall":
+) -> "FunctionCall":
     """Creates a TRY_CAST function call (SQL Server 2012+)."""
     expr = _convert_to_expression(dialect, expression)
-    type_expr = core.Parameter(dialect, data_type)
+    type_expr = Parameter(dialect, data_type)
     
-    return core.FunctionCall(dialect, "TRY_CAST", [expr, type_expr])
+    return FunctionCall(dialect, "TRY_CAST", [expr, type_expr])
 
 
 def try_convert(
@@ -72,16 +75,16 @@ def try_convert(
     data_type: str,
     expression: Any,
     style: Optional[int] = None,
-) -> "core.FunctionCall":
+) -> "FunctionCall":
     """Creates a TRY_CONVERT function call (SQL Server 2012+)."""
-    type_expr = core.Parameter(dialect, data_type)
+    type_expr = Parameter(dialect, data_type)
     expr = _convert_to_expression(dialect, expression)
     args = [type_expr, expr]
     
     if style is not None:
-        args.append(core.Parameter(dialect, style))
+        args.append(Parameter(dialect, style))
     
-    return core.FunctionCall(dialect, "TRY_CONVERT", args)
+    return FunctionCall(dialect, "TRY_CONVERT", args)
 
 
 def try_parse(
@@ -89,17 +92,17 @@ def try_parse(
     expression: Any,
     data_type: str,
     culture: Optional[str] = None,
-) -> "core.FunctionCall":
+) -> "FunctionCall":
     """Creates a TRY_PARSE function call (SQL Server 2012+)."""
     expr = _convert_to_expression(dialect, expression)
-    type_expr = core.Parameter(dialect, data_type)
+    type_expr = Parameter(dialect, data_type)
     args = [expr, type_expr]
     
     if culture:
-        culture_expr = core.Parameter(dialect, culture)
+        culture_expr = Parameter(dialect, culture)
         args.append(culture_expr)
     
-    return core.FunctionCall(dialect, "TRY_PARSE", args)
+    return FunctionCall(dialect, "TRY_PARSE", args)
 
 
 def coalesce(
@@ -121,8 +124,8 @@ def nullif(
     dialect: "SQLServerDialect",
     expression: Any,
     compare_value: Any,
-) -> "core.FunctionCall":
+) -> "FunctionCall":
     """Creates a NULLIF function call."""
     expr = _convert_to_expression(dialect, expression)
     compare_expr = _convert_to_expression(dialect, compare_value)
-    return core.FunctionCall(dialect, "NULLIF", [expr, compare_expr])
+    return FunctionCall(dialect, "NULLIF", [expr, compare_expr])

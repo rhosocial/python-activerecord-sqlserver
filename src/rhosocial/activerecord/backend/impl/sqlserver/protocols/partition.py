@@ -19,7 +19,7 @@ from typing import Protocol, Tuple, runtime_checkable, TYPE_CHECKING
 from rhosocial.activerecord.backend.dialect.protocols import PartitionSupport
 
 if TYPE_CHECKING:
-    from rhosocial.activerecord.backend.impl.sqlserver.expression.partition import (
+    from rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts import (
         SQLServerDropPartitionFunctionExpression,
         SQLServerDropPartitionSchemeExpression,
         SQLServerPartitionFunctionExpression,

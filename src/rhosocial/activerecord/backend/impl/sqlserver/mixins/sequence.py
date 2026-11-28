@@ -15,7 +15,7 @@ from rhosocial.activerecord.backend.expression.objects import Sequence
 from .version_constants import SQL_SERVER_2012, SQL_SERVER_2016
 
 if TYPE_CHECKING:  # pragma: no cover
-    from ..expression.sequence import SQLServerNextValueForExpression
+    from ..expression.statements.sequence import SQLServerNextValueForExpression
 
 
 class SQLServerSequenceMixin:

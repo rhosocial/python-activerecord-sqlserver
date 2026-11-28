@@ -44,7 +44,7 @@ from rhosocial.activerecord.backend.expression.statements import (
     PartitionByRangeClause,
 )
 from rhosocial.activerecord.backend.impl.sqlserver.dialect import SQLServerDialect
-from rhosocial.activerecord.backend.impl.sqlserver.expression.partition import (
+from rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.partition import (
     SQLServerDropPartitionFunctionExpression,
     SQLServerDropPartitionSchemeExpression,
     SQLServerPartitionByRangeClause,

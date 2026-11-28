@@ -66,7 +66,7 @@ cannot drift apart.
 from typing import TYPE_CHECKING, Tuple
 
 from rhosocial.activerecord.backend.expression.objects import Table
-from ..expression.constraint_state import (
+from ..expression.statements.constraint_state import (
     SQLServerCheckConstraintStatement,
     SQLServerNocheckConstraintStatement,
 )
