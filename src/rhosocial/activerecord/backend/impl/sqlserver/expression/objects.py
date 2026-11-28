@@ -34,11 +34,35 @@ from rhosocial.activerecord.backend.expression.objects import SchemaObject, Tabl
 
 __all__ = [
     "SQLServerTable",
+    "LocalTemporaryName",
     "SQLServerPartitionFunction",
     "SQLServerPartitionScheme",
     "PartitionFunction",
     "PartitionScheme",
 ]
+
+
+class LocalTemporaryName(str):
+    """A table name explicitly declared to carry SQL Server's local ``#``.
+
+    This is a :class:`str` subclass, so it drops into every place a name is
+    used -- rendering, identity and comparison -- without changing the shape
+    of :attr:`SQLServerTable.name`. What it adds is a *declaration*: passing
+    one of these says "this name already is a local temporary name" without
+    the constructor having to inspect a string boundary to guess. The
+    constructor asks ``isinstance(name, LocalTemporaryName)`` and therefore
+    never mistakes a spelled prefix for a declared kind.
+
+    Callers holding a name that already begins with ``#`` wrap it in this type
+    to keep that fact explicit; callers with an ordinary name pass a plain
+    ``str`` together with ``temporary=True`` and let the constructor fold the
+    marker in once.
+    """
+
+    __slots__ = ()
+
+    def __new__(cls, name: str) -> "LocalTemporaryName":
+        return super().__new__(cls, name)
 
 
 class SQLServerTable(Table):
@@ -70,7 +94,10 @@ class SQLServerTable(Table):
 
         Args:
             dialect: The dialect that will render this table.
-            name: The table's own name, without the temporary marker.
+            name: The table's own name, without the temporary marker. When the
+                caller already has a local temporary name, pass it wrapped in
+                :class:`LocalTemporaryName`; that declares the marker instead
+                of asking the constructor to probe a string boundary.
             temporary: Whether this is a ``#``-prefixed temporary table.
             catalog_name: Outermost namespace, or ``None`` when the table
                 lives in the default catalog.
@@ -95,8 +122,10 @@ class SQLServerTable(Table):
             name_need_quote=name_need_quote,
         )
         self.temporary = bool(temporary)
-        if self.temporary and not self.name.startswith("#"):
-            self.name = f"#{self.name}"
+        # The local-temporary marker is a declared shape, not a spelling to be
+        # probed: an already-marked name is one wrapped in LocalTemporaryName.
+        if self.temporary and not isinstance(name, LocalTemporaryName):
+            self.name = LocalTemporaryName(f"#{name}")
 
     def identity(self) -> tuple:
         """The comparable payload, widened with :attr:`temporary`.
