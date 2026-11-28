@@ -1,16 +1,47 @@
-# src/rhosocial/activerecord/backend/impl/sqlserver/expression/introspection/__init__.py
+# rhosocial/activerecord/backend/impl/sqlserver/expression/introspection/__init__.py
 """SQL Server catalog introspection query statements."""
 
 import importlib
 
-_MODULES = ('introspection',)
+# Public name -> defining module. Private names here stay reachable
+# through this package but are not part of __all__.
+_EXPORTS = {
+    'IntrospectionExpression': 'rhosocial.activerecord.backend.impl.sqlserver.expression.introspection.introspection',
+    'Optional': 'rhosocial.activerecord.backend.impl.sqlserver.expression.introspection.introspection',
+    'SQLServerConstraintListQueryStatement': 'rhosocial.activerecord.backend.impl.sqlserver.expression.introspection.introspection',
+    'SQLServerExtendedPropertyListQueryStatement': 'rhosocial.activerecord.backend.impl.sqlserver.expression.introspection.introspection',
+    'SQLServerPrimaryKeyQueryStatement': 'rhosocial.activerecord.backend.impl.sqlserver.expression.introspection.introspection',
+    'SQLServerRoutineListQueryStatement': 'rhosocial.activerecord.backend.impl.sqlserver.expression.introspection.introspection',
+    'SQLServerSchemaListQueryStatement': 'rhosocial.activerecord.backend.impl.sqlserver.expression.introspection.introspection',
+    'SQLServerSequenceListQueryStatement': 'rhosocial.activerecord.backend.impl.sqlserver.expression.introspection.introspection',
+    'SQLServerTemporalHistoryListQueryStatement': 'rhosocial.activerecord.backend.impl.sqlserver.expression.introspection.introspection',
+    'SQLServerTypeListQueryStatement': 'rhosocial.activerecord.backend.impl.sqlserver.expression.introspection.introspection',
+    'TYPE_CHECKING': 'rhosocial.activerecord.backend.impl.sqlserver.expression.introspection.introspection',
+    'Tuple': 'rhosocial.activerecord.backend.impl.sqlserver.expression.introspection.introspection',
+}
+
+__all__ = [
+    'IntrospectionExpression',
+    'Optional',
+    'SQLServerConstraintListQueryStatement',
+    'SQLServerExtendedPropertyListQueryStatement',
+    'SQLServerPrimaryKeyQueryStatement',
+    'SQLServerRoutineListQueryStatement',
+    'SQLServerSchemaListQueryStatement',
+    'SQLServerSequenceListQueryStatement',
+    'SQLServerTemporalHistoryListQueryStatement',
+    'SQLServerTypeListQueryStatement',
+    'TYPE_CHECKING',
+    'Tuple',
+]
 
 
 def __getattr__(name):
     """Resolve a public name from this namespace lazily (no import cycles)."""
-    for module_name in _MODULES:
-        module = importlib.import_module(f'.{module_name}', __name__)
-        members = vars(module)
-        if name in members:
-            return members[name]
-    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    module_name = _EXPORTS.get(name)
+    if module_name is None:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    module = importlib.import_module(module_name)
+    value = vars(module)[name]
+    globals()[name] = value
+    return value

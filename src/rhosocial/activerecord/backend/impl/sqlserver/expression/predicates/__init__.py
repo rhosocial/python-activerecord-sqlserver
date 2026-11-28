@@ -1,16 +1,29 @@
-# src/rhosocial/activerecord/backend/impl/sqlserver/expression/predicates/__init__.py
+# rhosocial/activerecord/backend/impl/sqlserver/expression/predicates/__init__.py
 """SQL Server predicate expressions (graph MATCH, full-text contains/freetext)."""
 
 import importlib
 
-_MODULES = ('graph', 'functions')
+# Public name -> defining module. Private names here stay reachable
+# through this package but are not part of __all__.
+_EXPORTS = {
+    'SQLServerContainsPredicate': 'rhosocial.activerecord.backend.impl.sqlserver.expression.predicates.functions',
+    'SQLServerFreetextPredicate': 'rhosocial.activerecord.backend.impl.sqlserver.expression.predicates.functions',
+    'SQLServerMatchPredicate': 'rhosocial.activerecord.backend.impl.sqlserver.expression.predicates.graph',
+}
+
+__all__ = [
+    'SQLServerContainsPredicate',
+    'SQLServerFreetextPredicate',
+    'SQLServerMatchPredicate',
+]
 
 
 def __getattr__(name):
     """Resolve a public name from this namespace lazily (no import cycles)."""
-    for module_name in _MODULES:
-        module = importlib.import_module(f'.{module_name}', __name__)
-        members = vars(module)
-        if name in members:
-            return members[name]
-    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    module_name = _EXPORTS.get(name)
+    if module_name is None:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    module = importlib.import_module(module_name)
+    value = vars(module)[name]
+    globals()[name] = value
+    return value

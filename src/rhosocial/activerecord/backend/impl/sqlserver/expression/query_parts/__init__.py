@@ -1,16 +1,121 @@
-# src/rhosocial/activerecord/backend/impl/sqlserver/expression/query_parts/__init__.py
+# rhosocial/activerecord/backend/impl/sqlserver/expression/query_parts/__init__.py
 """Query clause parts: hints, locking, temporal and partition clauses."""
 
 import importlib
 
-_MODULES = ('locking', 'option_hint', 'partition', 'temporal')
+# Public name -> defining module. Private names here stay reachable
+# through this package but are not part of __all__.
+_EXPORTS = {
+    'ABC': 'rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.partition',
+    'Any': 'rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.option_hint',
+    'BaseExpression': 'rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.locking',
+    'Enum': 'rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.partition',
+    'IntrospectionExpression': 'rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.partition',
+    'List': 'rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.locking',
+    'Optional': 'rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.locking',
+    'PartitionClause': 'rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.partition',
+    'SQLServerDropPartitionFunctionExpression': 'rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.partition',
+    'SQLServerDropPartitionSchemeExpression': 'rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.partition',
+    'SQLServerOptionHintClause': 'rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.option_hint',
+    'SQLServerPartitionBoundaryQueryStatement': 'rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.partition',
+    'SQLServerPartitionByRangeClause': 'rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.partition',
+    'SQLServerPartitionFunctionExpression': 'rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.partition',
+    'SQLServerPartitionFunctionMergeExpression': 'rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.partition',
+    'SQLServerPartitionFunctionQueryStatement': 'rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.partition',
+    'SQLServerPartitionFunctionSplitExpression': 'rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.partition',
+    'SQLServerPartitionRangeDirection': 'rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.partition',
+    'SQLServerPartitionRangeQueryStatement': 'rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.partition',
+    'SQLServerPartitionSchemeExpression': 'rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.partition',
+    'SQLServerPartitionSchemeNextUsedExpression': 'rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.partition',
+    'SQLServerPartitionSchemeQueryStatement': 'rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.partition',
+    'SQLServerPartitionTableQueryStatement': 'rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.partition',
+    'SQLServerReadPastHint': 'rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.locking',
+    'SQLServerSwitchPartitionExpression': 'rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.partition',
+    'SQLServerSystemVersioningClause': 'rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.temporal',
+    'SQLServerTableHint': 'rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.locking',
+    'SQLServerTableHintClause': 'rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.locking',
+    'SQLServerTemporalPeriodDefinition': 'rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.temporal',
+    'Sequence': 'rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.option_hint',
+    'TYPE_CHECKING': 'rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.locking',
+    'Table': 'rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.temporal',
+    'Tuple': 'rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.option_hint',
+    'Union': 'rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.temporal',
+    '_SQLServerPartitionCatalogStatement': 'rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.partition',
+    '_SQLServerPartitionFunctionRangeExpression': 'rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.partition',
+    '_as_range_direction': 'rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.partition',
+    '_is_parameterised_type': 'rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.partition',
+    'abstractmethod': 'rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.partition',
+    'dataclass': 'rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.locking',
+    'digit_run_length': 'rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.partition',
+    'hash_join_hint': 'rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.option_hint',
+    'is_ascii_identifier_char': 'rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.partition',
+    'is_ascii_identifier_start': 'rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.partition',
+    'loop_join_hint': 'rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.option_hint',
+    'maxdop_hint': 'rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.option_hint',
+    'merge_join_hint': 'rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.option_hint',
+    'optimize_for_hint': 'rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.option_hint',
+    'recompile_hint': 'rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.option_hint',
+    'skip_space': 'rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.partition',
+    'validate_partition_data_type': 'rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.partition',
+}
+
+__all__ = [
+    'ABC',
+    'Any',
+    'BaseExpression',
+    'Enum',
+    'IntrospectionExpression',
+    'List',
+    'Optional',
+    'PartitionClause',
+    'SQLServerDropPartitionFunctionExpression',
+    'SQLServerDropPartitionSchemeExpression',
+    'SQLServerOptionHintClause',
+    'SQLServerPartitionBoundaryQueryStatement',
+    'SQLServerPartitionByRangeClause',
+    'SQLServerPartitionFunctionExpression',
+    'SQLServerPartitionFunctionMergeExpression',
+    'SQLServerPartitionFunctionQueryStatement',
+    'SQLServerPartitionFunctionSplitExpression',
+    'SQLServerPartitionRangeDirection',
+    'SQLServerPartitionRangeQueryStatement',
+    'SQLServerPartitionSchemeExpression',
+    'SQLServerPartitionSchemeNextUsedExpression',
+    'SQLServerPartitionSchemeQueryStatement',
+    'SQLServerPartitionTableQueryStatement',
+    'SQLServerReadPastHint',
+    'SQLServerSwitchPartitionExpression',
+    'SQLServerSystemVersioningClause',
+    'SQLServerTableHint',
+    'SQLServerTableHintClause',
+    'SQLServerTemporalPeriodDefinition',
+    'Sequence',
+    'TYPE_CHECKING',
+    'Table',
+    'Tuple',
+    'Union',
+    'abstractmethod',
+    'dataclass',
+    'digit_run_length',
+    'hash_join_hint',
+    'is_ascii_identifier_char',
+    'is_ascii_identifier_start',
+    'loop_join_hint',
+    'maxdop_hint',
+    'merge_join_hint',
+    'optimize_for_hint',
+    'recompile_hint',
+    'skip_space',
+    'validate_partition_data_type',
+]
 
 
 def __getattr__(name):
     """Resolve a public name from this namespace lazily (no import cycles)."""
-    for module_name in _MODULES:
-        module = importlib.import_module(f'.{module_name}', __name__)
-        members = vars(module)
-        if name in members:
-            return members[name]
-    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    module_name = _EXPORTS.get(name)
+    if module_name is None:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    module = importlib.import_module(module_name)
+    value = vars(module)[name]
+    globals()[name] = value
+    return value
