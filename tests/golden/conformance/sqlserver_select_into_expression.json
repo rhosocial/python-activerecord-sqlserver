@@ -1,0 +1,1 @@
+{"kind":"sqlserver_select_into_expression","params":{"select":[],"from_":null,"where":null,"group_by_having":null,"order_by":null,"qualify":null,"limit_offset":null,"for_update":null,"select_modifier":null,"select_into_table":null}}

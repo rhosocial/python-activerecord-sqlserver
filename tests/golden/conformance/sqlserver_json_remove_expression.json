@@ -1,0 +1,1 @@
+{"kind":"sqlserver_json_remove_expression","params":{"json_doc":"x","path":"x","paths":[],"alias":null}}

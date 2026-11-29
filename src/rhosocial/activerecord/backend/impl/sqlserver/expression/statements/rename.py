@@ -44,6 +44,8 @@ class SQLServerRenameObjectStatement(BaseExpression):
             The formatter validates the word.
     """
 
+    KIND_RESERVED = ("SQLServer",)
+
     def __init__(
         self,
         dialect: Optional["SQLServerDialect"],

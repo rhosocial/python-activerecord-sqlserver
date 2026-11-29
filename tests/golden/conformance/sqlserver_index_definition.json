@@ -1,0 +1,1 @@
+{"kind":"sqlserver_index_definition","params":{"name":"x","columns":[],"unique":false,"type":null,"partial_condition":null,"include_columns":null,"hash_index":false,"bucket_count":null}}

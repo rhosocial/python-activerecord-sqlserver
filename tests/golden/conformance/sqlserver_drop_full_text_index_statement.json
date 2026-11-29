@@ -1,0 +1,1 @@
+{"kind":"sqlserver_drop_full_text_index_statement","params":{"table":"x"}}

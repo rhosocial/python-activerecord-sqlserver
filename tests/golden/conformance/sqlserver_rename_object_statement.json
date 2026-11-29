@@ -1,0 +1,1 @@
+{"kind":"sqlserver_rename_object_statement","params":{"old_name":"x","new_name":"x","kind":"OBJECT"}}

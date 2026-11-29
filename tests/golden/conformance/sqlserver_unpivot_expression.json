@@ -1,0 +1,1 @@
+{"kind":"sqlserver_unpivot_expression","params":{"value_column":"x","pivot_column":"x","columns":[],"alias":null}}

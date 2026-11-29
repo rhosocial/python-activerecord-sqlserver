@@ -40,6 +40,8 @@ class SQLServerAddDefaultConstraintAction(AlterTableAction):
             when it is omitted.
     """
 
+    KIND_RESERVED = ("SQLServer",)
+
     def __init__(
         self,
         dialect: Optional["SQLServerDialect"],
