@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Tuple, TYPE_CHECKING
 
+from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.expression.objects import Database
 
 if TYPE_CHECKING:
@@ -43,6 +44,15 @@ class SQLServerDatabaseMixin:
 
     def supports_database_tablespace(self) -> bool:
         """SQL Server supports FILEGROUP."""
+        return True
+
+    def validate_alter_database_supported(self, expr: "AlterDatabaseStatement") -> bool:
+        """One check: ALTER DATABASE is supported. Returns True or raises."""
+        if not self.supports_alter_database():
+            raise UnsupportedFeatureError(
+                self.name, "ALTER DATABASE",
+                f"{self.name} does not support ALTER DATABASE."
+            )
         return True
 
     def format_create_database_statement(
