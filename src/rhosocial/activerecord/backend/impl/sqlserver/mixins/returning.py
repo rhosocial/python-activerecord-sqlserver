@@ -81,6 +81,11 @@ class SQLServerReturningMixin:
             AllColumnsWildcard,
             RowCountWildcard,
         )
+
+        # 安全警示（显式边界）：RawSQL 是不安全的转义节点——文本原样嵌入，
+        # 无能力门、无序列化往返。这里仅接受调用方显式担保并传入的实例，
+        # 本模块绝不构造它，也不把它用作任何默认/夹具表达式。
+        # 按宽松入参约定，不要在下面加 isinstance 拒绝；调用方需自行担保文本。
         from rhosocial.activerecord.backend.expression.operators import RawSQL
 
         if clause.alias:
@@ -113,6 +118,7 @@ class SQLServerReturningMixin:
                 col_sql = self.format_identifier(expr.name, expr.name_need_quote)
                 expr_parts.append(f"{prefix}.{col_sql}")
             elif isinstance(expr, RawSQL):
+                # 保留边界：调用方传入的节点，仅拼接其已渲染文本，不引入库内 SQL 文本。
                 expr_sql, expr_params = expr.to_sql()
                 expr_parts.append(f"{default_table}.{expr_sql}")
                 all_params.extend(expr_params)

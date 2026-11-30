@@ -13,7 +13,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
-from rhosocial.activerecord.backend.expression import RawSQLPredicate
+from rhosocial.activerecord.backend.expression import ComparisonPredicate, Parameter
 from rhosocial.activerecord.backend.expression.objects import Table, Type
 from rhosocial.activerecord.backend.expression.statements.ddl_table import (
     ColumnCheckConstraint,
@@ -69,6 +69,16 @@ def alias(base_type_cls, version=V2022, nullability=None, **type_kwargs):
     d = dialect(version)
     base = base_type_cls(d, **type_kwargs)
     return d, SQLServerAliasTypeDefinition(d, base, nullability=nullability)
+
+
+def _always_true(dialect):
+    """Typed, unparameterized CHECK predicate rendering as ``1 = 1``."""
+    return ComparisonPredicate(
+        dialect,
+        "=",
+        Parameter(dialect, 1, inline=True),
+        Parameter(dialect, 1, inline=True),
+    )
 
 
 class TestCapabilityBooleans:
@@ -252,7 +262,7 @@ class TestTableTypeColumnValidation:
             constraints=[
                 ColumnConstraint(
                     d,
-                    branch=ColumnCheckConstraint(d, RawSQLPredicate(d, "1 = 1")),
+                    branch=ColumnCheckConstraint(d, _always_true(d)),
                 )
             ],
         )
@@ -290,7 +300,7 @@ class TestTableTypeConstraintValidation:
 
     def test_validation_option_is_rejected(self):
         d = dialect()
-        branch = TableCheckConstraint(d, RawSQLPredicate(d, "1 = 1"))
+        branch = TableCheckConstraint(d, _always_true(d))
         constraint = TableConstraint(d, branch=branch, validation=MagicMock())
         with pytest.raises(UnsupportedFeatureError, match="validation"):
             d._format_table_type_constraint(constraint, memory_optimized=False)
@@ -304,9 +314,7 @@ class TestTableTypeConstraintValidation:
 
     def test_memory_optimized_check_requires_2016(self):
         d = dialect(V2014)
-        constraint = TableConstraint(
-            d, branch=TableCheckConstraint(d, RawSQLPredicate(d, "1 = 1"))
-        )
+        constraint = TableConstraint(d, branch=TableCheckConstraint(d, _always_true(d)))
         with pytest.raises(UnsupportedFeatureError, match="2016"):
             d._format_table_type_constraint(constraint, memory_optimized=True)
 

@@ -3,8 +3,8 @@
 
 import pytest
 
-from rhosocial.activerecord.backend.expression import RawSQLPredicate
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
+from rhosocial.activerecord.backend.expression import ComparisonPredicate, Parameter
 from rhosocial.activerecord.backend.dialect.mixins import UserDefinedTypeMixin
 from rhosocial.activerecord.backend.dialect.protocols import (
     CreateTypeSupport,
@@ -56,6 +56,21 @@ SQL_SERVER_2016 = (13, 0, 0)
 SQL_SERVER_2017 = (14, 0, 0)
 SQL_SERVER_2019 = (15, 0, 0)
 SQL_SERVER_2022 = (16, 0, 0)
+
+
+def _always_true(dialect):
+    """Typed, unparameterized CHECK predicate rendering as ``1 = 1``."""
+    return ComparisonPredicate(
+        dialect,
+        "=",
+        Parameter(dialect, 1, inline=True),
+        Parameter(dialect, 1, inline=True),
+    )
+
+
+def test_always_true_fixture_is_typed_and_unparameterized():
+    pred = _always_true(SQLServerDialect())
+    assert pred.to_sql() == ("1 = 1", ())
 
 
 def test_type_protocol_and_mro():
@@ -314,7 +329,7 @@ def test_memory_table_type_column_key_constraints_use_nonclustered():
 
 def test_memory_table_type_rejects_unsupported_constraints():
     dialect = SQLServerDialect(SQL_SERVER_2014)
-    check = RawSQLPredicate(dialect, "1 = 1")
+    check = _always_true(dialect)
     definitions = [
         SQLServerTableTypeDefinition(
             dialect,
@@ -394,7 +409,7 @@ def test_memory_table_type_check_and_unique_version_gates():
                 "id",
                 IntegerType(sql2014),
                 constraints=[
-                    ColumnConstraint(sql2014, branch=ColumnCheckConstraint(sql2014, RawSQLPredicate(sql2014, "1 = 1")))
+                    ColumnConstraint(sql2014, branch=ColumnCheckConstraint(sql2014, _always_true(sql2014)))
                 ],
             )
         ],
@@ -431,7 +446,7 @@ def test_memory_table_type_check_and_unique_version_gates():
                 "id",
                 IntegerType(sql2016),
                 constraints=[
-                    ColumnConstraint(sql2016, branch=ColumnCheckConstraint(sql2016, RawSQLPredicate(sql2016, "1 = 1")))
+                    ColumnConstraint(sql2016, branch=ColumnCheckConstraint(sql2016, _always_true(sql2016)))
                 ],
             ),
             ColumnDefinition(
