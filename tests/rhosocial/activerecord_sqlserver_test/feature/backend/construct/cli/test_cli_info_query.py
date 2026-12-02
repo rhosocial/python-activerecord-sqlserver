@@ -63,7 +63,7 @@ class TestInfoParserContract:
 
 class TestInfoOffline:
     def test_default_version_is_2022(self, capsys):
-        info = info_mod.handle(make_args(info_mod.create_parser, ["info"]))
+        info = info_mod.handle(make_args(info_mod.create_parser, ["info", "-o", "json"]))
         assert info["database"]["version"] == "16.0.0"
         assert info["database"]["version_tuple"] == [16, 0, 0]
         assert info["database"]["connected"] is False
@@ -317,7 +317,7 @@ class TestQuerySqlSourceDispatch:
         cls = _tracking_class(FakeQueryBackendBase, "QPos")
         monkeypatch.setattr(query_mod, "SQLServerBackend", cls)
         query_mod.handle(
-            make_args(query_mod.create_parser, ["query", "--database", "db", "SELECT 1 AS one"])
+            make_args(query_mod.create_parser, ["query", "--database", "db", "-o", "json", "SELECT 1 AS one"])
         )
         assert FakeQueryBackendBase.executed == ["SELECT 1 AS one"]
         assert json.loads(capsys.readouterr().out) == [{"one": 1}]
@@ -413,14 +413,18 @@ class TestQueryResultBranches:
 
         cls.result_factory = staticmethod(no_data_result)
         monkeypatch.setattr(query_mod, "SQLServerBackend", cls)
-        query_mod.handle(make_args(query_mod.create_parser, ["query", "--database", "db", "UPDATE t SET x=1"]))
+        query_mod.handle(
+            make_args(
+                query_mod.create_parser, ["query", "--database", "db", "-o", "json", "UPDATE t SET x=1"]
+            )
+        )
         assert json.loads(capsys.readouterr().out) == []
 
     def test_none_result_object_handled(self, monkeypatch, capsys):
         cls = _tracking_class(FakeQueryBackendBase, "QNone")
         cls.result_factory = staticmethod(lambda sql: None)
         monkeypatch.setattr(query_mod, "SQLServerBackend", cls)
-        query_mod.handle(make_args(query_mod.create_parser, ["query", "--database", "db", "USE master"]))
+        query_mod.handle(make_args(query_mod.create_parser, ["query", "--database", "db", "-o", "json", "USE master"]))
         assert capsys.readouterr().out == ""  # only logger output, nothing on stdout
 
     def test_disconnect_called_in_finally(self, monkeypatch):

@@ -522,7 +522,9 @@ class TestHandleDispatch:
             # The partition answer is core's neutral state rendered as rows
             # of bounds; its columns are asserted by the test beside this one.
             pytest.skip("asserted by test_partitions_render_the_neutral_state")
-        introspect_mod.handle(make_args(["introspect"] + argv + ["--database", "db"]))
+        introspect_mod.handle(
+            make_args(["introspect"] + argv + ["--database", "db", "-o", "json"])
+        )
         payload = json.loads(capsys.readouterr().out)
         assert isinstance(payload, list)
         assert payload[0]["method"] == method
@@ -536,6 +538,7 @@ class TestHandleDispatch:
                 "--right-table", "customers",
                 "--right-column", "id",
                 "--database", "db",
+                "-o", "json",
             ])
         )
         method, kwargs = FakeIntrospector.instances[-1].calls[-1]
@@ -709,7 +712,7 @@ class TestHandleDispatch:
     def test_views_with_a_name_asks_the_single_view(self, capsys):
         """A name is the single-view question, not a filter over the list."""
         introspect_mod.handle(
-            make_args(["introspect", "views", "active_users", "--database", "db"])
+            make_args(["introspect", "views", "active_users", "--database", "db", "-o", "json"])
         )
         method, kwargs = FakeIntrospector.instances[-1].calls[-1]
         assert (method, kwargs) == ("get_view_info", {"view_name": "active_users", "schema": None})
@@ -757,7 +760,7 @@ class TestHandleDispatch:
             _tracking_class(FakeBackendBase, "NoPropertiesBackend", NoPropertiesIntrospector),
         )
         introspect_mod.handle(
-            make_args(["introspect", "extended-properties", "users", "--database", "db"])
+            make_args(["introspect", "extended-properties", "users", "--database", "db", "-o", "json"])
         )
         assert json.loads(capsys.readouterr().out) == []
 
@@ -791,7 +794,7 @@ class TestHandleDispatch:
         ]
 
     def test_database_without_name_reports_database_info(self, capsys):
-        introspect_mod.handle(make_args(["introspect", "database", "--database", "db"]))
+        introspect_mod.handle(make_args(["introspect", "database", "--database", "db", "-o", "json"]))
         payload = json.loads(capsys.readouterr().out)
         assert payload == [{"db_name": "db", "version": "16.0.4250.1"}]
 
