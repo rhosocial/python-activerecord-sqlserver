@@ -15,7 +15,7 @@ if TYPE_CHECKING:  # pragma: no cover
     )
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
-from rhosocial.activerecord.backend.dialect.mixins.ddl_type import DataTypeMixin
+from rhosocial.activerecord.backend.dialect.mixins.data_type import DataTypeMixin
 from rhosocial.activerecord.backend.expression.types import (
     BigIntType,
     BlobType,

@@ -165,7 +165,7 @@ class TestMeasuredConstraintSwitchValues:
         both places, with core's mixin ordered first, would satisfy the first
         check and still have its value decided in another repository.
         """
-        from rhosocial.activerecord.backend.dialect.mixins.ddl_table import (
+        from rhosocial.activerecord.backend.dialect.mixins.constraint import (
             ConstraintMixin,
         )
 

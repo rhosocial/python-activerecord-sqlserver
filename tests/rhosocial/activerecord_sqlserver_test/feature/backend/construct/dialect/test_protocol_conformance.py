@@ -119,16 +119,13 @@ SQLSERVER_PROTOCOLS = [
     dialect_protocols.ILIKESupport,
     dialect_protocols.IdentityColumnSupport,
     suggestion_protocols.GeneratedValueSuggestionSupport,
-    # Core split the single introspection protocol into four families, each
-    # with an async twin. SQL Server answers three of them (structure,
-    # operational statistics and data profiling); the fourth, DDL extraction,
-    # is a declared gap classified (and refused) below.
+    # Core split the single introspection protocol into four families and then
+    # removed their async twins, which divided nothing. SQL Server answers
+    # three of them (structure, operational statistics and data profiling); the
+    # fourth, DDL extraction, is a declared gap classified (and refused) below.
     dialect_protocols.StructureIntrospectionSupport,
-    dialect_protocols.AsyncStructureIntrospectionSupport,
     dialect_protocols.OperationalStatsIntrospectionSupport,
-    dialect_protocols.AsyncOperationalStatsIntrospectionSupport,
     dialect_protocols.DataProfileIntrospectionSupport,
-    dialect_protocols.AsyncDataProfileIntrospectionSupport,
     dialect_protocols.JSONSupport,
     dialect_protocols.JoinSupport,
     dialect_protocols.LateralJoinSupport,
@@ -224,7 +221,6 @@ SQLSERVER_PROTOCOLS = [
 # engine said something it did not.
 SQLSERVER_INTROSPECTION_REFUSED = [
     dialect_protocols.DdlExtractionIntrospectionSupport,
-    dialect_protocols.AsyncDdlExtractionIntrospectionSupport,
 ]
 
 

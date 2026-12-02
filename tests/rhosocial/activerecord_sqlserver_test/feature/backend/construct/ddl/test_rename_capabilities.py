@@ -16,7 +16,7 @@ import inspect
 import pytest
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
-from rhosocial.activerecord.backend.dialect.mixins.alter_table_mixin import AlterTableMixin
+from rhosocial.activerecord.backend.dialect.mixins.ddl_table import TableMixin
 from rhosocial.activerecord.backend.expression.statements.ddl_alter import (
     RenameColumnAction,
     RenameTableAction,
@@ -57,11 +57,11 @@ class TestRenameProbes:
         )
 
     @pytest.mark.parametrize("probe", PROBES)
-    def test_declaring_class_precedes_core_alter_table_mixin(self, probe):
+    def test_declaring_class_precedes_core_table_mixin(self, probe):
         """The backend declaration must win in the MRO, not just be present."""
         mro = SQLServerDialect.__mro__
-        assert mro.index(_declaring_class(probe)) < mro.index(AlterTableMixin), (
-            f"{probe} is declared after core's AlterTableMixin in the MRO; "
+        assert mro.index(_declaring_class(probe)) < mro.index(TableMixin), (
+            f"{probe} is declared after core's TableMixin in the MRO; "
             f"core's True default would answer instead."
         )
 

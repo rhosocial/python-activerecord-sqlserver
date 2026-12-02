@@ -248,9 +248,6 @@ class SQLServerBackend(
 
         self.log(logging.DEBUG, "Registered SQL Server-specific type adapters.")
 
-    def suggest_data_adapters(self):
-        return super().suggest_data_adapters()
-
     def connect(self) -> None:
         """Establish connection to SQL Server database.
         
