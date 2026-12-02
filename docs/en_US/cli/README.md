@@ -1,4 +1,4 @@
-# Command Line
+# Command-Line Interface
 
 The backend installs the `rhosocial-activerecord-sqlserver` script and can also
 be invoked as a module:
