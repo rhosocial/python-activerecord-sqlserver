@@ -5,8 +5,8 @@
 ## Introduction
 
 * [Backend overview](introduction/README.md)
-* [Supported versions](introduction/README.md#supported-versions)
-* [Relationship with the core library](introduction/README.md#relationship-with-the-core-library)
+* [Relationship with the core library](introduction/relationship.md)
+* [Supported versions](introduction/supported_versions.md)
 
 ## Installation & Configuration
 
