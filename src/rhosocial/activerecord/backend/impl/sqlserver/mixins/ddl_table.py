@@ -55,6 +55,10 @@ class SQLServerTableMixin:
         """SQL Server supports ALTER TABLE ADD COLUMN."""
         return True
 
-    def supports_table_partitioning(self) -> bool:
-        """SQL Server supports table partitioning."""
-        return True
+    # No supports_table_partitioning here: the question is a partition question,
+    # and SQLServerPartitionMixin answers it with the two things the answer
+    # depends on -- the engine version (2008+) and whether this edition carries
+    # the Enterprise feature set. A stub placed here answered True on a 2005
+    # Standard instance, and nothing noticed, because the old registration copied
+    # the partition mixin's members onto the dialect class itself, where a direct
+    # attribute outranks every inherited one and this stub was never reached.

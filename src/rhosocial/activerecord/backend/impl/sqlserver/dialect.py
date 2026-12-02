@@ -41,13 +41,10 @@ from rhosocial.activerecord.backend.dialect.mixins import (
     WindowFunctionMixin,
     JSONMixin,
     UUIDMixin,
-
     ArrayMixin,
     ExplainMixin,
     GraphMixin,
-
     MergeMixin,
-
     TemporalTableMixin,
     UpsertMixin,
     LateralJoinMixin,
@@ -69,7 +66,6 @@ from rhosocial.activerecord.backend.dialect.mixins import (
     DDLColumnMixin,
     DataTypeMixin,
     UserDefinedTypeMixin,
-
     TransactionControlMixin,
     AutoIncrementColumnMixin,
     IdentityColumnMixin,
@@ -149,6 +145,8 @@ from .mixins.index import SQLServerIndexMixin
 from .mixins.generated_column import SQLServerGeneratedColumnMixin
 from .mixins.set_operation import SQLServerSetOperationMixin
 from .mixins.ddl_table import SQLServerTableMixin
+from .mixins.partition import SQLServerPartitionMixin
+from .mixins.types import SQLServerTypeSupportMixin
 from .mixins.namespace import SQLServerNamespaceMixin
 from .mixins.identifier import SQLServerIdentifierMixin
 from .expression.objects.objects import SQLServerTable
@@ -164,7 +162,11 @@ from .mixins.version_constants import (
     SQL_SERVER_2022,
 )
 from .reserved_words import SQLSERVER_RESERVED_WORDS
-# SQLServerPartitionMixin is registered lazily in _register_partition_formatters()
+
+# SQLServerPartitionMixin and SQLServerTypeSupportMixin are bases below, not
+# lazily copied members: a member copied onto this class carries this module's
+# name, and the kernel attributes a capability group by the provider module, so
+# the data-type and partition answers used to land in ``sqlserver:dialect``.
 
 if TYPE_CHECKING:
     from rhosocial.activerecord.backend.expression import bases
@@ -200,7 +202,9 @@ _SUGGESTION_GRAPH_MATCH = (
     "SQL Server does not support the SQL/PGQ MATCH clause. Use its own SQL Graph API "
     "(CREATE TABLE ... AS NODE/AS EDGE + SQLServerMatchPredicate) instead."
 )
-_SUGGESTION_ORDERED_SET_AGG = "SQL Server does not support ordered-set aggregate functions (WITHIN GROUP)."
+_SUGGESTION_ORDERED_SET_AGG = (
+    "SQL Server does not support ordered-set aggregate functions (WITHIN GROUP)."
+)
 _SUGGESTION_QUALIFY = "SQL Server does not support QUALIFY clause. Use a subquery or CTE instead."
 
 #: Edition labels that name a server *without* the Enterprise feature set.
@@ -336,6 +340,13 @@ class SQLServerDialect(
     # NotImplementedError. A table placed after the class it stands in for
     # never wins, so the backend's 24-key answer sits ahead of the core mixin.
     SQLServerDataTypeSuggestionsMixin,
+    # The type renderers and their gates, in the MRO rather than copied onto
+    # this class. Copying put them in this module, so the kernel attributed
+    # every data-type answer to the composition skeleton instead of to the
+    # domain that owns it: ``sqlserver:dialect`` held 117 members, of which the
+    # data-type ones belong to ``sqlserver:types``. Placed here because this
+    # mixin subclasses DataTypeMixin and a subclass precedes its base.
+    SQLServerTypeSupportMixin,
     ColumnAttributeMixin,
     DDLColumnMixin,
     DataTypeMixin,
@@ -385,13 +396,10 @@ class SQLServerDialect(
     # core UUIDMixin table, which has one fixed spelling per operation.
     SQLServerUUIDMixin,
     UUIDMixin,
-
     ArrayMixin,
     ExplainMixin,
     GraphMixin,
-
     MergeMixin,
-
     TemporalTableMixin,
     UpsertMixin,
     LateralJoinMixin,
@@ -406,12 +414,19 @@ class SQLServerDialect(
     ConstraintMixin,
     IntrospectionMixin,
     # Newly added global mixins (previously missing from inheritance)
-
     TransactionControlMixin,
     AutoIncrementColumnMixin,
     IdentityColumnMixin,
     GeneratedColumnMixin,
     TriggerMixin,
+    # Table partitioning: which lifecycle points exist, which strategies the
+    # engine offers, and the objects a scheme is spelled through. In the MRO for
+    # the same reason as the type mixin above -- a member copied onto this class
+    # carries this module's name, and the kernel attributes a group by provider
+    # module, so the partition answers landed in ``sqlserver:dialect`` beside
+    # the data-type ones. This mixin subclasses nothing, so it precedes the core
+    # bundle it stands in for.
+    SQLServerPartitionMixin,
     PartitionMixin,
     ILIKEMixin,
     FunctionMixin,
@@ -586,17 +601,18 @@ class SQLServerDialect(
 
     def format_ordered_set_aggregation(self, expr: "OrderedSetAggregation") -> Tuple[str, tuple]:
         """Format ordered-set aggregation - not supported."""
-        raise UnsupportedFeatureError(self.name, "ordered-set aggregate functions", _SUGGESTION_ORDERED_SET_AGG)
+        raise UnsupportedFeatureError(
+            self.name, "ordered-set aggregate functions", _SUGGESTION_ORDERED_SET_AGG
+        )
 
     def format_qualify_clause(self, expr: "QualifyClause") -> Tuple[str, tuple]:
         """Format QUALIFY clause - not supported."""
         raise UnsupportedFeatureError(self.name, "QUALIFY clause", _SUGGESTION_QUALIFY)
 
-    def format_grouping_clause(
-        self, expr: "bases.BaseExpression"
-    ) -> Tuple[str, tuple]:
+    def format_grouping_clause(self, expr: "bases.BaseExpression") -> Tuple[str, tuple]:
         """Format grouping clause (ROLLUP, CUBE, GROUPING SETS)."""
         from rhosocial.activerecord.backend.expression.query_parts import GroupingClause
+
         if not isinstance(expr, GroupingClause):
             raise TypeError(f"Expected GroupingClause, got {type(expr)}")
         operation = expr.operation
@@ -609,9 +625,7 @@ class SQLServerDialect(
 
         raise UnsupportedFeatureError(self.name, f"{operation} grouping operation")
 
-    def format_create_table_statement(
-        self, expr: "CreateTableStatement"
-    ) -> Tuple[str, tuple]:
+    def format_create_table_statement(self, expr: "CreateTableStatement") -> Tuple[str, tuple]:
         """Format CREATE TABLE statement for SQL Server.
 
         SQL Server doesn't support IF NOT EXISTS syntax for CREATE TABLE
@@ -640,8 +654,7 @@ class SQLServerDialect(
 
         if not isinstance(expr.table, Table):
             raise TypeError(
-                f"CreateTableStatement.table must be a Table, "
-                f"got {type(expr.table).__name__}"
+                f"CreateTableStatement.table must be a Table, " f"got {type(expr.table).__name__}"
             )
         if expr.tablespace:
             raise UnsupportedFeatureError(
@@ -660,7 +673,8 @@ class SQLServerDialect(
             # mechanism is sp_addextendedproperty, not implemented here); a
             # comment on the table options is never silently dropped.
             raise UnsupportedFeatureError(
-                self.name, "TABLE COMMENT",
+                self.name,
+                "TABLE COMMENT",
                 "SQL Server has no inline table comment; comments are "
                 "annotated through sp_addextendedproperty (not implemented).",
             )
@@ -737,8 +751,12 @@ class SQLServerDialect(
             all_params.extend(partition_params)
 
         from .expression.statements.table_options import SQLServerCreateTableOptions
+
         table_options = expr.table_options
-        if isinstance(table_options, SQLServerCreateTableOptions) and table_options.memory_optimized:
+        if (
+            isinstance(table_options, SQLServerCreateTableOptions)
+            and table_options.memory_optimized
+        ):
             durability = table_options.durability or "SCHEMA_ONLY"
             parts.append(self.render_memory_optimized_option(durability))
 
@@ -759,7 +777,7 @@ class SQLServerDialect(
             parts.append(kind_sql)
             all_params.extend(kind_params)
 
-        return if_not_exists_guard + ' '.join(parts), tuple(all_params)
+        return if_not_exists_guard + " ".join(parts), tuple(all_params)
 
     def format_column_definition(self, expr: "ColumnDefinition") -> Tuple[str, tuple]:
         """Render a ColumnDefinition node for SQL Server.
@@ -819,13 +837,16 @@ class SQLServerDialect(
         from rhosocial.activerecord.backend.impl.sqlserver.expression.column_types import (
             SQLServerColumnDefinition,
         )
+
         if col_def.comment:
             # SQL Server has no inline column comment (its native
             # mechanism is sp_addextendedproperty, not implemented here); a
             # comment on a column definition is never silently dropped.
             from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
+
             raise UnsupportedFeatureError(
-                self.name, "COLUMN COMMENT",
+                self.name,
+                "COLUMN COMMENT",
                 "SQL Server has no inline column comment; comments are "
                 "annotated through sp_addextendedproperty (not implemented).",
             )
@@ -857,9 +878,7 @@ class SQLServerDialect(
                     "PRIMARY KEY NONCLUSTERED" if memory_optimized else "PRIMARY KEY"
                 )
             elif isinstance(branch, ColumnUniqueConstraint):
-                constraint_parts.append(
-                    "UNIQUE NONCLUSTERED" if memory_optimized else "UNIQUE"
-                )
+                constraint_parts.append("UNIQUE NONCLUSTERED" if memory_optimized else "UNIQUE")
             else:
                 # The rest -- NOT NULL, NULL, DEFAULT, CHECK, GENERATED, and the
                 # column-level REFERENCES that T-SQL refuses by name -- go
@@ -868,15 +887,13 @@ class SQLServerDialect(
                 # traits.  The trait refusals (ENFORCED / DEFERRABLE /
                 # INITIALLY, all Msg 102 or 156 on 2019) happen in
                 # ``SQLServerConstraintMixin.format_column_constraint``.
-                constraint_sql, constraint_params = self.format_column_constraint(
-                    constraint
-                )
+                constraint_sql, constraint_params = self.format_column_constraint(constraint)
                 if constraint_sql:
                     constraint_parts.append(constraint_sql.strip())
                     params.extend(constraint_params)
 
         if constraint_parts:
-            parts.append(' '.join(constraint_parts))
+            parts.append(" ".join(constraint_parts))
 
         attr_sql, attr_params = self.format_column_attributes(col_def)
         if attr_sql:
@@ -894,7 +911,7 @@ class SQLServerDialect(
             if col_def.sparse:
                 parts.append("SPARSE")
 
-        return ' '.join(parts), tuple(params)
+        return " ".join(parts), tuple(params)
 
     def format_table_constraint(self, expr: "TableConstraint") -> Tuple[str, tuple]:
         """Render a TableConstraint node for SQL Server.
@@ -971,17 +988,13 @@ class SQLServerDialect(
         if memory_optimized and isinstance(
             branch, (TablePrimaryKeyConstraint, TableUniqueConstraint)
         ):
-            keyword = (
-                "PRIMARY KEY"
-                if isinstance(branch, TablePrimaryKeyConstraint)
-                else "UNIQUE"
-            )
+            keyword = "PRIMARY KEY" if isinstance(branch, TablePrimaryKeyConstraint) else "UNIQUE"
             parts = []
             if t_const.name:
                 parts.append(f"CONSTRAINT {self.format_identifier(t_const.name)}")
-            cols_str = ', '.join(self.format_identifier(c) for c in branch.columns)
+            cols_str = ", ".join(self.format_identifier(c) for c in branch.columns)
             parts.append(f"{keyword} NONCLUSTERED ({cols_str})")
-            return ' '.join(parts), ()
+            return " ".join(parts), ()
 
         return super().format_table_constraint(t_const)
 
@@ -997,7 +1010,8 @@ class SQLServerDialect(
         ):
             if value:
                 raise UnsupportedFeatureError(
-                    self.name, f"inline index {option}",
+                    self.name,
+                    f"inline index {option}",
                     "SQL Server's inline index definition does not render "
                     f"'{option}'; use a standalone CREATE INDEX statement.",
                 )
@@ -1016,7 +1030,7 @@ class SQLServerDialect(
                 col_parts.append(col_sql)
             else:
                 col_parts.append(self.format_identifier(str(col)))
-        cols_str = ', '.join(col_parts)
+        cols_str = ", ".join(col_parts)
 
         if getattr(expr, "hash_index", False):
             self.check_feature_support(
@@ -1031,7 +1045,7 @@ class SQLServerDialect(
         else:
             parts.append(f"({cols_str})")
 
-        return ' '.join(parts), ()
+        return " ".join(parts), ()
 
     def format_create_index_statement(self, expr: "CreateIndexStatement") -> Tuple[str, tuple]:
         """Format CREATE INDEX statement for SQL Server.
@@ -1049,22 +1063,22 @@ class SQLServerDialect(
 
         if not isinstance(expr.index, Index):
             raise TypeError(
-                f"CreateIndexStatement.index must be an Index, "
-                f"got {type(expr.index).__name__}"
+                f"CreateIndexStatement.index must be an Index, " f"got {type(expr.index).__name__}"
             )
         if not isinstance(expr.table, Table):
             raise TypeError(
-                f"CreateIndexStatement.table must be a Table, "
-                f"got {type(expr.table).__name__}"
+                f"CreateIndexStatement.table must be a Table, " f"got {type(expr.table).__name__}"
             )
         if expr.if_not_exists:
             raise UnsupportedFeatureError(
-                self.name, "CREATE INDEX IF NOT EXISTS",
+                self.name,
+                "CREATE INDEX IF NOT EXISTS",
                 "SQL Server has no CREATE INDEX IF NOT EXISTS syntax.",
             )
         if expr.tablespace:
             raise UnsupportedFeatureError(
-                self.name, "index TABLESPACE",
+                self.name,
+                "index TABLESPACE",
                 "SQL Server has no index tablespace; use a filegroup instead.",
             )
         all_params = []
@@ -1075,7 +1089,7 @@ class SQLServerDialect(
 
         if expr.index_type:
             index_type = expr.index_type.upper()
-            if index_type in ('CLUSTERED', 'NONCLUSTERED'):
+            if index_type in ("CLUSTERED", "NONCLUSTERED"):
                 parts.append(index_type)
 
         parts.append("INDEX")
@@ -1154,8 +1168,7 @@ class SQLServerDialect(
         expr.validate()
         if not self.supports_sequence():
             raise UnsupportedFeatureError(
-                self.name, "ALTER SEQUENCE",
-                f"{self.name} has no sequence object to alter."
+                self.name, "ALTER SEQUENCE", f"{self.name} has no sequence object to alter."
             )
         parts = [f"ALTER SEQUENCE {expr.sequence.to_sql()[0]}"]
         if expr.restart is not None:
@@ -1167,7 +1180,8 @@ class SQLServerDialect(
             # which answers for CREATE, where the words are legal.
             if not self.supports_alter_sequence_start():
                 raise UnsupportedFeatureError(
-                    self.name, "ALTER SEQUENCE START",
+                    self.name,
+                    "ALTER SEQUENCE START",
                     "SQL Server's ALTER SEQUENCE has no START WITH clause; use "
                     "RESTART WITH to change the start point.",
                 )
@@ -1175,22 +1189,25 @@ class SQLServerDialect(
         if expr.increment is not None:
             if not self.supports_sequence_increment():
                 raise UnsupportedFeatureError(
-                    self.name, "ALTER SEQUENCE INCREMENT",
-                    f"{self.name} does not support the INCREMENT BY sequence option."
+                    self.name,
+                    "ALTER SEQUENCE INCREMENT",
+                    f"{self.name} does not support the INCREMENT BY sequence option.",
                 )
             parts.append(f"INCREMENT BY {expr.increment}")
         if expr.minvalue is not None:
             if not self.supports_sequence_minvalue():
                 raise UnsupportedFeatureError(
-                    self.name, "ALTER SEQUENCE MINVALUE",
-                    f"{self.name} does not support the MINVALUE sequence option."
+                    self.name,
+                    "ALTER SEQUENCE MINVALUE",
+                    f"{self.name} does not support the MINVALUE sequence option.",
                 )
             parts.append(f"MINVALUE {expr.minvalue}")
         if expr.maxvalue is not None:
             if not self.supports_sequence_maxvalue():
                 raise UnsupportedFeatureError(
-                    self.name, "ALTER SEQUENCE MAXVALUE",
-                    f"{self.name} does not support the MAXVALUE sequence option."
+                    self.name,
+                    "ALTER SEQUENCE MAXVALUE",
+                    f"{self.name} does not support the MAXVALUE sequence option.",
                 )
             parts.append(f"MAXVALUE {expr.maxvalue}")
         if expr.cycle or expr.no_cycle:
@@ -1200,38 +1217,43 @@ class SQLServerDialect(
             # whose probe is False is refused by name, never dropped.
             if not self.supports_sequence_cycle():
                 raise UnsupportedFeatureError(
-                    self.name, "ALTER SEQUENCE CYCLE",
+                    self.name,
+                    "ALTER SEQUENCE CYCLE",
                     f"{self.name} does not support the "
-                    f"{'CYCLE' if expr.cycle else 'NO CYCLE'} sequence option."
+                    f"{'CYCLE' if expr.cycle else 'NO CYCLE'} sequence option.",
                 )
             parts.append("CYCLE" if expr.cycle else "NO CYCLE")
         if expr.cache is not None:
             if not self.supports_sequence_cache():
                 raise UnsupportedFeatureError(
-                    self.name, "ALTER SEQUENCE CACHE",
-                    f"{self.name} does not support the CACHE sequence option."
+                    self.name,
+                    "ALTER SEQUENCE CACHE",
+                    f"{self.name} does not support the CACHE sequence option.",
                 )
             parts.append(f"CACHE {expr.cache}")
         if expr.no_cache:
             if not self.supports_sequence_cache():
                 raise UnsupportedFeatureError(
-                    self.name, "ALTER SEQUENCE CACHE",
-                    f"{self.name} does not support the NO CACHE sequence option."
+                    self.name,
+                    "ALTER SEQUENCE CACHE",
+                    f"{self.name} does not support the NO CACHE sequence option.",
                 )
             parts.append("NO CACHE")
         if expr.order or expr.no_order:
             if not self.supports_sequence_order():
                 raise UnsupportedFeatureError(
-                    self.name, "ALTER SEQUENCE ORDER",
+                    self.name,
+                    "ALTER SEQUENCE ORDER",
                     f"{self.name} does not support the "
-                    f"{'ORDER' if expr.order else 'NO ORDER'} sequence option."
+                    f"{'ORDER' if expr.order else 'NO ORDER'} sequence option.",
                 )
             parts.append("ORDER" if expr.order else "NO ORDER")
         if expr.owned_by is not None:
             if not self.supports_sequence_owned_by():
                 raise UnsupportedFeatureError(
-                    self.name, "ALTER SEQUENCE OWNED BY",
-                    f"{self.name} does not support the OWNED BY sequence option."
+                    self.name,
+                    "ALTER SEQUENCE OWNED BY",
+                    f"{self.name} does not support the OWNED BY sequence option.",
                 )
             if expr.owned_by:
                 parts.append(f"OWNED BY {expr.owned_by}")
@@ -1259,12 +1281,12 @@ class SQLServerDialect(
         """
         if not isinstance(expr.table, Table):
             raise TypeError(
-                f"TruncateStatement.table must be a Table, "
-                f"got {type(expr.table).__name__}"
+                f"TruncateStatement.table must be a Table, " f"got {type(expr.table).__name__}"
             )
         if not self.supports_truncate():
             raise UnsupportedFeatureError(
-                self.name, "TRUNCATE",
+                self.name,
+                "TRUNCATE",
                 f"{self.name} does not support TRUNCATE.",
             )
         if (
@@ -1280,13 +1302,15 @@ class SQLServerDialect(
             )
         if expr.cascade and not self.supports_truncate_cascade():
             raise UnsupportedFeatureError(
-                self.name, "TRUNCATE CASCADE",
-                f"{self.name} does not support TRUNCATE with CASCADE."
+                self.name,
+                "TRUNCATE CASCADE",
+                f"{self.name} does not support TRUNCATE with CASCADE.",
             )
         if expr.restrict and not self.supports_truncate_restrict():
             raise UnsupportedFeatureError(
-                self.name, "TRUNCATE RESTRICT",
-                f"{self.name} does not support TRUNCATE with RESTRICT."
+                self.name,
+                "TRUNCATE RESTRICT",
+                f"{self.name} does not support TRUNCATE with RESTRICT.",
             )
         return f"TRUNCATE TABLE {expr.table.to_sql()[0]}", ()
 
@@ -1428,9 +1452,7 @@ class SQLServerDialect(
             return expr.to_sql()
         return str(expr), ()
 
-    def format_fulltext_match(
-        self, expr: "FulltextMatch"
-    ) -> Tuple[str, tuple]:
+    def format_fulltext_match(self, expr: "FulltextMatch") -> Tuple[str, tuple]:
         """Format SQL Server CONTAINS full-text search.
 
         CONTAINS supports:
@@ -1445,7 +1467,9 @@ class SQLServerDialect(
         language = expr.mode
 
         escaped = search_term.replace("'", "''")
-        cols = ", ".join(c.to_sql()[0] if hasattr(c, 'to_sql') else self.format_identifier(c) for c in columns)
+        cols = ", ".join(
+            c.to_sql()[0] if hasattr(c, "to_sql") else self.format_identifier(c) for c in columns
+        )
 
         sql = f"CONTAINS({cols}, '{escaped}'"
         if language:
@@ -1549,16 +1573,18 @@ class SQLServerDialect(
         )
         from .expression.types.types import SQLServerUniqueIdentifierType
 
-        return SubstituteTypeSuggestion(mapping={
-            "binary": BlobType,
-            "varbinary": BlobType,
-            "interval": BigIntType,
-            "array": JsonType,
-            "enum": VarCharType,
-            "jsonb": JsonType,
-            "timetz": TimeType,
-            "uuid": SQLServerUniqueIdentifierType,
-        })
+        return SubstituteTypeSuggestion(
+            mapping={
+                "binary": BlobType,
+                "varbinary": BlobType,
+                "interval": BigIntType,
+                "array": JsonType,
+                "enum": VarCharType,
+                "jsonb": JsonType,
+                "timetz": TimeType,
+                "uuid": SQLServerUniqueIdentifierType,
+            }
+        )
 
     def supports_database_assigned_integer_column(self) -> bool:
         """T-SQL assigns the value through ``IDENTITY(seed, increment)``.
@@ -1567,57 +1593,3 @@ class SQLServerDialect(
         the identity property, and the inserted value can be read back.
         """
         return True
-
-
-# Lazy import to avoid circular dependency (backend → dialect → mixins.types → backend)
-def _register_type_formatters():
-    """Copy ``format_data_type_*`` / ``supports_data_type_*`` methods from the
-    mixin to the dialect class so that the naming-convention dispatch in
-    ``DataTypeMixin.format_data_type()`` finds them.
-
-    Reading a server-reported type spelling back into a ``DataType`` is an
-    introspection-only concern now: it lives in
-    ``introspection.type_parser.SQLServerTypeParser`` and is deliberately not a
-    dialect protocol member, so ``parse_type`` is not copied here.
-
-    The private helpers — ``_refuse_unsigned_*`` and ``_check_*`` — are copied
-    for the same reason the formatters are: inside a copied formatter ``self``
-    is the *dialect*, so a helper that stayed on the mixin would be an
-    ``AttributeError`` at render time rather than a refusal.  The
-    ``_refuse_unsigned_`` prefix is the name the signedness gate has in every
-    backend's type mixin (PostgreSQL, Oracle, Snowflake, SQLite, ClickHouse),
-    and ``_check_`` is the prefix this backend's own range helpers use
-    (``_check_length``, ``_check_decimal_scale_sign``), so copying both keeps
-    this backend in step rather than inventing a second convention.
-    """
-    from .mixins.types import SQLServerTypeSupportMixin
-    from .expression import types as _backend_data_types  # noqa: F401
-
-    for member_name in dir(SQLServerTypeSupportMixin):
-        if (member_name.startswith("format_data_type_")
-                or member_name.startswith("supports_data_type_")
-                or member_name.startswith("_refuse_unsigned_")
-                or member_name.startswith("_check_")):
-            member = getattr(SQLServerTypeSupportMixin, member_name, None)
-            if callable(member):
-                setattr(SQLServerDialect, member_name, member)
-
-    for attr_name in dir(SQLServerTypeSupportMixin):
-        if attr_name.startswith("_SQLSERVER_"):
-            val = getattr(SQLServerTypeSupportMixin, attr_name, None)
-            if val is not None and not callable(val):
-                setattr(SQLServerDialect, attr_name, val)
-
-
-def _register_partition_formatters():
-    from .mixins.partition import SQLServerPartitionMixin
-
-    for member_name in dir(SQLServerPartitionMixin):
-        if member_name.startswith(("supports_", "format_")):
-            member = getattr(SQLServerPartitionMixin, member_name)
-            if callable(member):
-                setattr(SQLServerDialect, member_name, member)
-
-
-_register_type_formatters()
-_register_partition_formatters()
