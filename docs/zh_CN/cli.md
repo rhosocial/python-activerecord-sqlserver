@@ -153,7 +153,8 @@ python -m rhosocial.activerecord.backend.impl.sqlserver introspect runtime --dat
 这一步读的是 catalogue：真实存在哪些 schema、表、列、索引、约束、视图、存储过程、函数、
 序列、用户定义类型与分区，还包括 SQL Server 的运维读数（`unused-indexes`、`index-stats`、
 `runtime`、`dependencies`）与数据概况（`column-profiles`、`value-samples`、`join-coverage`）。
-`columns`、`indexes`、`partitions` 这类表级类型必须给名字，其余类型不接受名字。它与能力面
+`columns`、`indexes`、`partitions` 这类表级类型必须给名字，`constraints`、`types`、
+`views`、`triggers`、`dependencies` 可选给名字，其余类型不接受名字。它与能力面
 是两个不同的问题——能力面说"我能渲染什么语句"，内省说"库里实际有什么"。服务器回答不了的
 家族由其探针拒绝（退出码 **2**，`not supported by this server`），语句根本不会发出；
 `table-stats` 与 `ddl` 在任何版本上都是这个结果。不给 `--database` 时，命令以退出码 **1**
@@ -165,7 +166,7 @@ python -m rhosocial.activerecord.backend.impl.sqlserver introspect runtime --dat
 `SERVERPROPERTY('Edition')` 标签写回方言。此后 `supports_*()` 的回答才反映**这台服务器**，
 而不是类上的默认值。所以同一个后端：
 
-- 在 `info` 里答的是"类能做什么"（版本未知时的保守答案）；
+- 在 `info` 里答的是"类在给定版本上能做什么"（默认 16.0.0）；
 - 在连接并适配之后，同一个问题的答案可能不同。
 
 在方言类上直接测得的版本底线：

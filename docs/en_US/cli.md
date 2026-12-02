@@ -167,8 +167,9 @@ This reads the catalogue: which schemas, tables, columns, indexes, constraints, 
 procedures, functions, sequences, user-defined types and partitions really exist, plus
 SQL Server's operational readings (`unused-indexes`, `index-stats`, `runtime`,
 `dependencies`) and data profiles (`column-profiles`, `value-samples`, `join-coverage`).
-Table-scoped types such as `columns`, `indexes` and `partitions` require a name; the
-rest take none. It is a different question from the capability surface — the surface says
+Table-scoped types such as `columns`, `indexes` and `partitions` require a name;
+`constraints`, `types`, `views`, `triggers` and `dependencies` accept an optional one;
+the rest take none. It is a different question from the capability surface — the surface says
 "which statements can I render", introspection says "what the database actually holds".
 A family the server cannot answer is refused by its probe (exit **2**, "not supported by
 this server") before a statement is sent; `table-stats` and `ddl` answer that way on
@@ -182,8 +183,8 @@ version **and** its `SERVERPROPERTY('Edition')` label into the dialect. Only the
 `supports_*()` answers reflect **that server** rather than the class's defaults. So the
 same backend:
 
-- answers "what the class can do" in `info` (the conservative answer when the version is
-  unknown);
+- answers "what the class can do" in `info` at the version it was given (16.0.0 by
+  default);
 - may answer differently for the same question once connected and adapted.
 
 Version floors, measured on the dialect class directly:
