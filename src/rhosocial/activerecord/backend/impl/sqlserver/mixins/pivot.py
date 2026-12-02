@@ -28,6 +28,9 @@ class SQLServerPivotMixin(PivotMixin):
     the declared core helper rather than a free-standing renderer with no kind.
     """
 
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
     def supports_pivot(self) -> bool:
         """PIVOT is supported since SQL Server 2005."""
         return self.version_at_least(_SQL_SERVER_PIVOT_VERSION)  # type: ignore[attr-defined]

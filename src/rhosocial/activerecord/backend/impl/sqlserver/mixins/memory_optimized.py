@@ -15,6 +15,7 @@ path (via the typed ``SQLServerCreateTableOptions``).
 
 from typing import Optional, Sequence
 
+from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.expression.objects import Index
 
 _SQL_SERVER_MEMORY_OPTIMIZED_VERSION = (12, 0, 0)
@@ -25,9 +26,24 @@ _DURABILITY_OPTIONS = ("SCHEMA_ONLY", "SCHEMA_AND_DATA")
 class SQLServerMemoryOptimizedMixin:
     """SQL Server In-Memory OLTP capability and formatting implementation."""
 
+    #: The group is addressed by the capability the probe names, not by the module spelling.
+    __capability_group__ = "memory_optimized_tables"
+    #: The group's master gate is the probe whose name spells the group.
+    __capability_gate__ = True
+
     def supports_memory_optimized_tables(self) -> bool:
         """Memory-optimized tables require SQL Server 2014+."""
         return self.version_at_least(_SQL_SERVER_MEMORY_OPTIMIZED_VERSION)  # type: ignore[attr-defined]
+
+    def validate_memory_optimized_tables_gate(self, expr: object) -> bool:
+        """One check: memory-optimized tables exist. Returns True or raises."""
+        if not self.supports_memory_optimized_tables():
+            raise UnsupportedFeatureError(
+                self.name,  # type: ignore[attr-defined]
+                "memory-optimized tables",
+                "requires SQL Server 2014+ (In-Memory OLTP).",
+            )
+        return True
 
     def render_memory_optimized_option(self, expr: str = "SCHEMA_ONLY") -> str:
         """Format the In-Memory OLTP table option clause (2014+).

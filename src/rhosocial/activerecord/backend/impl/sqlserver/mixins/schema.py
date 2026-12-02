@@ -15,6 +15,9 @@ if TYPE_CHECKING:
 class SQLServerSchemaMixin:
     """SQL Server schema capability declarations and formatting."""
 
+    #: This module aggregates statement kinds; it answers no single question.
+    __capability_kind__ = "container"
+
     def supports_create_schema(self) -> bool:
         """SQL Server supports CREATE SCHEMA."""
         return True

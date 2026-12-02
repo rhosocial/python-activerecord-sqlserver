@@ -12,6 +12,9 @@ if TYPE_CHECKING:
 class SQLServerCollationMixin:
     """SQL Server COLLATE expression support."""
 
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
     def supports_collate_expression(self) -> bool:
         """SQL Server supports expression-level COLLATE."""
         return True

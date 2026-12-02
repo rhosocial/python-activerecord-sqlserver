@@ -106,6 +106,9 @@ class SQLServerTypeSupportMixin(DataTypeMixin):
     ``identity()``.
     """
 
+    #: This module tabulates data types; it answers no single question.
+    __capability_kind__ = "container"
+
     # ------------------------------------------------------------------
     # What this dialect supplies for a width left undeclared
     # ------------------------------------------------------------------

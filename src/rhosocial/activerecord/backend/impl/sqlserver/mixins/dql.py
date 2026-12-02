@@ -18,6 +18,9 @@ from rhosocial.activerecord.backend.expression.statements import QueryStatement
 class SQLServerDQLMixin:
     """SQL Server SELECT / LIMIT / OFFSET formatting."""
 
+    #: This module aggregates statement kinds; it answers no single question.
+    __capability_kind__ = "container"
+
     def supports_fetch_with_ties(self) -> bool:
         """SQL Server supports WITH TIES only with TOP, not OFFSET FETCH."""
         return False

@@ -32,6 +32,9 @@ _TRIGGER_EVENTS = ("INSERT", "UPDATE", "DELETE")
 class SQLServerTriggerDdlMixin:
     """SQL Server trigger capability and formatting implementation."""
 
+    #: This module aggregates statement kinds; it answers no single question.
+    __capability_kind__ = "container"
+
     def supports_trigger(self) -> bool:
         """Triggers are supported since SQL Server 2005."""
         return self.version_at_least(_SQL_SERVER_TRIGGER_VERSION)  # type: ignore[attr-defined]

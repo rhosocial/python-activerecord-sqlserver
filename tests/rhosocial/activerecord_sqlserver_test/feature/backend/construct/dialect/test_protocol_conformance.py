@@ -123,6 +123,8 @@ SQLSERVER_PROTOCOLS = [
     # removed their async twins, which divided nothing. SQL Server answers
     # three of them (structure, operational statistics and data profiling); the
     # fourth, DDL extraction, is a declared gap classified (and refused) below.
+    # The container protocol holds the families; SQL Server composes it too.
+    dialect_protocols.IntrospectionContainerSupport,
     dialect_protocols.StructureIntrospectionSupport,
     dialect_protocols.OperationalStatsIntrospectionSupport,
     dialect_protocols.DataProfileIntrospectionSupport,
@@ -143,7 +145,13 @@ SQLSERVER_PROTOCOLS = [
     dialect_protocols.PartitionSupport,
     dialect_protocols.QualifyClauseSupport,
     dialect_protocols.UUIDSupport,
+    # Core split RETURNING into one option protocol plus one per operation;
+    # SQL Server's OUTPUT formatter answers all of them.
     dialect_protocols.ReturningSupport,
+    dialect_protocols.ReturningOptionsSupport,
+    dialect_protocols.ReturningInsertSupport,
+    dialect_protocols.ReturningUpdateSupport,
+    dialect_protocols.ReturningDeleteSupport,
     suggestion_protocols.FunctionSuggestionSupport,
     dialect_protocols.SetOperationSupport,
     dialect_protocols.TemporalTableSupport,

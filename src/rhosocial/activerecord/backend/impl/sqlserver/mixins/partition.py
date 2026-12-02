@@ -83,6 +83,9 @@ def _partition_boundary_text(alias: str) -> str:
 class SQLServerPartitionMixin:
     """SQL Server table partitioning implementation."""
 
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
     def supports_table_partitioning(self) -> bool:
         """SQL Server supports table partitioning (2008+, Enterprise feature set)."""
         return (

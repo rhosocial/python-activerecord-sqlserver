@@ -11,14 +11,12 @@ used to live here has therefore been removed along with the node fields it
 read; this file keeps the capability declarations.
 """
 
-from typing import TYPE_CHECKING
-
-if TYPE_CHECKING:  # pragma: no cover
-    from rhosocial.activerecord.backend.expression import bases
-
 
 class SQLServerSetOperationMixin:
     """SQL Server set operation capability declarations."""
+
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
 
     def supports_union(self) -> bool:
         """UNION is supported."""

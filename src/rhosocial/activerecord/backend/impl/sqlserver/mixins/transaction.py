@@ -11,6 +11,9 @@ if TYPE_CHECKING:
 class SQLServerTransactionMixin:
     """SQL Server transaction control capability declarations and formatting."""
 
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
     def supports_savepoint(self) -> bool:
         """SQL Server supports savepoints."""
         return True

@@ -14,6 +14,9 @@ if TYPE_CHECKING:
 class SQLServerReturningMixin:
     """SQL Server OUTPUT clause support for RETURNING."""
 
+    #: This module aggregates the OUTPUT/RETURNING statement options; it answers no single question.
+    __capability_kind__ = "container"
+
     def supports_returning_insert(self) -> bool:
         """SQL Server supports OUTPUT clause for INSERT."""
         return True

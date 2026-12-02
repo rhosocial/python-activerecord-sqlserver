@@ -29,6 +29,9 @@ class SQLServerAlterColumnModifierMixin:
     plain form.
     """
 
+    #: This module aggregates statement kinds; it answers no single question.
+    __capability_kind__ = "container"
+
     def supports_add_column_if_not_exists(self) -> bool:
         """SQL Server does not support ``ADD COLUMN IF NOT EXISTS``."""
         return False

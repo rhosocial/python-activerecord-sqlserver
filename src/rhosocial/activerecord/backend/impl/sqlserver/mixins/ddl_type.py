@@ -49,6 +49,9 @@ from ..expression.statements.ddl.type import (
 class SQLServerTypeDDLMixin(UserDefinedTypeMixin):
     """SQL Server user-defined TYPE DDL support."""
 
+    #: This module aggregates statement kinds; it answers no single question.
+    __capability_kind__ = "container"
+
     if TYPE_CHECKING:
         name: str
         _version: Optional[Tuple[int, int, int]]

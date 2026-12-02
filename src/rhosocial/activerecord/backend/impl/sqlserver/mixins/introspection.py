@@ -139,6 +139,9 @@ class SQLServerIntrospectionMixin(SQLServerNodeBuilderMixin):
     statement carries.
     """
 
+    #: This module aggregates introspection families; it answers no single question.
+    __capability_kind__ = "container"
+
     @property
     def _node_dialect(self) -> "SQLDialectBase":
         """This object *is* the dialect, so nodes bind straight to it."""

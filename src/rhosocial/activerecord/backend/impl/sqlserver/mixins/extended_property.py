@@ -25,6 +25,8 @@ override.
 
 from typing import Tuple
 
+from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
+
 from ..expression.statements.extended_property import (
     EXTENDED_PROPERTY_OPERATIONS,
     SQLServerExtendedPropertyWriteStatement,
@@ -42,6 +44,11 @@ _PROCEDURES = {
 class SQLServerExtendedPropertyMixin:
     """Extended-property write support and its one formatter."""
 
+    #: The group is addressed by the capability the probe names, not by the module spelling.
+    __capability_group__ = "extended_properties_write"
+    #: The group's master gate is the probe whose name spells the group.
+    __capability_gate__ = True
+
     def supports_extended_properties_write(self) -> bool:
         """True on SQL Server 2005+; ``sp_addextendedproperty`` is the floor.
 
@@ -58,6 +65,16 @@ class SQLServerExtendedPropertyMixin:
         fact, not a server-level probe, so it is not encoded here.
         """
         return self.version_at_least(SQL_SERVER_2005)  # type: ignore[attr-defined]
+
+    def validate_extended_properties_write_gate(self, expr: object) -> bool:
+        """One check: the extended-property write procedures exist. Returns True or raises."""
+        if not self.supports_extended_properties_write():
+            raise UnsupportedFeatureError(
+                self.name,  # type: ignore[attr-defined]
+                "extended-property write",
+                "requires SQL Server 2005+ (sp_addextendedproperty).",
+            )
+        return True
 
     def format_extended_property_write_statement(
         self, expr: "SQLServerExtendedPropertyWriteStatement"
@@ -83,11 +100,7 @@ class SQLServerExtendedPropertyMixin:
                 "SQLServerExtendedPropertyWriteStatement, got "
                 f"{type(expr).__name__}"
             )
-        self.check_feature_support(  # type: ignore[attr-defined]
-            "supports_extended_properties_write",
-            "extended-property write",
-            "requires SQL Server 2005+ (sp_addextendedproperty).",
-        )
+        self.validate_extended_properties_write_gate(expr)
 
         operation = expr.operation.upper() if isinstance(expr.operation, str) else expr.operation
         if operation not in EXTENDED_PROPERTY_OPERATIONS:

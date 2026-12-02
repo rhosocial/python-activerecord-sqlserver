@@ -1,6 +1,8 @@
 # src/rhosocial/activerecord/backend/impl/sqlserver/mixins/lateral.py
 from typing import Tuple, TYPE_CHECKING
 
+from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
+
 if TYPE_CHECKING:
     from rhosocial.activerecord.backend.expression.sources import LateralExpression
 
@@ -8,8 +10,23 @@ if TYPE_CHECKING:
 class SQLServerLateralMixin:
     """SQL Server CROSS APPLY / OUTER APPLY (LATERAL) support."""
 
+    #: The group is addressed by the capability the probe names, not by the module spelling.
+    __capability_group__ = "lateral_join"
+    #: The group's master gate is the probe whose name spells the group.
+    __capability_gate__ = True
+
     def supports_lateral_join(self) -> bool:
         """SQL Server uses CROSS APPLY/OUTER APPLY instead of LATERAL."""
+        return True
+
+    def validate_lateral_join_gate(self, expr: object) -> bool:
+        """One check: LATERAL (APPLY) joins are available. Returns True or raises."""
+        if not self.supports_lateral_join():
+            raise UnsupportedFeatureError(
+                self.name,  # type: ignore[attr-defined]
+                "LATERAL join",
+                "Restructure the query with a plain subquery or a CTE instead.",
+            )
         return True
 
     def format_lateral_expression(
@@ -37,16 +54,7 @@ class SQLServerLateralMixin:
         Returns:
             Tuple of (SQL string, parameters tuple).
         """
-        if not self.supports_lateral_join():
-            from rhosocial.activerecord.backend.dialect.exceptions import (
-                UnsupportedFeatureError,
-            )
-
-            raise UnsupportedFeatureError(
-                self.name,
-                "LATERAL join",
-                "Restructure the query with a plain subquery or a CTE instead.",
-            )
+        self.validate_lateral_join_gate(expr)
         expr_sql, expr_params = expr.expression.to_sql()
         join_type = (expr.join_type or "INNER").upper()
         if join_type in ("LEFT", "LEFT JOIN", "LEFT OUTER JOIN"):

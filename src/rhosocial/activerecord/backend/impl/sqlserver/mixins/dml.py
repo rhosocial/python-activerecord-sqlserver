@@ -14,6 +14,9 @@ if TYPE_CHECKING:
 class SQLServerDMLMixin:
     """SQL Server INSERT / UPDATE / DELETE statement formatting."""
 
+    #: This module aggregates statement kinds; it answers no single question.
+    __capability_kind__ = "container"
+
     def format_insert_statement(self, expr: "InsertStatement") -> Tuple[str, tuple]:
         """
         Format INSERT statement with SQL Server-specific options.

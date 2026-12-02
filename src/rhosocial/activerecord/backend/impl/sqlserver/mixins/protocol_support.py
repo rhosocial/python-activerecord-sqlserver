@@ -73,6 +73,9 @@ if TYPE_CHECKING:
 class SQLServerProtocolSupportMixin:
     """SQL Server protocol contracts: one formatter per node, plus part-built entry points."""
 
+    #: This module aggregates protocol formatters; it answers no single question.
+    __capability_kind__ = "container"
+
     #: SQL Server reads ``||`` as logical OR, so ``CONCAT`` is the only
     #: unambiguous spelling.
     STRING_CONCATENATION = "CONCAT"

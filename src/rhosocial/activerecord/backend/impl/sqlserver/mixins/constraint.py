@@ -81,6 +81,9 @@ if TYPE_CHECKING:  # pragma: no cover
 class SQLServerConstraintMixin:
     """SQL Server constraint capability declarations."""
 
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
     def supports_constraint_enforced(self) -> bool:
         """False: T-SQL has no ``ENFORCED`` / ``NOT ENFORCED`` clause.
 

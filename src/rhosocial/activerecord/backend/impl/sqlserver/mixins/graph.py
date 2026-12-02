@@ -35,6 +35,9 @@ if TYPE_CHECKING:  # pragma: no cover
 class SQLServerGraphMixin:
     """SQL Server SQL Graph capability and formatting implementation."""
 
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
     # region support switches
 
     def supports_sql_graph(self) -> bool:

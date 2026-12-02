@@ -62,6 +62,9 @@ _SQL_SERVER_MAX_IDENTIFIER_LENGTH = 128
 class SQLServerNamespaceMixin(NamespaceMixin):
     """SQL Server's answer to which namespace levels a name may carry."""
 
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
     #: What goes between the levels of the bare name ``OBJECT_ID`` reads.
     #:
     #: ``NamespaceMixin.separator`` governs *T-SQL identifiers*, where the

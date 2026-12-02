@@ -37,6 +37,9 @@ class SQLServerIdentityColumnMixin:
     can express; the formatter consults every one of them and fails closed.
     """
 
+    #: The group reuses the one-check validator core also names.
+    __capability_gate__ = "validate_identity_clause"
+
     def supports_identity_column(self) -> bool:
         """SQL Server accepts ``IDENTITY(seed, increment)`` at every version.
 
@@ -116,6 +119,16 @@ class SQLServerIdentityColumnMixin:
         """
         return False
 
+    def validate_identity_clause(self, expr: "IdentityClause") -> bool:
+        """One check: the dialect has an identity-column spelling. Returns True or raises."""
+        if not self.supports_identity_column():
+            raise UnsupportedFeatureError(
+                self.name,  # type: ignore[attr-defined]
+                "IDENTITY column",
+                f"{self.name} does not support IDENTITY columns.",  # type: ignore[attr-defined]
+            )
+        return True
+
     def format_identity_clause(self, expr: "IdentityClause") -> Tuple[str, tuple]:
         """Render SQL Server's ``IDENTITY(seed, increment)``.
 
@@ -153,12 +166,7 @@ class SQLServerIdentityColumnMixin:
         # A malformed two-spelling option is judged here, at render time, by
         # core's public validation rather than in the constructor.
         expr.validate()
-        if not self.supports_identity_column():
-            raise UnsupportedFeatureError(
-                self.name,  # type: ignore[attr-defined]
-                "IDENTITY column",
-                f"{self.name} does not support IDENTITY columns.",  # type: ignore[attr-defined]
-            )
+        self.validate_identity_clause(expr)
         generation = (expr.generation or "BY DEFAULT").upper()
         if generation == "ALWAYS" and not self.supports_identity_generation_always():
             raise UnsupportedFeatureError(

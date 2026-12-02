@@ -4,6 +4,9 @@
 class SQLServerCTEMixin:
     """SQL Server CTE capability declarations."""
 
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
     def supports_basic_cte(self) -> bool:
         """Basic CTEs are supported in all modern SQL Server versions."""
         return True

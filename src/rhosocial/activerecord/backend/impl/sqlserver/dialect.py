@@ -445,6 +445,9 @@ class SQLServerDialect(
     - SEQUENCE objects: SQL Server 2012+
     """
 
+    #: This class composes the dialect; it aggregates domains and answers no single question.
+    __capability_kind__ = "container"
+
     name = "SQL Server"
 
     _SQLSERVER_FUNCTION_VERSIONS = {
@@ -1592,4 +1595,16 @@ class SQLServerDialect(
         Omitting the column on INSERT lets the engine take the next value from
         the identity property, and the inserted value can be read back.
         """
+        return True
+
+    def validate_database_assigned_integer_column_gate(self, expr: object) -> bool:
+        """One check: the engine assigns the integer primary key. Returns True or raises."""
+        if not self.supports_database_assigned_integer_column():
+            raise UnsupportedFeatureError(self.name, "database-assigned integer column")
+        return True
+
+    def validate_microsecond_timestamp_gate(self, expr: object) -> bool:
+        """One check: TIMESTAMP keeps microsecond precision. Returns True or raises."""
+        if not self.supports_microsecond_timestamp():
+            raise UnsupportedFeatureError(self.name, "microsecond timestamp")
         return True

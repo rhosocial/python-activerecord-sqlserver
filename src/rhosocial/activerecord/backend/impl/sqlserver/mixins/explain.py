@@ -20,6 +20,9 @@ if TYPE_CHECKING:  # pragma: no cover
 class SQLServerExplainMixin:
     """SQL Server EXPLAIN (SHOWPLAN/STATISTICS) implementation."""
 
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
     def supports_explain_analyze(self) -> bool:
         """SQL Server uses STATISTICS PROFILE for actual execution."""
         return True

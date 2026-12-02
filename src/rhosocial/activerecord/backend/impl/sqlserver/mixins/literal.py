@@ -51,6 +51,9 @@ class SQLServerLiteralValueMixin:
     literal-construction protocol live.
     """
 
+    #: This module aggregates literal spellings; it answers no single question.
+    __capability_kind__ = "container"
+
     def format_literal(self, expr: Any) -> str:
         """Render *value* as inline SQL text, SQL Server's spelling where it has one.
 

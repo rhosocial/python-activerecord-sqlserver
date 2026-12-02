@@ -21,6 +21,9 @@ if TYPE_CHECKING:  # pragma: no cover
 class SQLServerSequenceMixin:
     """SQL Server SEQUENCE / NEXT VALUE FOR implementation."""
 
+    #: The group's master gate is the probe whose name spells the group.
+    __capability_gate__ = True
+
     def supports_sequence_as_data_type(self) -> bool:
         """SQL Server sequences are not usable as column data types."""
         return False
@@ -51,6 +54,7 @@ class SQLServerSequenceMixin:
                 "NEXT VALUE FOR",
                 "requires SQL Server 2012+",
             )
+        self.validate_sequence_gate(expr)
 
         # The expression holds one flat name string, and
         # ``NEXT VALUE FOR dbo.my_seq`` is the documented spelling for a
@@ -81,6 +85,16 @@ class SQLServerSequenceMixin:
     def supports_sequence(self) -> bool:
         """SQL Server 2012+ has SEQUENCE objects."""
         return self.version_at_least(SQL_SERVER_2012)  # type: ignore[attr-defined]
+
+    def validate_sequence_gate(self, expr: object) -> bool:
+        """One check: SEQUENCE objects are available. Returns True or raises."""
+        if not self.supports_sequence():
+            raise UnsupportedFeatureError(
+                self.name,  # type: ignore[attr-defined]
+                "SEQUENCE",
+                "requires SQL Server 2012+",
+            )
+        return True
 
     def supports_create_sequence(self) -> bool:
         """SQL Server 2012+ supports CREATE SEQUENCE."""

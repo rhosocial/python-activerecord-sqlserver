@@ -26,6 +26,9 @@ if TYPE_CHECKING:  # pragma: no cover
 class SQLServerDDLExtrasMixin:
     """Formatters for ``sp_rename`` and the named default constraint."""
 
+    #: This module aggregates statement kinds; it answers no single question.
+    __capability_kind__ = "container"
+
     def supports_default_constraint_add(self) -> bool:
         """True: T-SQL attaches a column default as a named constraint.
 

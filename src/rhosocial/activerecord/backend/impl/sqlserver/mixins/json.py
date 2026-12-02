@@ -11,6 +11,9 @@ if TYPE_CHECKING:
 class SQLServerJSONMixin:
     """SQL Server JSON function implementations."""
 
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
     def supports_json_type(self) -> bool:
         """JSON functions are supported since SQL Server 2016."""
         return self.version_at_least(SQL_SERVER_2016)

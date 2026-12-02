@@ -32,6 +32,9 @@ if TYPE_CHECKING:  # pragma: no cover
 class SQLServerTrimMixin:
     """Mixin rendering the TRIM family as SQL Server's TRIM/LTRIM/RTRIM."""
 
+    #: TRIM is a spelling contract, not a gated capability.
+    __capability_gate__ = False
+
     _TRIM_FUNCTIONS = {"BOTH": "TRIM", "LEADING": "LTRIM", "TRAILING": "RTRIM"}
 
     def format_trim_expression(self, expr: "TrimExpression") -> Tuple[str, Tuple]:

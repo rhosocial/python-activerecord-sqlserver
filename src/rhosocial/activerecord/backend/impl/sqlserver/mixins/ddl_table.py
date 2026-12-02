@@ -5,6 +5,9 @@ from .version_constants import SQL_SERVER_2016
 class SQLServerTableMixin:
     """SQL Server table DDL capability declarations."""
 
+    #: This module aggregates statement kinds; it answers no single question.
+    __capability_kind__ = "container"
+
     def supports_truncate(self) -> bool:
         """SQL Server supports ``TRUNCATE TABLE``.
 

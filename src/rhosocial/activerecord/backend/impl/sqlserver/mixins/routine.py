@@ -31,6 +31,9 @@ _ROUTINE_KINDS = ("PROCEDURE", "FUNCTION")
 class SQLServerRoutineMixin:
     """SQL Server stored procedure / function capability and formatting."""
 
+    #: This module aggregates statement kinds; it answers no single question.
+    __capability_kind__ = "container"
+
     def supports_procedure_introspection(self) -> bool:
         """SQL Server answers for its procedures from ``sys.procedures``.
 

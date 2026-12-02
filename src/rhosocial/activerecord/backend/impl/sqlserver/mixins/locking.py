@@ -11,6 +11,9 @@ if TYPE_CHECKING:
 class SQLServerLockingMixin:
     """SQL Server locking (table hints) capability and formatting."""
 
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
     def supports_for_update(self) -> bool:
         """SQL Server supports FOR UPDATE via table hints."""
         return True
