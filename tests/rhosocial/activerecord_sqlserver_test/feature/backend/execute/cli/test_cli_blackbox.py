@@ -14,7 +14,10 @@ from contextlib import redirect_stderr, redirect_stdout
 import pytest
 
 from rhosocial.activerecord.backend.impl.sqlserver.__main__ import main
+from support.rich_env import no_rich
 from support.sqlserver import get_scenario_raw
+
+pytestmark = no_rich
 
 COMMANDS = [
     "info", "query", "introspect", "status",

@@ -24,6 +24,9 @@ from rhosocial.activerecord.backend.impl.sqlserver.cli import info as info_mod
 from rhosocial.activerecord.backend.impl.sqlserver.cli import named_expression as ne_mod
 from rhosocial.activerecord.backend.impl.sqlserver.cli import status as status_mod
 from rhosocial.activerecord.backend.impl.sqlserver.dialect import SQLServerDialect
+from support.rich_env import no_rich
+
+pytestmark = no_rich
 
 STATUS_INTROSPECTOR = (
     "rhosocial.activerecord.backend.impl.sqlserver.introspection.status_introspector"

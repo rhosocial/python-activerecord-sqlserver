@@ -16,6 +16,9 @@ run where a live SQL Server is present (CI).
 import json
 
 from rhosocial.activerecord.backend.impl.sqlserver.__main__ import main
+from support.rich_env import no_rich
+
+pytestmark = no_rich
 
 
 def _connection_argv(config):

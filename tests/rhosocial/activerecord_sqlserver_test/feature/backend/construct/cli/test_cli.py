@@ -3,6 +3,9 @@ import pytest
 
 from rhosocial.activerecord.backend.impl.sqlserver.cli import COMMAND_NAMES, register_commands, get_handler
 from rhosocial.activerecord.backend.impl.sqlserver.cli.connection import add_connection_args
+from support.rich_env import no_rich
+
+pytestmark = no_rich
 
 
 class TestCLIParseArgs:

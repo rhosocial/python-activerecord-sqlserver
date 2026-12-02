@@ -19,6 +19,7 @@ import pytest
 
 
 from rhosocial.activerecord.backend.impl.sqlserver.__main__ import main
+from support.rich_env import no_rich
 
 from tests.rhosocial.activerecord_sqlserver_test.feature.backend.execute.introspection.introspection_probe import (
     PROBE_DESCRIPTION,
@@ -32,6 +33,8 @@ from tests.rhosocial.activerecord_sqlserver_test.feature.backend.execute.introsp
     create_probe_objects,
     drop_probe_objects,
 )
+
+pytestmark = no_rich
 
 
 def _connection_argv(config):

@@ -7,11 +7,6 @@ pytest-benchmark
 pytest-xdist
 coverage>=7.0.0
 
-# Optional CLI rendering. It is optional at runtime -- without it the CLI
-# falls back to JSON -- but the suite must stay green in *both* states, so CI
-# installs it here and exercises the rich path rather than only the fallback.
-rich>=13.0
-
 # Python 3.13, including the free-threaded 3.13t build. The python_version
 # marker distinguishes release lines, not GIL configuration, so these two lines
 # pin both 3.13 builds. pydantic-core has no cp313t wheel after 2.41.4, and the

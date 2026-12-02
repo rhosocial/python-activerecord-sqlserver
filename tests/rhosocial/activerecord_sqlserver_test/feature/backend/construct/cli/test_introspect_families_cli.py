@@ -32,6 +32,9 @@ from rhosocial.activerecord.backend.introspection.types import (
     ColumnValueFrequency,
     JoinCoverage,
 )
+from support.rich_env import no_rich
+
+pytestmark = no_rich
 
 #: The eight families this change wires, and the switch that gates each. The
 #: dialect declares them, so a run against a real server passes the gate; the

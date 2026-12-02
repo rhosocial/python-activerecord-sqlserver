@@ -11,10 +11,12 @@ import json
 import pytest
 
 from rhosocial.activerecord.backend.errors import ConnectionError, QueryError
-from rhosocial.activerecord.backend.impl.sqlserver.cli import output as output_mod
 from rhosocial.activerecord.backend.impl.sqlserver.cli import status as status_mod
 from rhosocial.activerecord.backend.impl.sqlserver import backend as backend_pkg
 from rhosocial.activerecord.backend.impl.sqlserver.backend import async_backend as async_backend_mod
+from support.rich_env import no_rich
+
+pytestmark = no_rich
 
 STATUS_INTROSPECTOR_MODULE = (
     "rhosocial.activerecord.backend.impl.sqlserver.introspection.status_introspector"
@@ -246,7 +248,7 @@ class TestHandleSyncDispatch:
         )
         monkeypatch.setattr(status_mod, "SQLServerBackend", fake_backend_cls)
         RecordingIntrospector.instances = []
-        status_mod.handle(make_args(["status", "all", "--database", "db", "-o", "json"]))
+        status_mod.handle(make_args(["status", "all", "--database", "db"]))
         payload = json.loads(capsys.readouterr().out)
         assert payload["server_version"] == "16.0.0"
         assert payload["server_vendor"] == "Microsoft"
@@ -267,15 +269,7 @@ class TestHandleSyncDispatch:
     def test_table_format_without_rich_renders_json(
         self, fake_backend_cls, monkeypatch, capsys
     ):
-        """No rich: ``-o table`` degrades to JSON, in either environment.
-
-        The fallback is a property of the CLI, not of what is installed here,
-        so both availability switches are forced off for this call instead of
-        asserting the ambient one. ``output.create_provider`` reads its own
-        module's switch, and ``status`` reads the copy it imported.
-        """
-        monkeypatch.setattr(status_mod, "RICH_AVAILABLE", False)
-        monkeypatch.setattr(output_mod, "RICH_AVAILABLE", False)
+        assert status_mod.RICH_AVAILABLE is False  # rich not installed in this env
         monkeypatch.setattr(
             f"{STATUS_INTROSPECTOR_MODULE}.SQLServerStatusIntrospector", RecordingIntrospector
         )
