@@ -75,18 +75,18 @@ class TestFunctionsModule:
 class TestSuggestFunctions:
     """Test the suggest_functions() method."""
 
-    def test_suggest_functions_returns_catalog(self):
-        """Test that suggest_functions returns a dictionary."""
+    def test_suggest_functions_returns_supported_set(self):
+        """The answer is the supported set, not a per-name flag table."""
         dialect = SQLServerDialect(version=(16, 0, 0))
-        result = dialect.suggest_functions().functions
-        assert isinstance(result, dict)
+        suggestion = dialect.suggest_functions()
+        assert isinstance(suggestion.functions, frozenset)
+        assert len(suggestion.functions) > 0
+        assert all(isinstance(name, str) for name in suggestion.functions)
 
-    def test_suggest_functions_all_values_are_bool(self):
-        """Test that all values in suggest_functions are booleans."""
+    def test_suggest_functions_state_is_actions(self):
+        """A published catalogue is the dialect's vocabulary."""
         dialect = SQLServerDialect(version=(16, 0, 0))
-        result = dialect.suggest_functions().functions
-        for key, value in result.items():
-            assert isinstance(value, bool), f"Non-bool value for {key}: {value}"
+        assert dialect.suggest_functions().state == "actions"
 
     def test_suggest_functions_json_functions(self):
         """Test JSON functions are supported on SQL Server 2016+."""
@@ -94,7 +94,7 @@ class TestSuggestFunctions:
         result = dialect.suggest_functions().functions
         json_funcs = ["json_extract", "json_type", "json_valid", "json_search"]
         for func in json_funcs:
-            assert result.get(func) is True, f"{func} should be True"
+            assert func in result, f"{func} should be supported"
 
     def test_suggest_functions_spatial_functions(self):
         """Test spatial functions are supported on SQL Server 2008+."""
@@ -102,18 +102,18 @@ class TestSuggestFunctions:
         result = dialect.suggest_functions().functions
         spatial_funcs = ["st_geom_from_text", "st_distance", "st_contains"]
         for func in spatial_funcs:
-            assert result.get(func) is True, f"{func} should be True on 10.2+"
+            assert func in result, f"{func} should be supported on 10.2+"
 
     def test_suggest_functions_old_version(self):
-        """Test JSON functions are not supported on SQL Server 2014."""
+        """Test JSON functions are absent from the set on SQL Server 2014."""
         dialect_old = SQLServerDialect(version=(12, 0, 0))
         result_old = dialect_old.suggest_functions().functions
 
         dialect_new = SQLServerDialect(version=(13, 0, 0))
         result_new = dialect_new.suggest_functions().functions
 
-        assert result_old.get("json_extract") is False
-        assert result_new.get("json_extract") is True
+        assert "json_extract" not in result_old
+        assert "json_extract" in result_new
 
     def test_suggest_functions_version_boundaries(self):
         """Test version boundary checks."""
@@ -123,8 +123,8 @@ class TestSuggestFunctions:
         result_2016 = dialect_2016.suggest_functions().functions
         result_2014 = dialect_2014.suggest_functions().functions
 
-        assert result_2016.get("json_extract") is True
-        assert result_2014.get("json_extract") is False
+        assert "json_extract" in result_2016
+        assert "json_extract" not in result_2014
 
     def test_suggest_functions_math_functions(self):
         """Test math functions are available on all versions."""
@@ -132,7 +132,7 @@ class TestSuggestFunctions:
         result = dialect.suggest_functions().functions
         math_funcs = ["round_", "pow", "sqrt", "ceil", "floor", "trunc"]
         for func in math_funcs:
-            assert result.get(func) is True, f"{func} should be True"
+            assert func in result, f"{func} should be supported"
 
 
 class TestFunctionFactories:

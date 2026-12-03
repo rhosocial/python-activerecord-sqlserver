@@ -87,6 +87,9 @@ from .suggestion.create_table_layout_suggestion import (
 from .suggestion.generated_value_suggestion import (
     SQLServerGeneratedValueSuggestionMixin,
 )
+from .suggestion.generated_key_suggestion import (
+    SQLServerGeneratedKeySuggestionMixin,
+)
 from .suggestion.partition_add_suggestion import SQLServerPartitionAddSuggestionMixin
 from .suggestion.partition_build_suggestion import SQLServerPartitionBuildSuggestionMixin
 from .suggestion.partition_drop_suggestion import SQLServerPartitionDropSuggestionMixin
@@ -251,6 +254,7 @@ class SQLServerDialect(
     SQLServerTableIndexChangeSuggestionMixin,
     SQLServerPartitionSchemeChangeSuggestionMixin,
     SQLServerGeneratedValueSuggestionMixin,
+    SQLServerGeneratedKeySuggestionMixin,
     SQLServerCreateTableLayoutSuggestionMixin,
     # How an INSERT hands the new row back. This is a suggestion answer rather
     # than a capability, so it precedes every core mixin like the answers above.

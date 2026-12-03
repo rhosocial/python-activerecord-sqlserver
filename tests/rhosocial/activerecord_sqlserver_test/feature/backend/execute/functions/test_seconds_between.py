@@ -145,8 +145,8 @@ class TestSecondsBetweenVersionFloor:
         old = SQLServerDialect(version=(12, 0, 0))
         new = SQLServerDialect(version=(13, 0, 0))
 
-        assert old.suggest_functions().functions.get("seconds_between") is False
-        assert new.suggest_functions().functions.get("seconds_between") is True
+        assert "seconds_between" not in old.suggest_functions().functions
+        assert "seconds_between" in new.suggest_functions().functions
 
 
 def _elapsed(backend, start: str, end: str) -> float:
