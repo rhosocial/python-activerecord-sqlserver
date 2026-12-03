@@ -22,7 +22,10 @@ from typing import TYPE_CHECKING, Any, List, Optional, Tuple
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.expression.objects import Index, Table, View
-from rhosocial.activerecord.backend.suggestion.definitions import ConcatenationFunctionSuggestion
+
+from ..suggestion.string_concatenation_suggestion import (
+    SQLServerStringConcatenationSuggestionMixin,
+)
 
 from .dql import SQLServerDQLMixin
 
@@ -70,7 +73,7 @@ if TYPE_CHECKING:
     )
 
 
-class SQLServerProtocolSupportMixin:
+class SQLServerProtocolSupportMixin(SQLServerStringConcatenationSuggestionMixin):
     """SQL Server protocol contracts: one formatter per node, plus part-built entry points."""
 
     #: This module aggregates protocol formatters; it answers no single question.
@@ -79,10 +82,6 @@ class SQLServerProtocolSupportMixin:
     #: SQL Server reads ``||`` as logical OR, so ``CONCAT`` is the only
     #: unambiguous spelling.
     STRING_CONCATENATION = "CONCAT"
-
-    def suggest_concatenation_function(self) -> ConcatenationFunctionSuggestion:
-        """Core reads the concatenation spelling from this suggestion protocol."""
-        return ConcatenationFunctionSuggestion(function=self.STRING_CONCATENATION)
 
     def supports_output_clause(self) -> bool:
         """SQL Server supports the OUTPUT clause."""
