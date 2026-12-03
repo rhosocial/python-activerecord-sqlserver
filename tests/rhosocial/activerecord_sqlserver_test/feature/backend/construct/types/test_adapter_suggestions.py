@@ -81,8 +81,12 @@ class TestDefaultAdapterSuggestions:
             _, db_type = suggestions[py_type]
             assert db_type is str
 
-    def test_result_is_cached(self, backend):
-        """The suggestion value is fresh; the underlying table is cached."""
+    def test_each_call_returns_a_new_table(self, backend):
+        """The merged table is cached; the answer is a fresh copy per call."""
         first = backend.suggest_data_adapters()
         second = backend.suggest_data_adapters()
-        assert first.table is second.table
+        assert first is not second
+        assert first.table is not second.table
+        assert first.table == second.table
+        first.table.clear()
+        assert second.table

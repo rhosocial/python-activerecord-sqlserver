@@ -89,10 +89,7 @@ from rhosocial.activerecord.backend.adapters import (
     Range,
     Vector,
 )
-from rhosocial.activerecord.backend.suggestion.definitions import (
-    ColumnTypeSuggestion,
-    ExtraColumnTypeSuggestion,
-)
+from ..suggestion.column_type_suggestion import SQLServerColumnTypeSuggestionMixin
 from rhosocial.activerecord.backend.expression.column_types import (
     BinaryColumn,
     BitStringColumn,
@@ -261,8 +258,13 @@ SQLSERVER_COLUMN_TYPES: Dict[Any, Type[ColumnBase]] = {
 }
 
 
-class SQLServerColumnTypeMixin:
+class SQLServerColumnTypeMixin(SQLServerColumnTypeSuggestionMixin):
     """SQL Server's full, framework-committed column-type table.
+
+    The table is a class attribute here because it does not vary by version;
+    the suggestion methods (and their full reasoning) live on
+    :class:`~...suggestion.column_type_suggestion.SQLServerColumnTypeSuggestionMixin`,
+    which this class keeps reachable under its historical name.
 
     Composed into :class:`~...dialect.SQLServerDialect`, so its
     :meth:`suggest_column_types` is the one a model layer reaches. Core
@@ -270,27 +272,7 @@ class SQLServerColumnTypeMixin:
     an entry a dialect does not answer fails at resolution time, by name,
     rather than being filled in with a guess about a server core has never
     seen.
-
-    The table is a class attribute because it does not vary by version: the
-    measured 2019 / 2022 / 2025 sweep gives the same answer on all three.
     """
-
-    def suggest_column_types(self) -> ColumnTypeSuggestion:
-        """The column class each common Python type means on SQL Server.
-
-        A fresh copy per call, so a caller mutating the answer cannot corrupt
-        what the next lookup reads. Every framework-committed entry is answered
-        with a class: SQL Server's storage substitutions (JSON documents in
-        ``NVARCHAR(MAX)``, spans as counts, no native array) still carry the
-        operations, so this table has no last-resort ``None``. Every
-        framework-committed entry, including ``AwareDatetime`` and
-        ``IPAddress``, is answered here.
-        """
-        return ColumnTypeSuggestion(table=dict(SQLSERVER_COLUMN_TYPES))
-
-    def suggest_extra_column_types(self) -> ExtraColumnTypeSuggestion:
-        """No backend-owned extra column types."""
-        return ExtraColumnTypeSuggestion(table={})
 
 
 __all__ = ["SQLSERVER_COLUMN_TYPES", "SQLServerColumnTypeMixin"]

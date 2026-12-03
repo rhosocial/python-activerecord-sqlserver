@@ -8,8 +8,6 @@ based on the SQL Server version provided at initialization.
 
 from typing import Any, List, Optional, Tuple, TYPE_CHECKING
 
-from rhosocial.activerecord.backend.suggestion.definitions import SubstituteTypeSuggestion
-
 from rhosocial.activerecord.backend.dialect.base import SQLDialectBase
 from rhosocial.activerecord.backend.expression import bases
 from rhosocial.activerecord.backend.expression.bases import BaseExpression, ToSQLProtocol
@@ -128,6 +126,9 @@ from .mixins.window import SQLServerWindowMixin
 from .mixins.json import SQLServerJSONMixin
 from .mixins.column_type import SQLServerColumnTypeMixin
 from .suggestion.data_type_suggestions import SQLServerDataTypeSuggestionsMixin
+from .suggestion.substitute_type_suggestion import (
+    SQLServerSubstituteTypeSuggestionMixin,
+)
 from .mixins.uuid import SQLServerUUIDMixin
 from .mixins.grouping import SQLServerGroupingMixin
 from .mixins.locking import SQLServerLockingMixin
@@ -340,6 +341,10 @@ class SQLServerDialect(
     # NotImplementedError. A table placed after the class it stands in for
     # never wins, so the backend's 24-key answer sits ahead of the core mixin.
     SQLServerDataTypeSuggestionsMixin,
+    # D9's substitute answers: concepts this dialect cannot render, and the
+    # class it stores instead. A table placed after the class it stands in for
+    # never wins, so it sits ahead of the core bundle.
+    SQLServerSubstituteTypeSuggestionMixin,
     # The type renderers and their gates, in the MRO rather than copied onto
     # this class. Copying put them in this module, so the kernel attributed
     # every data-type answer to the composition skeleton instead of to the
@@ -1504,90 +1509,6 @@ class SQLServerDialect(
         ``maxdop_hint``, and ``optimize_for_hint``).
         """
         return f"OPTION ({', '.join(expr.hints)})", ()
-
-    # ------------------------------------------------------------------
-    # DataType protocol — substitutions
-    # ------------------------------------------------------------------
-
-    def suggest_substitute_types(self) -> SubstituteTypeSuggestion:
-        """Concepts SQL Server cannot spell, and what it stores instead (D9).
-
-        Returns a mapping ``{<generic name>: DataType class}`` for every core
-        type this dialect does **not** render.  Keys are disjoint from the
-        framework-modelled types this dialect renders, and every value is a class this dialect
-        really renders — a suggestion the backend cannot produce would trade a
-        clear "unsupported" for a worse one, one whose advice does not work.
-
-        ``binary`` / ``varbinary``
-            SQL Server's byte storage is ``VARBINARY``: ``VARBINARY(n)`` up to
-            8000 bytes, ``VARBINARY(MAX)`` up to 2 GB, and the deprecated
-            ``IMAGE``.  The framework models three byte concepts and only one of
-            them has a T-SQL word of its own, so both the fixed- and
-            variable-length concepts name the unbounded one — which is what
-            ``BlobType`` renders.  A length on such a column is a fact about the
-            column, not about a type.
-
-        ``interval``
-            SQL Server has no interval type.  What it has is ``DATEDIFF``, which
-            returns a **count of a datepart** and ``DATEADD``, which accepts one —
-            so a duration here is an integer count of a chosen unit, and the
-            unit has to be decided by the caller because the type does not
-            record it.  64 bits because ``DATEDIFF_BIG`` does.
-
-        ``array``
-            SQL Server has no array type, and the alternative it does support is
-            JSON: an element type is reached through ``OPENJSON`` rather than a
-            subscript, which is what the rest of this dialect already suggests.
-
-        ``enum``
-            SQL Server has no enum.  The value is stored as text and constrained
-            by a ``CHECK``, so the nearest type this dialect renders is a string
-            column.
-
-        ``jsonb``
-            ``jsonb`` is PostgreSQL's *binary* JSON type, and the distinction is
-            the whole point of having it.  SQL Server has no such split: a JSON
-            value is text in an ``NVARCHAR(MAX)`` column that ``OPENJSON`` parses
-            on demand, so ``jsonb`` here is exactly ``json``.
-
-        ``timetz``
-            SQL Server has no time-with-offset type — ``TIME`` carries no offset
-            at all, and ``DATETIMEOFFSET`` is a *datetime*.  The time-of-day part
-            is therefore what is stored, and an offset needs a column of its own.
-
-        ``uuid``
-            SQL Server **does** have the type, under another name:
-            ``UNIQUEIDENTIFIER``, which is this backend's own class.  It is named
-            here rather than rendered under the core ``uuid`` name because T-SQL
-            writes ``UNIQUEIDENTIFIER`` and the dispatch key has to be a word
-            this backend can produce.
-
-        Note what is *not* here: ``xml`` and ``timestamptz``.  Both are
-        rendered, because SQL Server has native types for them (``XML`` and
-        ``DATETIMEOFFSET``) — substituting text or a zoneless datetime for a
-        concept the engine implements would be the wrong answer.
-        """
-        from rhosocial.activerecord.backend.expression.types import (
-            BigIntType,
-            BlobType,
-            JsonType,
-            TimeType,
-            VarCharType,
-        )
-        from .expression.types.types import SQLServerUniqueIdentifierType
-
-        return SubstituteTypeSuggestion(
-            mapping={
-                "binary": BlobType,
-                "varbinary": BlobType,
-                "interval": BigIntType,
-                "array": JsonType,
-                "enum": VarCharType,
-                "jsonb": JsonType,
-                "timetz": TimeType,
-                "uuid": SQLServerUniqueIdentifierType,
-            }
-        )
 
     def supports_database_assigned_integer_column(self) -> bool:
         """T-SQL assigns the value through ``IDENTITY(seed, increment)``.

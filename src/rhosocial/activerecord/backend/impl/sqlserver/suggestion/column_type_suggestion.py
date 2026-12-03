@@ -1,0 +1,55 @@
+# src/rhosocial/activerecord/backend/impl/sqlserver/suggestion/column_type_suggestion.py
+"""SQL Server's answer to "which column class does this Python type mean here".
+
+This module owns the **column** half of the ColumnTypeSuggestionSupport
+protocol (the storage half is :meth:`SQLServerDialect.suggest_data_types`), and
+it answers a different question from that one. A column class says what a value
+can *do*; how it is stored is the DDL layer's separate decision, and neither
+reads the other. The answer table itself stays in
+:mod:`..mixins.column_type` next to the prose that explains every entry.
+
+Every call returns a fresh table: the values are the classes in that table,
+and a caller mutating the answer cannot corrupt what the next lookup reads.
+"""
+
+from rhosocial.activerecord.backend.suggestion.definitions import (
+    ColumnTypeSuggestion,
+    ExtraColumnTypeSuggestion,
+)
+
+
+class SQLServerColumnTypeSuggestionMixin:
+    """SQL Server's full, framework-committed column-type table.
+
+    Composed into :class:`~...dialect.SQLServerDialect`, so its
+    :meth:`suggest_column_types` is the one a model layer reaches. Core
+    declares only the suggestion protocol and supplies no table of its own:
+    an entry a dialect does not answer fails at resolution time, by name,
+    rather than being filled in with a guess about a server core has never
+    seen.
+
+    The table is a class attribute because it does not vary by version: the
+    measured 2019 / 2022 / 2025 sweep gives the same answer on all three.
+    """
+
+    def suggest_column_types(self) -> ColumnTypeSuggestion:
+        """The column class each common Python type means on SQL Server.
+
+        A fresh copy per call, so a caller mutating the answer cannot corrupt
+        what the next lookup reads. Every framework-committed entry is answered
+        with a class: SQL Server's storage substitutions (JSON documents in
+        ``NVARCHAR(MAX)``, spans as counts, no native array) still carry the
+        operations, so this table has no last-resort ``None``. Every
+        framework-committed entry, including ``AwareDatetime`` and
+        ``IPAddress``, is answered here.
+        """
+        from ..mixins.column_type import SQLSERVER_COLUMN_TYPES
+
+        return ColumnTypeSuggestion(table=dict(SQLSERVER_COLUMN_TYPES))
+
+    def suggest_extra_column_types(self) -> ExtraColumnTypeSuggestion:
+        """No backend-owned extra column types."""
+        return ExtraColumnTypeSuggestion(table={})
+
+
+__all__ = ["SQLServerColumnTypeSuggestionMixin"]
