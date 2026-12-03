@@ -2,8 +2,9 @@
 """Offline contract tests for SQL Server's DML-returning suggestion.
 
 No server is needed: the suggestion is a pure value. These tests pin the
-OUTPUT answer for every table shape, the view refusal, the follow-up fallback
-that only applies when OUTPUT is unavailable, and the module that owns the
+operation-aware OUTPUT answer, the view refusal, the follow-up fallback that
+only applies when the matching OUTPUT capability is unavailable, the timing and
+key source of that follow-up recipe, and the module that owns the
 implementation.
 """
 
@@ -16,8 +17,11 @@ from rhosocial.activerecord.backend.impl.sqlserver.backend.backend import (
 )
 from rhosocial.activerecord.backend.impl.sqlserver.dialect import SQLServerDialect
 from rhosocial.activerecord.backend.suggestion import (
+    DMLOperation,
     DMLReturningRequest,
     DMLReturningSuggestion,
+    FollowUpKeySource,
+    FollowUpTiming,
     ObjectKind,
     PrimaryKeyShape,
     ReturningColumns,
@@ -35,9 +39,9 @@ _SUGGESTION_PACKAGE = "rhosocial.activerecord.backend.impl.sqlserver.suggestion"
 
 INTEGER_KEY = PrimaryKeyShape(columns=("id",), integer=True, database_generated=True)
 STRING_KEY = PrimaryKeyShape(columns=("code",), integer=False, database_generated=False)
-COMPOSITE_KEY = PrimaryKeyShape(
-    columns=("tenant_id", "id"), integer=True, database_generated=False
-)
+COMPOSITE_KEY = PrimaryKeyShape(columns=("tenant_id", "id"), integer=True, database_generated=False)
+
+ALL_OPERATIONS = (DMLOperation.INSERT, DMLOperation.UPDATE, DMLOperation.DELETE)
 
 pytestmark = [pytest.mark.feature, pytest.mark.backend]
 
@@ -47,14 +51,32 @@ def dialect():
     return SQLServerDialect(version=(16, 0, 0))
 
 
-def _table(pk=INTEGER_KEY, *, bulk=False, natural_key=False, caller_key=False):
+def _table(
+    pk=INTEGER_KEY,
+    *,
+    bulk=False,
+    natural_key=False,
+    caller_key=False,
+    operation=DMLOperation.INSERT,
+):
     return DMLReturningRequest(
         object_kind=ObjectKind.TABLE,
         primary_key=pk,
         natural_key=natural_key,
         caller_key=caller_key,
         bulk=bulk,
+        operation=operation,
     )
+
+
+def _hide_output(dialect, monkeypatch, operation):
+    """Pretend the OUTPUT capability is unavailable for one operation."""
+    probe = {
+        DMLOperation.INSERT: "supports_returning_insert",
+        DMLOperation.UPDATE: "supports_returning_update",
+        DMLOperation.DELETE: "supports_returning_delete",
+    }[operation]
+    monkeypatch.setattr(dialect, probe, lambda: False)
 
 
 class TestProtocolRegistration:
@@ -92,26 +114,31 @@ class TestView:
         assert answer.value_type is ReturningValueType.NONE
         assert answer.scope is ReturningScope.NONE
         assert answer.consistency is ReturningConsistency.NONE
+        assert answer.follow_up is None
 
-    def test_view_refusal_does_not_depend_on_key_shape_or_bulk(self, dialect):
-        for pk in (INTEGER_KEY, STRING_KEY, COMPOSITE_KEY, None):
-            for bulk in (False, True):
-                answer = dialect.suggest_dml_returning(
-                    DMLReturningRequest(
-                        object_kind=ObjectKind.VIEW,
-                        primary_key=pk,
-                        natural_key=True,
-                        caller_key=True,
-                        bulk=bulk,
+    def test_view_refusal_does_not_depend_on_operation_or_key_shape(self, dialect):
+        for operation in ALL_OPERATIONS:
+            for pk in (INTEGER_KEY, STRING_KEY, COMPOSITE_KEY, None):
+                for bulk in (False, True):
+                    answer = dialect.suggest_dml_returning(
+                        DMLReturningRequest(
+                            object_kind=ObjectKind.VIEW,
+                            primary_key=pk,
+                            natural_key=True,
+                            caller_key=True,
+                            bulk=bulk,
+                            operation=operation,
+                        )
                     )
-                )
-                assert answer.writable is False
-                assert answer.mechanism is ReturningMechanism.NONE
+                    assert answer.writable is False
+                    assert answer.mechanism is ReturningMechanism.NONE
+                    assert answer.follow_up is None
 
 
-class TestTableOutput:
-    def test_table_single_row_uses_output(self, dialect):
-        answer = dialect.suggest_dml_returning(_table())
+class TestImmediateOutput:
+    @pytest.mark.parametrize("operation", ALL_OPERATIONS)
+    def test_single_row_uses_output(self, dialect, operation):
+        answer = dialect.suggest_dml_returning(_table(operation=operation))
         assert answer.writable is True
         assert answer.mechanism is ReturningMechanism.OUTPUT
         assert answer.result is ReturningResult.ROW
@@ -119,19 +146,29 @@ class TestTableOutput:
         assert answer.value_type is ReturningValueType.ANY
         assert answer.scope is ReturningScope.SINGLE
         assert answer.consistency is ReturningConsistency.NONE
+        assert answer.follow_up is None
 
-    def test_table_bulk_returns_per_row(self, dialect):
-        answer = dialect.suggest_dml_returning(_table(bulk=True))
+    @pytest.mark.parametrize("operation", ALL_OPERATIONS)
+    def test_bulk_returns_per_row(self, dialect, operation):
+        answer = dialect.suggest_dml_returning(_table(bulk=True, operation=operation))
         assert answer.mechanism is ReturningMechanism.OUTPUT
         assert answer.scope is ReturningScope.PER_ROW
+        assert answer.follow_up is None
+
+    @pytest.mark.parametrize("operation", ALL_OPERATIONS)
+    def test_matching_probe_gates_each_operation(self, dialect, operation):
+        answer = dialect.suggest_dml_returning(_table(operation=operation))
+        assert answer.mechanism is ReturningMechanism.OUTPUT
+        assert answer.mechanism.is_immediate is True
 
     def test_output_is_not_returning_into_despite_the_probe(self, dialect):
         # ``supports_returning_into`` describes a placement option inside
         # OUTPUT; it must not be read as a bound RETURNING INTO mechanism.
         assert dialect.supports_returning_into() is True
-        answer = dialect.suggest_dml_returning(_table())
-        assert answer.mechanism is ReturningMechanism.OUTPUT
-        assert answer.mechanism is not ReturningMechanism.RETURNING_INTO
+        for operation in ALL_OPERATIONS:
+            answer = dialect.suggest_dml_returning(_table(operation=operation))
+            assert answer.mechanism is ReturningMechanism.OUTPUT
+            assert answer.mechanism is not ReturningMechanism.RETURNING_INTO
 
     @pytest.mark.parametrize(
         "pk",
@@ -139,16 +176,16 @@ class TestTableOutput:
         ids=("integer", "string", "composite", "keyless"),
     )
     def test_every_primary_key_shape_still_uses_output(self, dialect, pk):
-        for bulk in (False, True):
-            answer = dialect.suggest_dml_returning(_table(pk, bulk=bulk))
-            assert answer.writable is True
-            assert answer.mechanism is ReturningMechanism.OUTPUT
-            assert answer.result is ReturningResult.ROW
-            assert answer.columns is ReturningColumns.ANY
-            assert answer.value_type is ReturningValueType.ANY
-            assert answer.scope is (
-                ReturningScope.PER_ROW if bulk else ReturningScope.SINGLE
-            )
+        for operation in ALL_OPERATIONS:
+            for bulk in (False, True):
+                answer = dialect.suggest_dml_returning(_table(pk, bulk=bulk, operation=operation))
+                assert answer.writable is True
+                assert answer.mechanism is ReturningMechanism.OUTPUT
+                assert answer.result is ReturningResult.ROW
+                assert answer.columns is ReturningColumns.ANY
+                assert answer.value_type is ReturningValueType.ANY
+                assert answer.scope is (ReturningScope.PER_ROW if bulk else ReturningScope.SINGLE)
+                assert answer.follow_up is None
 
     @pytest.mark.parametrize(
         "pk",
@@ -156,40 +193,147 @@ class TestTableOutput:
         ids=("integer", "string", "composite", "keyless"),
     )
     def test_no_shape_ever_selects_last_insert_id(self, dialect, pk):
-        for bulk in (False, True):
-            for natural_key in (False, True):
-                answer = dialect.suggest_dml_returning(
-                    _table(pk, bulk=bulk, natural_key=natural_key)
-                )
-                assert answer.mechanism is not ReturningMechanism.LAST_INSERT_ID
-                assert answer.result is not ReturningResult.SCALAR
-                assert answer.value_type is not ReturningValueType.INTEGER
+        for operation in ALL_OPERATIONS:
+            for bulk in (False, True):
+                for natural_key in (False, True):
+                    answer = dialect.suggest_dml_returning(
+                        _table(
+                            pk,
+                            bulk=bulk,
+                            natural_key=natural_key,
+                            operation=operation,
+                        )
+                    )
+                    assert answer.mechanism is not ReturningMechanism.LAST_INSERT_ID
+                    assert answer.result is not ReturningResult.SCALAR
+                    assert answer.value_type is not ReturningValueType.INTEGER
 
 
-class TestOutputUnavailableFallback:
-    """A follow-up read is honest only when OUTPUT itself is unavailable."""
+class TestInsertFollowUp:
+    """INSERT without OUTPUT can only re-read by a key the caller holds."""
 
-    def test_known_key_falls_back_to_follow_up(self, dialect, monkeypatch):
-        monkeypatch.setattr(dialect, "supports_returning_insert", lambda: False)
-        answer = dialect.suggest_dml_returning(_table(STRING_KEY, natural_key=True))
-        assert answer.writable is True
-        assert answer.mechanism is ReturningMechanism.FOLLOW_UP
-        assert answer.result is ReturningResult.ROW
-        assert answer.columns is ReturningColumns.ANY
-        assert answer.value_type is ReturningValueType.ANY
-        assert answer.scope is ReturningScope.SINGLE
-        assert answer.consistency is ReturningConsistency.SAME_TRANSACTION
-
-    def test_caller_key_also_allows_the_fallback(self, dialect, monkeypatch):
-        monkeypatch.setattr(dialect, "supports_returning_insert", lambda: False)
+    def test_caller_key_reads_after_the_write_by_the_primary_key(self, dialect, monkeypatch):
+        _hide_output(dialect, monkeypatch, DMLOperation.INSERT)
         answer = dialect.suggest_dml_returning(_table(COMPOSITE_KEY, caller_key=True))
         assert answer.mechanism is ReturningMechanism.FOLLOW_UP
+        assert answer.scope is ReturningScope.SINGLE
+        assert answer.consistency is ReturningConsistency.SAME_SESSION
+        assert answer.follow_up.timing is FollowUpTiming.AFTER_WRITE
+        assert answer.follow_up.key_source is FollowUpKeySource.PRIMARY_KEY
+        assert answer.follow_up.consistency is ReturningConsistency.SAME_SESSION
+        assert answer.follow_up.scope is ReturningScope.SINGLE
+
+    def test_natural_key_reads_after_the_write_by_the_natural_key(self, dialect, monkeypatch):
+        _hide_output(dialect, monkeypatch, DMLOperation.INSERT)
+        answer = dialect.suggest_dml_returning(_table(STRING_KEY, natural_key=True))
+        assert answer.mechanism is ReturningMechanism.FOLLOW_UP
+        assert answer.consistency is ReturningConsistency.SAME_SESSION
+        assert answer.follow_up.timing is FollowUpTiming.AFTER_WRITE
+        assert answer.follow_up.key_source is FollowUpKeySource.NATURAL_KEY
+
+    def test_caller_key_wins_over_a_natural_key(self, dialect, monkeypatch):
+        _hide_output(dialect, monkeypatch, DMLOperation.INSERT)
+        answer = dialect.suggest_dml_returning(_table(caller_key=True, natural_key=True))
+        assert answer.follow_up.key_source is FollowUpKeySource.PRIMARY_KEY
 
     def test_no_key_leaves_a_writable_table_with_no_mechanism(self, dialect, monkeypatch):
-        monkeypatch.setattr(dialect, "supports_returning_insert", lambda: False)
+        _hide_output(dialect, monkeypatch, DMLOperation.INSERT)
         answer = dialect.suggest_dml_returning(_table(None))
         assert answer.writable is True
         assert answer.mechanism is ReturningMechanism.NONE
         assert answer.result is ReturningResult.NONE
         assert answer.columns is ReturningColumns.NONE
         assert answer.scope is ReturningScope.NONE
+        assert answer.follow_up is None
+
+
+class TestUpdateFollowUp:
+    """UPDATE without OUTPUT re-reads after the write by key or predicate."""
+
+    def test_caller_key_reads_after_the_write_by_the_primary_key(self, dialect, monkeypatch):
+        _hide_output(dialect, monkeypatch, DMLOperation.UPDATE)
+        answer = dialect.suggest_dml_returning(
+            _table(caller_key=True, operation=DMLOperation.UPDATE)
+        )
+        assert answer.mechanism is ReturningMechanism.FOLLOW_UP
+        assert answer.scope is ReturningScope.SINGLE
+        assert answer.consistency is ReturningConsistency.SAME_SESSION
+        assert answer.follow_up.timing is FollowUpTiming.AFTER_WRITE
+        assert answer.follow_up.key_source is FollowUpKeySource.PRIMARY_KEY
+
+    def test_without_a_key_the_write_predicate_is_the_key(self, dialect, monkeypatch):
+        _hide_output(dialect, monkeypatch, DMLOperation.UPDATE)
+        answer = dialect.suggest_dml_returning(_table(operation=DMLOperation.UPDATE))
+        assert answer.mechanism is ReturningMechanism.FOLLOW_UP
+        assert answer.consistency is ReturningConsistency.SAME_SESSION
+        assert answer.follow_up.timing is FollowUpTiming.AFTER_WRITE
+        assert answer.follow_up.key_source is FollowUpKeySource.WRITE_PREDICATE
+        assert answer.follow_up.scope is ReturningScope.SINGLE
+
+    def test_bulk_update_still_plans_one_follow_up_read(self, dialect, monkeypatch):
+        _hide_output(dialect, monkeypatch, DMLOperation.UPDATE)
+        answer = dialect.suggest_dml_returning(_table(bulk=True, operation=DMLOperation.UPDATE))
+        assert answer.mechanism is ReturningMechanism.FOLLOW_UP
+        assert answer.scope is ReturningScope.SINGLE
+        assert answer.follow_up.scope is ReturningScope.SINGLE
+
+
+class TestDeleteFollowUp:
+    """DELETE without OUTPUT must capture the row before it disappears."""
+
+    def test_caller_key_reads_before_the_delete_by_the_primary_key(self, dialect, monkeypatch):
+        _hide_output(dialect, monkeypatch, DMLOperation.DELETE)
+        answer = dialect.suggest_dml_returning(
+            _table(caller_key=True, operation=DMLOperation.DELETE)
+        )
+        assert answer.mechanism is ReturningMechanism.FOLLOW_UP
+        assert answer.scope is ReturningScope.SINGLE
+        assert answer.consistency is ReturningConsistency.SAME_TRANSACTION
+        assert answer.follow_up.timing is FollowUpTiming.BEFORE_WRITE
+        assert answer.follow_up.key_source is FollowUpKeySource.PRIMARY_KEY
+        assert answer.follow_up.consistency is ReturningConsistency.SAME_TRANSACTION
+
+    def test_without_a_key_the_write_predicate_names_the_row(self, dialect, monkeypatch):
+        _hide_output(dialect, monkeypatch, DMLOperation.DELETE)
+        answer = dialect.suggest_dml_returning(_table(operation=DMLOperation.DELETE))
+        assert answer.mechanism is ReturningMechanism.FOLLOW_UP
+        assert answer.consistency is ReturningConsistency.SAME_TRANSACTION
+        assert answer.follow_up.timing is FollowUpTiming.BEFORE_WRITE
+        assert answer.follow_up.key_source is FollowUpKeySource.WRITE_PREDICATE
+        assert answer.follow_up.scope is ReturningScope.SINGLE
+
+
+class TestFollowUpInvariant:
+    """Only FOLLOW_UP carries a recipe, and it must match the answer."""
+
+    def test_every_follow_up_carries_the_executable_recipe(self, dialect, monkeypatch):
+        for operation in ALL_OPERATIONS:
+            _hide_output(dialect, monkeypatch, operation)
+            for caller_key in (False, True):
+                for natural_key in (False, True):
+                    answer = dialect.suggest_dml_returning(
+                        _table(
+                            caller_key=caller_key,
+                            natural_key=natural_key,
+                            operation=operation,
+                        )
+                    )
+                    if answer.mechanism is ReturningMechanism.FOLLOW_UP:
+                        assert answer.follow_up is not None
+                        assert answer.follow_up.timing is (
+                            FollowUpTiming.BEFORE_WRITE
+                            if operation is DMLOperation.DELETE
+                            else FollowUpTiming.AFTER_WRITE
+                        )
+                        assert answer.scope is ReturningScope.SINGLE
+                        assert answer.follow_up.scope is ReturningScope.SINGLE
+                        assert answer.consistency is answer.follow_up.consistency
+                    else:
+                        assert answer.follow_up is None
+
+    def test_non_follow_up_answers_never_carry_a_recipe(self, dialect):
+        for operation in ALL_OPERATIONS:
+            for bulk in (False, True):
+                answer = dialect.suggest_dml_returning(_table(bulk=bulk, operation=operation))
+                assert answer.mechanism is not ReturningMechanism.FOLLOW_UP
+                assert answer.follow_up is None

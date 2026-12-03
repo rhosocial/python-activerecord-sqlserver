@@ -26,15 +26,27 @@ print(result.data)                   # rows projected by OUTPUT
 
 > 💡 *AI prompt: "Why does the backend use OUTPUT to return generated keys, and how does that differ from running a second SELECT?"*
 
-The dialect's `suggest_dml_returning` answers `OUTPUT` for a table:
+The dialect's `suggest_dml_returning` is operation-aware. For INSERT, UPDATE
+and DELETE it answers `OUTPUT` whenever that operation's capability is
+available:
 
-- single-row `save()` → `scope=SINGLE`;
-- `bulk_create` → `scope=PER_ROW` — SQL Server projects one row per inserted row,
-  so every model can be backfilled.
+- single-row `save()` / `update` / `delete` → `scope=SINGLE`;
+- a bulk write → `scope=PER_ROW` — SQL Server projects one row per affected
+  row, so every model can be backfilled.
 
-There is no `last_insert_id` fallback. Without `OUTPUT`, a natural or
-caller-supplied key gives `FOLLOW_UP` (same-transaction read); otherwise the
-answer is `NONE`. See the core
+There is no `last_insert_id` fallback. Without `OUTPUT`, the answer is a
+`FOLLOW_UP` read whose recipe carries the timing, key source and consistency:
+
+- INSERT reads **after** the write by the caller/primary key, or by the natural
+  key when the caller supplied none; without either key the answer is `NONE`.
+- UPDATE reads **after** the write by the primary key or, failing that, by the
+  statement's own write predicate.
+- DELETE reads **before** the write, because the row no longer exists
+  afterwards, by the primary key or the write predicate.
+
+After-write reads need only the same session (`SAME_SESSION`); the pre-DELETE
+read must share the write's explicit transaction (`SAME_TRANSACTION`). See the
+core
 [DML write-back](https://github.com/rhosocial/python-activerecord/blob/main/docs/en_US/backend/dml_returning.md)
 chapter for the full decision flow.
 
