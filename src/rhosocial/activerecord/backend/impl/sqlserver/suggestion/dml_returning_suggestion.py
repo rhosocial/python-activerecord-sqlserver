@@ -28,7 +28,6 @@ from ....suggestion import (
     ReturningScope,
     ReturningValueType,
 )
-from ....suggestion.protocols import DMLReturningSuggestionSupport
 
 __all__ = ["SQLServerDMLReturningSuggestionMixin"]
 
@@ -85,7 +84,7 @@ def _no_return() -> DMLReturningSuggestion:
     )
 
 
-class SQLServerDMLReturningSuggestionMixin(DMLReturningSuggestionSupport):
+class SQLServerDMLReturningSuggestionMixin:
     """Answer with OUTPUT, with a key-based follow-up as the only fallback."""
 
     def suggest_dml_returning(
