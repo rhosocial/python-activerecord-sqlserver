@@ -26,6 +26,18 @@ print(result.data)                   # rows projected by OUTPUT
 
 > 💡 *AI prompt: "Why does the backend use OUTPUT to return generated keys, and how does that differ from running a second SELECT?"*
 
+The dialect's `suggest_dml_returning` answers `OUTPUT` for a table:
+
+- single-row `save()` → `scope=SINGLE`;
+- `bulk_create` → `scope=PER_ROW` — SQL Server projects one row per inserted row,
+  so every model can be backfilled.
+
+There is no `last_insert_id` fallback. Without `OUTPUT`, a natural or
+caller-supplied key gives `FOLLOW_UP` (same-transaction read); otherwise the
+answer is `NONE`. See the core
+[DML write-back](https://github.com/rhosocial/python-activerecord/blob/main/docs/en_US/backend/dml_returning.md)
+chapter for the full decision flow.
+
 ## MERGE
 
 `supports_merge_statement()` is `True` — SQL Server has had `MERGE` since 2008.
