@@ -38,6 +38,7 @@ from .partition_retention_suggestion import SQLServerPartitionRetentionSuggestio
 from .partition_split_suggestion import SQLServerPartitionSplitSuggestionMixin
 from .partition_table_alter_suggestion import SQLServerPartitionTableAlterSuggestionMixin
 from .partition_table_drop_suggestion import SQLServerPartitionTableDropSuggestionMixin
+from .dml_returning_suggestion import SQLServerDMLReturningSuggestionMixin
 
 __all__ = [
     "SQLServerPartitionSuggestionBase",
@@ -64,4 +65,5 @@ __all__ = [
     "SQLServerPartitionSplitSuggestionMixin",
     "SQLServerPartitionTableAlterSuggestionMixin",
     "SQLServerPartitionTableDropSuggestionMixin",
+    "SQLServerDMLReturningSuggestionMixin",
 ]
