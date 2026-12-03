@@ -14,11 +14,12 @@ and a caller mutating the answer cannot corrupt what the next lookup reads.
 
 from rhosocial.activerecord.backend.suggestion.definitions import (
     ColumnTypeSuggestion,
-    ExtraColumnTypeSuggestion,
 )
 
+from .specific_column_type_suggestion import SQLServerSpecificColumnTypeSuggestionMixin
 
-class SQLServerColumnTypeSuggestionMixin:
+
+class SQLServerColumnTypeSuggestionMixin(SQLServerSpecificColumnTypeSuggestionMixin):
     """SQL Server's full, framework-committed column-type table.
 
     Composed into :class:`~...dialect.SQLServerDialect`, so its
@@ -29,7 +30,10 @@ class SQLServerColumnTypeSuggestionMixin:
     seen.
 
     The table is a class attribute because it does not vary by version: the
-    measured 2019 / 2022 / 2025 sweep gives the same answer on all three.
+    measured 2019 / 2022 / 2025 sweep gives the same answer on all three. The
+    empty extra table is answered by
+    :class:`~...suggestion.specific_column_type_suggestion.SQLServerSpecificColumnTypeSuggestionMixin`,
+    which this class inherits so the old composed mixin keeps both methods.
     """
 
     def suggest_column_types(self) -> ColumnTypeSuggestion:
@@ -46,10 +50,6 @@ class SQLServerColumnTypeSuggestionMixin:
         from ..mixins.column_type import SQLSERVER_COLUMN_TYPES
 
         return ColumnTypeSuggestion(table=dict(SQLSERVER_COLUMN_TYPES))
-
-    def suggest_extra_column_types(self) -> ExtraColumnTypeSuggestion:
-        """No backend-owned extra column types."""
-        return ExtraColumnTypeSuggestion(table={})
 
 
 __all__ = ["SQLServerColumnTypeSuggestionMixin"]

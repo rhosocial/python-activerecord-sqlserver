@@ -57,4 +57,4 @@ class TestGetTypeAdapters:
     def test_default_adapter_suggestions_still_available(self, backend):
         assert callable(backend.suggest_data_adapters)
         assert backend.suggest_data_adapters().table
-        assert backend.suggest_extra_data_adapters().table == {}
+        assert backend.suggest_specific_data_adapters().table == {}

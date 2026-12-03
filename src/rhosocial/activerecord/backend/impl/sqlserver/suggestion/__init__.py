@@ -23,8 +23,11 @@ from .data_type_suggestions import (
     SQLServerDataTypeSuggestionsMixin,
 )
 from .column_type_suggestion import SQLServerColumnTypeSuggestionMixin
+from .specific_column_type_suggestion import SQLServerSpecificColumnTypeSuggestionMixin
+from .data_type_suggestion import SQLServerDataTypeSuggestionMixin
+from .specific_data_type_suggestion import SQLServerSpecificDataTypeSuggestionMixin
 from .data_adapter_suggestion import SQLServerDataAdapterSuggestionMixin
-from .extra_data_adapter_suggestion import SQLServerExtraDataAdapterSuggestionMixin
+from .specific_data_adapter_suggestion import SQLServerSpecificDataAdapterSuggestionMixin
 from .substitute_type_suggestion import SQLServerSubstituteTypeSuggestionMixin
 from .generated_value_suggestion import SQLServerGeneratedValueSuggestionMixin
 from .partition_add_suggestion import SQLServerPartitionAddSuggestionMixin
@@ -47,8 +50,11 @@ __all__ = [
     "SQLSERVER_DATA_TYPE_SUGGESTIONS",
     "SQLServerDataTypeSuggestionsMixin",
     "SQLServerColumnTypeSuggestionMixin",
+    "SQLServerSpecificColumnTypeSuggestionMixin",
+    "SQLServerDataTypeSuggestionMixin",
+    "SQLServerSpecificDataTypeSuggestionMixin",
     "SQLServerDataAdapterSuggestionMixin",
-    "SQLServerExtraDataAdapterSuggestionMixin",
+    "SQLServerSpecificDataAdapterSuggestionMixin",
     "SQLServerSubstituteTypeSuggestionMixin",
     "SQLServerPartitionAddSuggestionMixin",
     "SQLServerPartitionBuildSuggestionMixin",

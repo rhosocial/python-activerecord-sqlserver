@@ -112,7 +112,7 @@ class TestTableCompleteness:
     def test_the_mixin_provides_both_suggestions(self):
         """The backend's mixin answers both the main and the extra table."""
         assert callable(SQLServerColumnTypeMixin.suggest_column_types)
-        assert callable(SQLServerColumnTypeMixin.suggest_extra_column_types)
+        assert callable(SQLServerColumnTypeMixin.suggest_specific_column_types)
 
     def test_every_entry_is_answered(self, dialect):
         """Every framework-committed entry, by name -- an omission fails here."""
@@ -158,7 +158,7 @@ class TestTableCompleteness:
 
     def test_the_extra_table_is_empty(self, dialect):
         """SQL Server offers nothing beyond the framework's common types."""
-        assert dialect.suggest_extra_column_types().table == {}
+        assert dialect.suggest_specific_column_types().table == {}
 
 
 class TestBaselineCells:

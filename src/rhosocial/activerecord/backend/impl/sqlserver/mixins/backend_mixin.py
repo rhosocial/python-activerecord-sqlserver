@@ -3,8 +3,8 @@ import logging
 from typing import Any, Dict, List, Optional, Set, Tuple, TYPE_CHECKING
 
 from ..suggestion.data_adapter_suggestion import SQLServerDataAdapterSuggestionMixin
-from ..suggestion.extra_data_adapter_suggestion import (
-    SQLServerExtraDataAdapterSuggestionMixin,
+from ..suggestion.specific_data_adapter_suggestion import (
+    SQLServerSpecificDataAdapterSuggestionMixin,
 )
 from rhosocial.activerecord.backend.errors import (
     ConnectionError,
@@ -248,7 +248,7 @@ _SQLSERVER_LANGUAGES = frozenset({
 
 class SQLServerBackendMixin(
     SQLServerDataAdapterSuggestionMixin,
-    SQLServerExtraDataAdapterSuggestionMixin,
+    SQLServerSpecificDataAdapterSuggestionMixin,
 ):
     _dialect: "SQLServerDialect"
     _connection: Optional[object]

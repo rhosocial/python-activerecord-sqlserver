@@ -49,10 +49,8 @@ import enum
 import uuid
 from typing import Any, Dict, Optional
 
-from rhosocial.activerecord.backend.suggestion.definitions import (
-    DataTypeSuggestion,
-    ExtraDataTypeSuggestion,
-)
+from .data_type_suggestion import SQLServerDataTypeSuggestionMixin
+from .specific_data_type_suggestion import SQLServerSpecificDataTypeSuggestionMixin
 
 from rhosocial.activerecord.backend.adapters import (
     AwareDatetime,
@@ -133,17 +131,23 @@ SQLSERVER_DATA_TYPE_SUGGESTIONS: Dict[Any, Optional[Any]] = {
 }
 
 
-class SQLServerDataTypeSuggestionsMixin:
-    """SQL Server's answer to "what declaration does a bare field get here"."""
+class SQLServerDataTypeSuggestionsMixin(
+    SQLServerDataTypeSuggestionMixin,
+    SQLServerSpecificDataTypeSuggestionMixin,
+):
+    """SQL Server's data-type answer, keeping the historical aggregate name.
 
-    def suggest_data_types(self) -> DataTypeSuggestion:
-        return DataTypeSuggestion(table=dict(SQLSERVER_DATA_TYPE_SUGGESTIONS))
-
-    def suggest_extra_data_types(self) -> ExtraDataTypeSuggestion:
-        return ExtraDataTypeSuggestion(table={})
+    The two protocol methods live on
+    :class:`~...suggestion.data_type_suggestion.SQLServerDataTypeSuggestionMixin`
+    and
+    :class:`~...suggestion.specific_data_type_suggestion.SQLServerSpecificDataTypeSuggestionMixin`;
+    this class only composes them for callers that import the old path.
+    """
 
 
 __all__ = [
     "SQLSERVER_DATA_TYPE_SUGGESTIONS",
     "SQLServerDataTypeSuggestionsMixin",
+    "SQLServerDataTypeSuggestionMixin",
+    "SQLServerSpecificDataTypeSuggestionMixin",
 ]

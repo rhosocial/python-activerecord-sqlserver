@@ -1,4 +1,4 @@
-# src/rhosocial/activerecord/backend/impl/sqlserver/suggestion/extra_data_adapter_suggestion.py
+# src/rhosocial/activerecord/backend/impl/sqlserver/suggestion/specific_data_adapter_suggestion.py
 """SQL Server's extra adapter suggestions: none, stated as an empty answer.
 
 The answer is deliberately empty: every adapter this backend ships is a neutral
@@ -7,16 +7,16 @@ adapter a caller would have to be told about separately.
 """
 
 from rhosocial.activerecord.backend.suggestion.definitions import (
-    ExtraDataAdapterSuggestion,
+    SpecificDataAdapterSuggestion,
 )
 
 
-class SQLServerExtraDataAdapterSuggestionMixin:
+class SQLServerSpecificDataAdapterSuggestionMixin:
     """No backend-owned extra adapter types."""
 
-    def suggest_extra_data_adapters(self) -> ExtraDataAdapterSuggestion:
+    def suggest_specific_data_adapters(self) -> SpecificDataAdapterSuggestion:
         """No backend-owned extra adapter types."""
-        return ExtraDataAdapterSuggestion(table={})
+        return SpecificDataAdapterSuggestion(table={})
 
 
-__all__ = ["SQLServerExtraDataAdapterSuggestionMixin"]
+__all__ = ["SQLServerSpecificDataAdapterSuggestionMixin"]
