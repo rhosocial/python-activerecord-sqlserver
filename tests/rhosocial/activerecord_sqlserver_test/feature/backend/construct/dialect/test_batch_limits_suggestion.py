@@ -54,9 +54,9 @@ class TestProtocolRegistration:
 
 
 class TestStatementCeiling:
-    def test_the_answer_is_the_documented_parameter_ceiling(self, dialect):
+    def test_the_answer_is_the_usable_parameter_ceiling(self, dialect):
         limits = dialect.suggest_batch_limits()
-        assert limits.max_parameters == 2100
+        assert limits.max_parameters == 2097
 
     def test_only_the_parameter_limit_is_claimed(self, dialect):
         limits = dialect.suggest_batch_limits()
@@ -66,8 +66,8 @@ class TestStatementCeiling:
 
     @pytest.mark.parametrize(
         "parameters_per_row,expected_rows",
-        [(3, 700), (4, 525), (7, 300), (0, None), (2101, 0)],
-        ids=("three", "four", "seven", "none", "over-budget"),
+        [(3, 699), (7, 299), (2098, 0), (0, None)],
+        ids=("three", "seven", "over-budget", "none"),
     )
     def test_rows_per_batch_divides_the_budget(self, dialect, parameters_per_row, expected_rows):
         assert dialect.suggest_batch_limits().rows_per_batch(parameters_per_row) == expected_rows

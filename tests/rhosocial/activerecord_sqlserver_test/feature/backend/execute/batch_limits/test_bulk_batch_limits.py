@@ -6,6 +6,10 @@ enough to observe the chunk boundaries. Each statement must carry at most the
 stubbed number of parameters, the last chunk catches the remainder, and the
 per-chunk bookkeeping (identity keys for bulk create, the deleted-row
 snapshot for bulk delete) still reaches every record.
+
+One test leaves the suggestion alone: a batch computed exactly at the declared
+ceiling must succeed, proving the number is usable rather than merely
+documented.
 """
 
 from typing import Optional
@@ -21,10 +25,11 @@ TABLE = "bulk_batch_limit_rows"
 
 
 class BatchLimitRow(IntegerPKMixin, ActiveRecord):
-    """Two writable columns plus an identity key the server generates."""
+    """Three writable columns plus an identity key the server generates."""
 
     name: Optional[str] = None
     value: Optional[int] = None
+    note: Optional[str] = None
 
     @classmethod
     def table_name(cls) -> str:
@@ -42,7 +47,8 @@ def batch_table(sqlserver_backend_single):
             f"CREATE TABLE {TABLE} ("
             "id INT IDENTITY(1,1) PRIMARY KEY, "
             "name NVARCHAR(64), "
-            "value INT"
+            "value INT, "
+            "note NVARCHAR(64)"
             ")"
         )
         yield TABLE
@@ -70,9 +76,9 @@ def _stub_limits(monkeypatch, model, max_parameters):
 
 class TestBulkCreateChunking:
     def test_rows_are_chunked_at_the_parameter_limit(self, batch_model, monkeypatch):
-        # Two columns per row (the generated id is not sent), a cap of four:
+        # Three columns per row (the generated id is not sent), a cap of six:
         # two rows per statement.
-        _stub_limits(monkeypatch, batch_model, 4)
+        _stub_limits(monkeypatch, batch_model, 6)
 
         backend = batch_model.backend()
         calls = []
@@ -84,12 +90,38 @@ class TestBulkCreateChunking:
 
         monkeypatch.setattr(backend, "bulk_insert", counting)
 
-        records = [batch_model(name=f"row-{i}", value=i) for i in range(5)]
+        records = [batch_model(name=f"row-{i}", value=i, note=f"n-{i}") for i in range(5)]
         batch_model.bulk_create(records)
 
         assert calls == [2, 2, 1]
         assert [record.name for record in records] == [f"row-{i}" for i in range(5)]
         assert all(record.id is not None for record in records)
+
+
+class TestDeclaredCeiling:
+    def test_a_batch_at_the_ceiling_fits_one_statement(self, batch_model, monkeypatch):
+        # 2097 parameters divided by three columns per row is 699 rows, and
+        # 699 rows * 3 columns is exactly the declared cap.
+        limits = batch_model.backend().dialect.suggest_batch_limits()
+        rows = limits.rows_per_batch(3)
+        assert rows == 699
+
+        backend = batch_model.backend()
+        calls = []
+        original = backend.bulk_insert
+
+        def counting(options):
+            calls.append(len(options.rows))
+            return original(options)
+
+        monkeypatch.setattr(backend, "bulk_insert", counting)
+
+        records = [batch_model(name=f"row-{i}", value=i, note=f"n-{i}") for i in range(rows)]
+        batch_model.bulk_create(records)
+
+        assert calls == [rows]
+        assert all(record.id is not None for record in records)
+        assert batch_model.query().count() == rows
 
 
 class TestBulkDeleteChunking:
