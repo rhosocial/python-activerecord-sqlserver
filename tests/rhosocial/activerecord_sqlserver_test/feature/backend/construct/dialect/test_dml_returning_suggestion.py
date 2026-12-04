@@ -3,8 +3,8 @@
 
 No server is needed: the suggestion is a pure value. These tests pin the
 operation-aware OUTPUT answer, the view refusal, the follow-up fallback that
-only applies when the matching OUTPUT capability is unavailable, the timing and
-key source of that follow-up recipe, and the module that owns the
+only applies when the matching OUTPUT capability is unavailable, the timing,
+lock and key source of that follow-up recipe, and the module that owns the
 implementation.
 """
 
@@ -21,6 +21,7 @@ from rhosocial.activerecord.backend.suggestion import (
     DMLReturningRequest,
     DMLReturningSuggestion,
     FollowUpKeySource,
+    FollowUpLock,
     FollowUpTiming,
     ObjectKind,
     PrimaryKeyShape,
@@ -286,19 +287,21 @@ class TestInsertFollowUp:
         answer = dialect.suggest_dml_returning(_table(COMPOSITE_KEY, caller_key=True))
         assert answer.mechanism is ReturningMechanism.FOLLOW_UP
         assert answer.scope is ReturningScope.SINGLE
-        assert answer.consistency is ReturningConsistency.SAME_SESSION
+        assert answer.consistency is ReturningConsistency.SAME_TRANSACTION
         assert answer.follow_up.timing is FollowUpTiming.AFTER_WRITE
         assert answer.follow_up.key_source is FollowUpKeySource.PRIMARY_KEY
-        assert answer.follow_up.consistency is ReturningConsistency.SAME_SESSION
+        assert answer.follow_up.consistency is ReturningConsistency.SAME_TRANSACTION
+        assert answer.follow_up.lock is FollowUpLock.NONE
         assert answer.follow_up.scope is ReturningScope.SINGLE
 
     def test_natural_key_reads_after_the_write_by_the_natural_key(self, dialect, monkeypatch):
         _hide_output(dialect, monkeypatch, DMLOperation.INSERT)
         answer = dialect.suggest_dml_returning(_table(STRING_KEY, natural_key=True))
         assert answer.mechanism is ReturningMechanism.FOLLOW_UP
-        assert answer.consistency is ReturningConsistency.SAME_SESSION
+        assert answer.consistency is ReturningConsistency.SAME_TRANSACTION
         assert answer.follow_up.timing is FollowUpTiming.AFTER_WRITE
         assert answer.follow_up.key_source is FollowUpKeySource.NATURAL_KEY
+        assert answer.follow_up.lock is FollowUpLock.NONE
 
     def test_caller_key_wins_over_a_natural_key(self, dialect, monkeypatch):
         _hide_output(dialect, monkeypatch, DMLOperation.INSERT)
@@ -326,17 +329,19 @@ class TestUpdateFollowUp:
         )
         assert answer.mechanism is ReturningMechanism.FOLLOW_UP
         assert answer.scope is ReturningScope.SINGLE
-        assert answer.consistency is ReturningConsistency.SAME_SESSION
+        assert answer.consistency is ReturningConsistency.SAME_TRANSACTION
         assert answer.follow_up.timing is FollowUpTiming.AFTER_WRITE
         assert answer.follow_up.key_source is FollowUpKeySource.PRIMARY_KEY
+        assert answer.follow_up.lock is FollowUpLock.NONE
 
     def test_without_a_key_the_write_predicate_is_the_key(self, dialect, monkeypatch):
         _hide_output(dialect, monkeypatch, DMLOperation.UPDATE)
         answer = dialect.suggest_dml_returning(_table(operation=DMLOperation.UPDATE))
         assert answer.mechanism is ReturningMechanism.FOLLOW_UP
-        assert answer.consistency is ReturningConsistency.SAME_SESSION
+        assert answer.consistency is ReturningConsistency.SAME_TRANSACTION
         assert answer.follow_up.timing is FollowUpTiming.AFTER_WRITE
         assert answer.follow_up.key_source is FollowUpKeySource.WRITE_PREDICATE
+        assert answer.follow_up.lock is FollowUpLock.NONE
         assert answer.follow_up.scope is ReturningScope.SINGLE
 
     def test_bulk_update_still_plans_one_follow_up_read(self, dialect, monkeypatch):
@@ -361,6 +366,7 @@ class TestDeleteFollowUp:
         assert answer.follow_up.timing is FollowUpTiming.BEFORE_WRITE
         assert answer.follow_up.key_source is FollowUpKeySource.PRIMARY_KEY
         assert answer.follow_up.consistency is ReturningConsistency.SAME_TRANSACTION
+        assert answer.follow_up.lock is FollowUpLock.ROW
 
     def test_without_a_key_the_write_predicate_names_the_row(self, dialect, monkeypatch):
         _hide_output(dialect, monkeypatch, DMLOperation.DELETE)
@@ -369,6 +375,7 @@ class TestDeleteFollowUp:
         assert answer.consistency is ReturningConsistency.SAME_TRANSACTION
         assert answer.follow_up.timing is FollowUpTiming.BEFORE_WRITE
         assert answer.follow_up.key_source is FollowUpKeySource.WRITE_PREDICATE
+        assert answer.follow_up.lock is FollowUpLock.ROW
         assert answer.follow_up.scope is ReturningScope.SINGLE
 
 
@@ -397,8 +404,27 @@ class TestFollowUpInvariant:
                         assert answer.scope is ReturningScope.SINGLE
                         assert answer.follow_up.scope is ReturningScope.SINGLE
                         assert answer.consistency is answer.follow_up.consistency
+                        assert answer.consistency is ReturningConsistency.SAME_TRANSACTION
+                        assert answer.follow_up.lock is (
+                            FollowUpLock.ROW
+                            if operation is DMLOperation.DELETE
+                            else FollowUpLock.NONE
+                        )
                     else:
                         assert answer.follow_up is None
+
+    def test_only_a_pre_write_read_takes_a_row_lock(self, dialect, monkeypatch):
+        """The DELETE pre-read locks; the INSERT/UPDATE after-read does not."""
+        for operation in ALL_OPERATIONS:
+            _hide_output(dialect, monkeypatch, operation)
+            answer = dialect.suggest_dml_returning(_table(caller_key=True, operation=operation))
+            assert answer.follow_up.consistency is ReturningConsistency.SAME_TRANSACTION
+            expected = (
+                FollowUpLock.ROW
+                if answer.follow_up.timing is FollowUpTiming.BEFORE_WRITE
+                else FollowUpLock.NONE
+            )
+            assert answer.follow_up.lock is expected
 
     def test_non_follow_up_answers_never_carry_a_recipe(self, dialect):
         for operation in ALL_OPERATIONS:

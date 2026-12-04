@@ -44,9 +44,10 @@ There is no `last_insert_id` fallback. Without `OUTPUT`, the answer is a
 - DELETE reads **before** the write, because the row no longer exists
   afterwards, by the primary key or the write predicate.
 
-After-write reads need only the same session (`SAME_SESSION`); the pre-DELETE
-read must share the write's explicit transaction (`SAME_TRANSACTION`). See the
-core
+After-write reads share the write's explicit transaction (`SAME_TRANSACTION`)
+and take no lock; the pre-DELETE read must share the same transaction **and**
+lock the row (`FollowUpLock.ROW`, rendered as `UPDLOCK`) so it cannot be
+replaced between the read and the delete. See the core
 [DML write-back](https://github.com/rhosocial/python-activerecord/blob/main/docs/en_US/backend/dml_returning.md)
 chapter for the full decision flow.
 

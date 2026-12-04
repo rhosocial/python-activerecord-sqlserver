@@ -19,9 +19,12 @@ exists afterwards.
 There is no dialect-level ``last_insert_id``: an IDENTITY value comes back as a
 column of the OUTPUT result set, not as a statement-level scalar.
 
-A follow-up read needs a consistency guarantee too: after a write the same
-session is enough to see the engine's own write, while a pre-DELETE read must
-run in the same explicit transaction as the write it precedes.
+A follow-up read needs a consistency guarantee too: the write and the read must
+share one explicit transaction, so the read observes the version the write
+produced. A pre-DELETE read reads BEFORE the write, so it also takes a row lock
+(``UPDLOCK``); without it another transaction could replace the row between the
+read and the delete. An after-write read needs no lock: the write itself holds
+the row until commit.
 """
 
 from __future__ import annotations
@@ -33,6 +36,7 @@ from ....suggestion import (
     DMLReturningRequest,
     DMLReturningSuggestion,
     FollowUpKeySource,
+    FollowUpLock,
     FollowUpTiming,
     ObjectKind,
     ReturningColumns,
@@ -122,12 +126,15 @@ def _follow_up(
     *,
     timing: FollowUpTiming,
 ) -> DMLReturningSuggestion:
-    """Read the row back by a known key around the write."""
-    consistency = (
-        ReturningConsistency.SAME_TRANSACTION
-        if timing is FollowUpTiming.BEFORE_WRITE
-        else ReturningConsistency.SAME_SESSION
-    )
+    """Read the row back by a known key around the write.
+
+    The read always shares the write's explicit transaction: a weaker guarantee
+    cannot promise the row the write produced. A pre-write read locks the row,
+    because it must survive the gap before the write; an after-write read does
+    not, because the write still holds the row.
+    """
+    lock = FollowUpLock.ROW if timing is FollowUpTiming.BEFORE_WRITE else FollowUpLock.NONE
+    consistency = ReturningConsistency.SAME_TRANSACTION
     honoured = list(_REQUEST_PROPERTIES)
     reasons = {}
     if request.bulk:
@@ -144,7 +151,7 @@ def _follow_up(
         value_type=ReturningValueType.ANY,
         scope=ReturningScope.SINGLE,
         consistency=consistency,
-        follow_up=follow_up_read(key_source, timing=timing, consistency=consistency),
+        follow_up=follow_up_read(key_source, timing=timing, consistency=consistency, lock=lock),
         property_reports=suggestion_property_reports(_REQUEST_PROPERTIES, honoured, reasons),
     )
 
