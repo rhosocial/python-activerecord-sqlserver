@@ -8,19 +8,16 @@ scheme is built on is a decision the caller owns.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, List
+from typing import List
 
 from ....expression.bases import BaseExpression
-from ....suggestion import PartitionTableDropSuggestion
+from ....suggestion import PartitionRequest, PartitionTableDropSuggestion
 from ....suggestion.definitions import partition_property_reports
 from ..expression.query_parts.partition import (
     SQLServerDropPartitionFunctionExpression,
     SQLServerDropPartitionSchemeExpression,
 )
 from ._common import SQLServerPartitionSuggestionBase, _is_range
-
-if TYPE_CHECKING:  # pragma: no cover
-    from ....expression.statements import PartitionByClause
 
 __all__ = ["SQLServerPartitionTableDropSuggestionMixin"]
 
@@ -29,9 +26,7 @@ class SQLServerPartitionTableDropSuggestionMixin(SQLServerPartitionSuggestionBas
     """Suggest dropping SQL Server's partition scheme then function."""
 
     def suggest_partition_table_drop(
-        self,
-        strategy: "PartitionByClause",
-        plan: object,
+        self, request: PartitionRequest
     ) -> PartitionTableDropSuggestion:
         """Suggest dropping the scaffolding: scheme first, then function.
 
@@ -40,10 +35,12 @@ class SQLServerPartitionTableDropSuggestionMixin(SQLServerPartitionSuggestionBas
         dropping the scheme while a table is built on it is refused too, and
         moving every row out would be a data-affecting decision the caller owns.
         """
+        # SQL Server's layout travels in ``table`` (it carries no table name).
+        plan = request.table
         function = self._suggestion_function(plan)
         scheme = self._suggestion_scheme(plan)
 
-        range_ok = _is_range(strategy)
+        range_ok = _is_range(request.strategy)
         function_ok = self.supports_partition_function()  # type: ignore[attr-defined]
         scheme_ok = scheme is None or self.supports_partition_scheme()  # type: ignore[attr-defined]
         table_ok = range_ok and function_ok and scheme_ok and function is not None
@@ -59,12 +56,12 @@ class SQLServerPartitionTableDropSuggestionMixin(SQLServerPartitionSuggestionBas
         else:
             reason = ""
         reports = partition_property_reports(
-            ("table",),
+            request.requested,
             ("table",) if table_ok else (),
             {"table": reason},
         )
 
-        if not _is_range(strategy):
+        if not range_ok:
             return PartitionTableDropSuggestion(False, reason=reason, property_reports=reports)
         if not self.supports_partition_function():  # type: ignore[attr-defined]
             return PartitionTableDropSuggestion(False, reason=reason, property_reports=reports)

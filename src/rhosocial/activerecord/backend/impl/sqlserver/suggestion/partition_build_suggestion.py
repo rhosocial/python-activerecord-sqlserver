@@ -9,11 +9,11 @@ the dialect's capability probes allow each tier; otherwise the explicit
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, List
+from typing import List
 
 from ....expression import Column
 from ....expression.bases import BaseExpression
-from ....suggestion import PartitionBuildSuggestion
+from ....suggestion import PartitionBuildSuggestion, PartitionRequest
 from ....suggestion.definitions import partition_property_reports
 from ..expression.query_parts.partition import (
     SQLServerPartitionByRangeClause,
@@ -21,28 +21,25 @@ from ..expression.query_parts.partition import (
 )
 from ._common import SQLServerPartitionSuggestionBase, _get, _is_range
 
-if TYPE_CHECKING:  # pragma: no cover
-    from ....expression.statements import PartitionByClause
-
 __all__ = ["SQLServerPartitionBuildSuggestionMixin"]
 
 
 class SQLServerPartitionBuildSuggestionMixin(SQLServerPartitionSuggestionBase):
     """Suggest the function -> scheme -> ON chain for SQL Server CREATE TABLE."""
 
-    def suggest_partition_build(
-        self,
-        strategy: "PartitionByClause",
-        plan: object,
-    ) -> PartitionBuildSuggestion:
+    def suggest_partition_build(self, request: PartitionRequest) -> PartitionBuildSuggestion:
         """Suggest the function -> scheme -> ON chain for CREATE TABLE time."""
+        # SQL Server's layout (function, type, boundaries, scheme) is not
+        # expressible in the generic scalar fields, so it travels as the
+        # request's single definition; ``keys`` have their own field.
+        plan = request.definitions[0] if request.definitions else None
         function = self._suggestion_function(plan)
         data_type = _get(plan, "data_type")
         boundaries = _get(plan, "boundaries")
-        keys = _get(plan, "keys")
+        keys = request.keys
         scheme = self._suggestion_scheme(plan)
 
-        range_ok = _is_range(strategy)
+        range_ok = _is_range(request.strategy)
         named_keys = isinstance(keys, (list, tuple)) and bool(keys)
         valid_keys = named_keys and all(
             isinstance(key, BaseExpression) or (isinstance(key, str) and bool(key.strip()))
@@ -96,7 +93,7 @@ class SQLServerPartitionBuildSuggestionMixin(SQLServerPartitionSuggestionBase):
             else:
                 reasons["keys"] = "this server version has no partitioned-table creation"
         reports = partition_property_reports(
-            ("strategy", "keys", "definitions"),
+            request.requested,
             (
                 name
                 for name, ok in (
@@ -109,7 +106,7 @@ class SQLServerPartitionBuildSuggestionMixin(SQLServerPartitionSuggestionBase):
             reasons,
         )
 
-        if not _is_range(strategy):
+        if not range_ok:
             return PartitionBuildSuggestion(
                 False,
                 reason="SQL Server partitions by RANGE only",

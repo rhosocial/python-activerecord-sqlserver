@@ -8,15 +8,10 @@ other strategies and a real expression chain for a known RANGE boundary.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
-from ....suggestion import PartitionMergeSuggestion
+from ....suggestion import PartitionMergeSuggestion, PartitionRequest
 from ....suggestion.definitions import partition_property_reports
 from ..expression.query_parts.partition import SQLServerPartitionFunctionMergeExpression
 from ._common import SQLServerPartitionSuggestionBase, _is_range
-
-if TYPE_CHECKING:  # pragma: no cover
-    from ....expression.statements import PartitionByClause
 
 __all__ = ["SQLServerPartitionMergeSuggestionMixin"]
 
@@ -24,24 +19,27 @@ __all__ = ["SQLServerPartitionMergeSuggestionMixin"]
 class SQLServerPartitionMergeSuggestionMixin(SQLServerPartitionSuggestionBase):
     """Suggest MERGE RANGE for SQL Server."""
 
-    def suggest_partition_merge(
-        self,
-        strategy: "PartitionByClause",
-        plan: object,
-    ) -> PartitionMergeSuggestion:
+    def suggest_partition_merge(self, request: PartitionRequest) -> PartitionMergeSuggestion:
         """Suggest MERGE RANGE (a data-affecting operation)."""
+        # SQL Server's layout travels in ``table`` (it carries no table name);
+        # the boundary being merged arrives as the requested source.
+        plan = request.table
         function = self._suggestion_function(plan)
-        boundary = self._suggestion_boundary(plan, newest=False)
+        boundary = (
+            request.source
+            if request.source is not None
+            else self._suggestion_boundary(plan, newest=False)
+        )
 
-        range_ok = _is_range(strategy)
+        range_ok = _is_range(request.strategy)
         reasons = {} if range_ok else {"strategy": "SQL Server partitions by RANGE only"}
         reports = partition_property_reports(
-            ("strategy",),
+            request.requested,
             ("strategy",) if range_ok else (),
             reasons,
         )
 
-        if not _is_range(strategy):
+        if not range_ok:
             return PartitionMergeSuggestion(
                 False,
                 reason="SQL Server partitions by RANGE only",

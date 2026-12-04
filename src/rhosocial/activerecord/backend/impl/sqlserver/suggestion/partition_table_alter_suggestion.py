@@ -8,14 +8,9 @@ state (``False``) for every strategy.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
-from ....suggestion import PartitionTableAlterSuggestion
+from ....suggestion import PartitionRequest, PartitionTableAlterSuggestion
 from ....suggestion.definitions import partition_property_reports
 from ._common import SQLServerPartitionSuggestionBase
-
-if TYPE_CHECKING:  # pragma: no cover
-    from ....expression.statements import PartitionByClause
 
 __all__ = ["SQLServerPartitionTableAlterSuggestionMixin"]
 
@@ -24,9 +19,7 @@ class SQLServerPartitionTableAlterSuggestionMixin(SQLServerPartitionSuggestionBa
     """Answer SQL Server's lack of an in-place partitioned-table ALTER."""
 
     def suggest_partition_table_alter(
-        self,
-        strategy: "PartitionByClause",
-        plan: object,
+        self, request: PartitionRequest
     ) -> PartitionTableAlterSuggestion:
         """SQL Server has no in-place ALTER of a partitioned table's scheme.
 
@@ -36,7 +29,7 @@ class SQLServerPartitionTableAlterSuggestionMixin(SQLServerPartitionSuggestionBa
         honest expression chain here, so the answer is ``False``.
         """
         reports = partition_property_reports(
-            ("table", "strategy"),
+            request.requested,
             (),
             {
                 "table": "SQL Server has no in-place ALTER of a partitioned table's scheme",

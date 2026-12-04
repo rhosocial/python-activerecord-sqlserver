@@ -8,16 +8,13 @@ boundary are known and whose capability probes allow the split.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, List
+from typing import List
 
 from ....expression.bases import BaseExpression
-from ....suggestion import PartitionSplitSuggestion
+from ....suggestion import PartitionRequest, PartitionSplitSuggestion
 from ....suggestion.definitions import partition_property_reports
 from ..expression.query_parts.partition import SQLServerPartitionFunctionSplitExpression
 from ._common import SQLServerPartitionSuggestionBase, _is_range
-
-if TYPE_CHECKING:  # pragma: no cover
-    from ....expression.statements import PartitionByClause
 
 __all__ = ["SQLServerPartitionSplitSuggestionMixin"]
 
@@ -25,18 +22,21 @@ __all__ = ["SQLServerPartitionSplitSuggestionMixin"]
 class SQLServerPartitionSplitSuggestionMixin(SQLServerPartitionSuggestionBase):
     """Suggest NEXT USED + SPLIT RANGE for SQL Server."""
 
-    def suggest_partition_split(
-        self,
-        strategy: "PartitionByClause",
-        plan: object,
-    ) -> PartitionSplitSuggestion:
+    def suggest_partition_split(self, request: PartitionRequest) -> PartitionSplitSuggestion:
         """Suggest NEXT USED + SPLIT RANGE (a data-affecting operation)."""
+        # SQL Server's layout travels in ``table`` (it carries no table name);
+        # the boundary being split arrives as the requested source.
+        plan = request.table
         function = self._suggestion_function(plan)
-        boundary = self._suggestion_boundary(plan, newest=True)
+        boundary = (
+            request.source
+            if request.source is not None
+            else self._suggestion_boundary(plan, newest=True)
+        )
         scheme = self._suggestion_scheme(plan)
         target = self._suggestion_next_used(plan, scheme)
 
-        range_ok = _is_range(strategy)
+        range_ok = _is_range(request.strategy)
         split_ok = self.supports_split_partition()  # type: ignore[attr-defined]
         table_ok = range_ok and split_ok and function is not None and scheme is not None
         source_ok = range_ok and split_ok and boundary is not None
@@ -63,7 +63,7 @@ class SQLServerPartitionSplitSuggestionMixin(SQLServerPartitionSuggestionBase):
             if target is None:
                 reasons["target"] = "the plan names no target filegroup for NEXT USED"
         reports = partition_property_reports(
-            ("table", "source", "target"),
+            request.requested,
             (
                 name
                 for name, ok in (
@@ -76,7 +76,7 @@ class SQLServerPartitionSplitSuggestionMixin(SQLServerPartitionSuggestionBase):
             reasons,
         )
 
-        if not _is_range(strategy):
+        if not range_ok:
             return PartitionSplitSuggestion(
                 False,
                 reason="SQL Server partitions by RANGE only",

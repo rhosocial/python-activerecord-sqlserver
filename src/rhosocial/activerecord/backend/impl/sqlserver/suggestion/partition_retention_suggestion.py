@@ -9,15 +9,12 @@ rows is inherent to the operation.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, List, Sequence
+from typing import Any, List, Sequence
 
-from ....suggestion import PartitionRetentionSuggestion
+from ....suggestion import PartitionRequest, PartitionRetentionSuggestion
 from ....suggestion.definitions import partition_property_reports
 from ..expression.query_parts.partition import SQLServerPartitionFunctionMergeExpression
 from ._common import SQLServerPartitionSuggestionBase, _coerce_boundary, _get, _is_range
-
-if TYPE_CHECKING:  # pragma: no cover
-    from ....expression.statements import PartitionByClause
 
 __all__ = ["SQLServerPartitionRetentionSuggestionMixin"]
 
@@ -26,9 +23,7 @@ class SQLServerPartitionRetentionSuggestionMixin(SQLServerPartitionSuggestionBas
     """Suggest one MERGE RANGE per boundary at or before the cutoff."""
 
     def suggest_partition_retention(
-        self,
-        strategy: "PartitionByClause",
-        plan: object,
+        self, request: PartitionRequest
     ) -> PartitionRetentionSuggestion:
         """Suggest one MERGE RANGE per boundary at or before the cutoff.
 
@@ -37,12 +32,15 @@ class SQLServerPartitionRetentionSuggestionMixin(SQLServerPartitionSuggestionBas
         when it is less than or equal to the cutoff. Removal is a MERGE, never
         a DROP PARTITION, and moving rows is inherent to the operation.
         """
+        # SQL Server's layout travels in ``table`` (it carries no table name);
+        # the retirement threshold arrives as the request's cutoff.
+        plan = request.table
         function = self._suggestion_function(plan)
         data_type = _get(plan, "data_type")
         boundaries = _get(plan, "boundaries")
-        cutoff = _get(plan, "cutoff")
+        cutoff = request.cutoff if request.cutoff is not None else _get(plan, "cutoff")
 
-        range_ok = _is_range(strategy)
+        range_ok = _is_range(request.strategy)
         merge_ok = self.supports_merge_partition()  # type: ignore[attr-defined]
         shape_ok = (
             isinstance(data_type, str)
@@ -89,7 +87,7 @@ class SQLServerPartitionRetentionSuggestionMixin(SQLServerPartitionSuggestionBas
                     "a boundary or the cutoff cannot be compared with the partition type"
                 )
         reports = partition_property_reports(
-            ("strategy", "cutoff", "definitions", "table"),
+            request.requested,
             (
                 name
                 for name, ok in (
@@ -103,7 +101,7 @@ class SQLServerPartitionRetentionSuggestionMixin(SQLServerPartitionSuggestionBas
             reasons,
         )
 
-        if not _is_range(strategy):
+        if not range_ok:
             return PartitionRetentionSuggestion(
                 False,
                 reason="SQL Server partitions by RANGE only",

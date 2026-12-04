@@ -9,15 +9,10 @@ real expression chain otherwise.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
-from ....suggestion import PartitionDropSuggestion
+from ....suggestion import PartitionDropSuggestion, PartitionRequest
 from ....suggestion.definitions import partition_property_reports
 from ..expression.query_parts.partition import SQLServerPartitionFunctionMergeExpression
 from ._common import SQLServerPartitionSuggestionBase, _is_range
-
-if TYPE_CHECKING:  # pragma: no cover
-    from ....expression.statements import PartitionByClause
 
 __all__ = ["SQLServerPartitionDropSuggestionMixin"]
 
@@ -25,16 +20,17 @@ __all__ = ["SQLServerPartitionDropSuggestionMixin"]
 class SQLServerPartitionDropSuggestionMixin(SQLServerPartitionSuggestionBase):
     """Suggest MERGE RANGE, since SQL Server has no DROP PARTITION."""
 
-    def suggest_partition_drop(
-        self,
-        strategy: "PartitionByClause",
-        plan: object,
-    ) -> PartitionDropSuggestion:
+    def suggest_partition_drop(self, request: PartitionRequest) -> PartitionDropSuggestion:
         """Suggest MERGE RANGE: SQL Server has no DROP PARTITION."""
+        # SQL Server's layout travels in ``table`` (it carries no table name);
+        # the boundary being merged arrives as the requested partition name.
+        plan = request.table
         function = self._suggestion_function(plan)
-        boundary = self._suggestion_boundary(plan, newest=False)
+        boundary = (
+            request.names[0] if request.names else self._suggestion_boundary(plan, newest=False)
+        )
 
-        range_ok = _is_range(strategy)
+        range_ok = _is_range(request.strategy)
         merge_ok = self.supports_merge_partition()  # type: ignore[attr-defined]
         table_ok = range_ok and merge_ok and function is not None
         names_ok = range_ok and merge_ok and boundary is not None
@@ -54,12 +50,12 @@ class SQLServerPartitionDropSuggestionMixin(SQLServerPartitionSuggestionBase):
             if boundary is None:
                 reasons["names"] = "the plan names no boundary to merge"
         reports = partition_property_reports(
-            ("table", "names"),
+            request.requested,
             (name for name, ok in (("table", table_ok), ("names", names_ok)) if ok),
             reasons,
         )
 
-        if not _is_range(strategy):
+        if not range_ok:
             return PartitionDropSuggestion(
                 False,
                 reason="SQL Server partitions by RANGE only",

@@ -8,16 +8,13 @@ function and boundary are known and whose capability probes allow the split.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, List
+from typing import List
 
 from ....expression.bases import BaseExpression
-from ....suggestion import PartitionAddSuggestion
+from ....suggestion import PartitionAddSuggestion, PartitionRequest
 from ....suggestion.definitions import partition_property_reports
 from ..expression.query_parts.partition import SQLServerPartitionFunctionSplitExpression
 from ._common import SQLServerPartitionSuggestionBase, _is_range
-
-if TYPE_CHECKING:  # pragma: no cover
-    from ....expression.statements import PartitionByClause
 
 __all__ = ["SQLServerPartitionAddSuggestionMixin"]
 
@@ -25,17 +22,15 @@ __all__ = ["SQLServerPartitionAddSuggestionMixin"]
 class SQLServerPartitionAddSuggestionMixin(SQLServerPartitionSuggestionBase):
     """Suggest NEXT USED + SPLIT RANGE as SQL Server's way to add a partition."""
 
-    def suggest_partition_add(
-        self,
-        strategy: "PartitionByClause",
-        plan: object,
-    ) -> PartitionAddSuggestion:
+    def suggest_partition_add(self, request: PartitionRequest) -> PartitionAddSuggestion:
         """Suggest NEXT USED + SPLIT RANGE: SQL Server's way to add a partition."""
+        # SQL Server's layout travels as the request's single definition.
+        plan = request.definitions[0] if request.definitions else None
         function = self._suggestion_function(plan)
         boundary = self._suggestion_boundary(plan, newest=True)
         scheme = self._suggestion_scheme(plan)
 
-        range_ok = _is_range(strategy)
+        range_ok = _is_range(request.strategy)
         split_ok = self.supports_split_partition()  # type: ignore[attr-defined]
         definitions_ok = range_ok and split_ok and function is not None and boundary is not None
         table_ok = (
@@ -66,12 +61,12 @@ class SQLServerPartitionAddSuggestionMixin(SQLServerPartitionSuggestionBase):
                 elif self._suggestion_next_used(plan, scheme) is None:
                     reasons["table"] = "the plan names no filegroup for NEXT USED"
         reports = partition_property_reports(
-            ("table", "definitions"),
+            request.requested,
             (name for name, ok in (("table", table_ok), ("definitions", definitions_ok)) if ok),
             reasons,
         )
 
-        if not _is_range(strategy):
+        if not range_ok:
             return PartitionAddSuggestion(
                 False,
                 reason="SQL Server has no partition mechanism for strategies other than RANGE",
