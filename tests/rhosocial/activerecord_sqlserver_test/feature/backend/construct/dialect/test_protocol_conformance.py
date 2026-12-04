@@ -267,10 +267,6 @@ SQLSERVER_NOT_IMPLEMENTED = [
     dialect_protocols.SQLXMLQueryingSupport,
     # SQL Server has no SQL/PGQ property-graph GRAPH_TABLE expression.
     dialect_protocols.GraphTableSupport,
-    # The generated-value suggestion was the older half of the auto-increment
-    # answer; SQL Server now answers only through ``suggest_generated_key`` and
-    # deliberately carries no generated-value mixin.
-    suggestion_protocols.GeneratedValueSuggestionSupport,
     # SQL Server has no LPAD / RPAD / REPEAT functions; padding is spelled with
     # REPLICATE together with RIGHT / LEFT.
     dialect_protocols.LpadSupport,
