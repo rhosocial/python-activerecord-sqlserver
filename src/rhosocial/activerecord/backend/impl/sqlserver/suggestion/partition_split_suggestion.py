@@ -8,10 +8,11 @@ boundary are known and whose capability probes allow the split.
 
 from __future__ import annotations
 
-from typing import List, TYPE_CHECKING
+from typing import TYPE_CHECKING, List
 
 from ....expression.bases import BaseExpression
 from ....suggestion import PartitionSplitSuggestion
+from ....suggestion.definitions import partition_property_reports
 from ..expression.query_parts.partition import SQLServerPartitionFunctionSplitExpression
 from ._common import SQLServerPartitionSuggestionBase, _is_range
 
@@ -30,18 +31,72 @@ class SQLServerPartitionSplitSuggestionMixin(SQLServerPartitionSuggestionBase):
         plan: object,
     ) -> PartitionSplitSuggestion:
         """Suggest NEXT USED + SPLIT RANGE (a data-affecting operation)."""
-        if not _is_range(strategy):
-            return PartitionSplitSuggestion(False)
-        if not self.supports_split_partition():  # type: ignore[attr-defined]
-            return PartitionSplitSuggestion(False)
         function = self._suggestion_function(plan)
         boundary = self._suggestion_boundary(plan, newest=True)
+        scheme = self._suggestion_scheme(plan)
+        target = self._suggestion_next_used(plan, scheme)
+
+        range_ok = _is_range(strategy)
+        split_ok = self.supports_split_partition()  # type: ignore[attr-defined]
+        table_ok = range_ok and split_ok and function is not None and scheme is not None
+        source_ok = range_ok and split_ok and boundary is not None
+        target_ok = range_ok and split_ok and target is not None
+
+        reasons = {}
+        if not range_ok:
+            blocker = "SQL Server partitions by RANGE only"
+            reasons["table"] = blocker
+            reasons["source"] = blocker
+            reasons["target"] = blocker
+        elif not split_ok:
+            blocker = "this server version has no SPLIT RANGE support"
+            reasons["table"] = blocker
+            reasons["source"] = blocker
+            reasons["target"] = blocker
+        else:
+            if function is None:
+                reasons["table"] = "the plan names no partition function"
+            elif scheme is None:
+                reasons["table"] = "the plan names no scheme to place the new partition on"
+            if boundary is None:
+                reasons["source"] = "the plan names no boundary to split"
+            if target is None:
+                reasons["target"] = "the plan names no target filegroup for NEXT USED"
+        reports = partition_property_reports(
+            ("table", "source", "target"),
+            (
+                name
+                for name, ok in (
+                    ("table", table_ok),
+                    ("source", source_ok),
+                    ("target", target_ok),
+                )
+                if ok
+            ),
+            reasons,
+        )
+
+        if not _is_range(strategy):
+            return PartitionSplitSuggestion(
+                False,
+                reason="SQL Server partitions by RANGE only",
+                property_reports=reports,
+            )
+        if not self.supports_split_partition():  # type: ignore[attr-defined]
+            return PartitionSplitSuggestion(
+                False,
+                reason="this server version has no SPLIT RANGE support",
+                property_reports=reports,
+            )
         if function is None or boundary is None:
-            return PartitionSplitSuggestion(False)
+            return PartitionSplitSuggestion(
+                False,
+                reason="the plan names no partition function or boundary to split",
+                property_reports=reports,
+            )
 
         operations: List[BaseExpression] = []
-        next_used = self._suggestion_next_used(plan, self._suggestion_scheme(plan))
-        if next_used is not None:
-            operations.append(next_used)
+        if target is not None:
+            operations.append(target)
         operations.append(SQLServerPartitionFunctionSplitExpression(self, function, boundary))
-        return PartitionSplitSuggestion(tuple(operations))
+        return PartitionSplitSuggestion(tuple(operations), property_reports=reports)

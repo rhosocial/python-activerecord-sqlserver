@@ -16,16 +16,11 @@ from datetime import date, datetime
 from decimal import Decimal
 
 import pytest
-
-from rhosocial.activerecord.backend.suggestion.protocols import (
-    PartitionAddSuggestionSupport,
-    PartitionBuildSuggestionSupport,
-    PartitionDropSuggestionSupport,
-    PartitionMergeSuggestionSupport,
-    PartitionRetentionSuggestionSupport,
-    PartitionSplitSuggestionSupport,
-    PartitionTableAlterSuggestionSupport,
-    PartitionTableDropSuggestionSupport,
+from rhosocial.activerecord.backend.expression import Column
+from rhosocial.activerecord.backend.expression.statements import (
+    PartitionByHashClause,
+    PartitionByListClause,
+    PartitionByRangeClause,
 )
 from rhosocial.activerecord.backend.suggestion import (
     PartitionAddSuggestion,
@@ -37,12 +32,17 @@ from rhosocial.activerecord.backend.suggestion import (
     PartitionTableAlterSuggestion,
     PartitionTableDropSuggestion,
 )
-from rhosocial.activerecord.backend.expression import Column
-from rhosocial.activerecord.backend.expression.statements import (
-    PartitionByHashClause,
-    PartitionByListClause,
-    PartitionByRangeClause,
+from rhosocial.activerecord.backend.suggestion.protocols import (
+    PartitionAddSuggestionSupport,
+    PartitionBuildSuggestionSupport,
+    PartitionDropSuggestionSupport,
+    PartitionMergeSuggestionSupport,
+    PartitionRetentionSuggestionSupport,
+    PartitionSplitSuggestionSupport,
+    PartitionTableAlterSuggestionSupport,
+    PartitionTableDropSuggestionSupport,
 )
+
 from rhosocial.activerecord.backend.impl.sqlserver.dialect import SQLServerDialect
 from rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.partition import (
     SQLServerDropPartitionFunctionExpression,
@@ -66,6 +66,19 @@ PROTOCOLS = (
     ("merge", PartitionMergeSuggestionSupport, PartitionMergeSuggestion),
     ("retention", PartitionRetentionSuggestionSupport, PartitionRetentionSuggestion),
 )
+
+#: The plan properties each suggestion reads, and therefore reports on. Only
+#: these are reported: an unrequested property must never appear in an answer.
+REQUESTED_PROPERTIES = {
+    "build": ("strategy", "keys", "definitions"),
+    "table_drop": ("table",),
+    "table_alter": ("table", "strategy"),
+    "add": ("table", "definitions"),
+    "drop": ("table", "names"),
+    "split": ("table", "source", "target"),
+    "merge": ("strategy",),
+    "retention": ("strategy", "cutoff", "definitions", "table"),
+}
 
 
 def _suggestion_source(name):
@@ -278,6 +291,74 @@ def test_old_version_declines_mutating_chains():
     for name in ("add", "drop", "split", "merge", "retention"):
         suggestion = getattr(old, f"suggest_partition_{name}")(_strategy(old), _plan())
         assert suggestion.operations is False
+
+
+def test_every_answer_reports_exactly_the_requested_properties(dialect):
+    """Each answer covers its own request and never invents another property."""
+    for name, requested in REQUESTED_PROPERTIES.items():
+        for plan in (_plan(), None, {}):
+            suggestion = getattr(dialect, f"suggest_partition_{name}")(_strategy(dialect), plan)
+            names = [report.name for report in suggestion.property_reports]
+            assert names == list(requested)
+            for report in suggestion.property_reports:
+                if report.honoured:
+                    assert report.reason == ""
+
+
+def test_a_complete_plan_is_honoured(dialect):
+    """Every requested property is honoured when the plan supplies all of them."""
+    plan = {
+        **_plan().__dict__,
+        "keys": ["created_at"],
+        "boundary": date(2026, 3, 1),
+        "cutoff": date(2026, 2, 1),
+    }
+    for name in ("build", "add", "drop", "split", "merge", "retention", "table_drop"):
+        suggestion = getattr(dialect, f"suggest_partition_{name}")(_strategy(dialect), plan)
+        assert suggestion.operations not in (False, None)
+        assert suggestion.reason == ""
+        assert all(report.honoured for report in suggestion.property_reports)
+
+
+def test_refusals_carry_a_reason_for_the_answer_and_each_missing_property(dialect):
+    """An explicit ``False`` always explains itself, and so does every gap."""
+    for name in REQUESTED_PROPERTIES:
+        for word, plan in (("RANGE", None), ("LIST", _plan())):
+            suggestion = getattr(dialect, f"suggest_partition_{name}")(
+                _strategy(dialect, word), plan
+            )
+            assert suggestion.operations is False
+            assert suggestion.reason
+            assert all(
+                report.reason for report in suggestion.property_reports if not report.honoured
+            )
+
+
+def test_absent_properties_are_reported_unhonoured_with_a_reason(dialect):
+    """A property the plan never supplies is reported, never silently omitted."""
+    for name, requested in REQUESTED_PROPERTIES.items():
+        suggestion = getattr(dialect, f"suggest_partition_{name}")(_strategy(dialect), None)
+        reports = {report.name: report for report in suggestion.property_reports}
+        assert set(reports) == set(requested)
+        for property_name in requested:
+            if property_name == "strategy" and name != "table_alter":
+                assert reports[property_name].honoured is True
+            else:
+                assert reports[property_name].honoured is False
+                assert reports[property_name].reason
+
+
+def test_table_alter_names_its_only_alternative(dialect):
+    """The refusal points at drop-and-recreate; no other answer invents one."""
+    suggestion = dialect.suggest_partition_table_alter(_strategy(dialect), _plan())
+    assert suggestion.operations is False
+    assert suggestion.reason
+    assert suggestion.alternatives == ("drop and recreate the partition function and scheme",)
+
+    for name in ("build", "add", "drop", "split", "merge", "retention", "table_drop"):
+        refused = getattr(dialect, f"suggest_partition_{name}")(_strategy(dialect, "LIST"), _plan())
+        assert refused.operations is False
+        assert refused.alternatives == ()
 
 
 def test_suggestion_mixin_imports_with_maintenance_blocked(monkeypatch):

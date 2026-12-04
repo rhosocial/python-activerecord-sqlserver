@@ -11,6 +11,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from ....suggestion import PartitionTableAlterSuggestion
+from ....suggestion.definitions import partition_property_reports
 from ._common import SQLServerPartitionSuggestionBase
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -34,4 +35,22 @@ class SQLServerPartitionTableAlterSuggestionMixin(SQLServerPartitionSuggestionBa
         refused that and asked the caller to do it explicitly. There is no
         honest expression chain here, so the answer is ``False``.
         """
-        return PartitionTableAlterSuggestion(False)
+        reports = partition_property_reports(
+            ("table", "strategy"),
+            (),
+            {
+                "table": "SQL Server has no in-place ALTER of a partitioned table's scheme",
+                "strategy": (
+                    "changing the function's type or direction needs the scaffolding recreated"
+                ),
+            },
+        )
+        return PartitionTableAlterSuggestion(
+            False,
+            alternatives=("drop and recreate the partition function and scheme",),
+            reason=(
+                "SQL Server has no in-place ALTER of a partitioned table's scheme; "
+                "recreating the scaffolding moves every row"
+            ),
+            property_reports=reports,
+        )
