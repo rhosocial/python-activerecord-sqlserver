@@ -104,6 +104,7 @@ from .suggestion.partition_scheme_change_suggestion import (
     SQLServerPartitionSchemeChangeSuggestionMixin,
 )
 from .suggestion.dml_returning_suggestion import SQLServerDMLReturningSuggestionMixin
+from .suggestion.batch_limits_suggestion import SQLServerBatchLimitsSuggestionMixin
 from .mixins.introspection import SQLServerIntrospectionMixin
 from .mixins.sequence import SQLServerSequenceMixin
 from .mixins.pivot import SQLServerPivotMixin
@@ -255,6 +256,9 @@ class SQLServerDialect(
     # How an INSERT hands the new row back. This is a suggestion answer rather
     # than a capability, so it precedes every core mixin like the answers above.
     SQLServerDMLReturningSuggestionMixin,
+    # The bound-parameter budget one statement may carry. A static engine fact,
+    # answered ahead of every core mixin like the suggestions above.
+    SQLServerBatchLimitsSuggestionMixin,
     # The bases below come in bundles: a backend mixin, then the core bundle
     # it stands in for. The backend's answer has to come first -- a mixin
     # placed after the class it overrides never wins -- so a new mixin goes

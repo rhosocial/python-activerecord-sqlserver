@@ -107,6 +107,7 @@ SQLSERVER_PROTOCOLS = [
     dialect_protocols.CTESupport,
     dialect_protocols.CollationSupport,
     dialect_protocols.ColumnAttributeSupport,
+    suggestion_protocols.BatchLimitsSuggestionSupport,
     suggestion_protocols.ColumnTypeSuggestionSupport,
     dialect_protocols.ConstraintSupport,
     dialect_protocols.DataTypeSupport,
