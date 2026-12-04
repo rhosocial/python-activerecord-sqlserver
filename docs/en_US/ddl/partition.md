@@ -119,13 +119,16 @@ Together they are the single source for how this backend handles partitions.
 
 `SQLServerPartitionPlan` remains the owner-agnostic layout description: a
 function, its boundaries and direction, and an optional scheme with its
-filegroups. It carries no table name and no retention rule. A caller passes
-that plan (or a mapping with the same field names) to the dialect:
+filegroups. It carries no table name and no retention rule. A caller wraps
+that plan in a single `PartitionRequest`, whose `for_build` / `for_add` /
+`for_drop` / `for_retention` constructors name the layout slot and lifecycle
+value each verb reads:
 
 ```python
 from rhosocial.activerecord.backend.expression import Column
 from rhosocial.activerecord.backend.expression.statements import PartitionByRangeClause
 from rhosocial.activerecord.backend.impl.sqlserver.partition import SQLServerPartitionPlan
+from rhosocial.activerecord.backend.suggestion import PartitionRequest
 
 plan = SQLServerPartitionPlan(
     function="pf_logs",
@@ -138,15 +141,19 @@ plan = SQLServerPartitionPlan(
 # The strategy is an expression clause carrying the RANGE word and its keys.
 strategy = PartitionByRangeClause(dialect, [Column(dialect, "created_at")])
 
-build = dialect.suggest_partition_build(strategy, plan)
+build = dialect.suggest_partition_build(
+    PartitionRequest.for_build(strategy, keys=("created_at",), definitions=(plan,))
+)
 add = dialect.suggest_partition_add(
-    strategy, {**plan.__dict__, "boundary": date(2026, 3, 15)}
+    PartitionRequest.for_add(
+        strategy, definitions=({**plan.__dict__, "boundary": date(2026, 3, 15)},)
+    )
 )
 drop = dialect.suggest_partition_drop(
-    strategy, {**plan.__dict__, "boundary": date(2026, 1, 1)}
+    PartitionRequest.for_drop(strategy, table=plan, names=(date(2026, 1, 1),))
 )
 retention = dialect.suggest_partition_retention(
-    strategy, {**plan.__dict__, "cutoff": date(2026, 2, 1)}
+    PartitionRequest.for_retention(strategy, table=plan, cutoff=date(2026, 2, 1))
 )
 ```
 

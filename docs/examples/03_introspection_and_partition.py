@@ -12,6 +12,7 @@ from datetime import date
 from rhosocial.activerecord.backend.expression import Column
 from rhosocial.activerecord.backend.expression.statements import PartitionByRangeClause
 from rhosocial.activerecord.backend.impl.sqlserver.backend import SQLServerBackend
+from rhosocial.activerecord.backend.suggestion import PartitionRequest
 from rhosocial.activerecord.backend.impl.sqlserver.config import SQLServerConnectionConfig
 from rhosocial.activerecord.backend.impl.sqlserver.partition import (
     SQLServerPartitionPlan,
@@ -65,12 +66,22 @@ def show_partition_plan(backend: SQLServerBackend) -> None:
     fields = plan.__dict__
     strategy = PartitionByRangeClause(dialect, [Column(dialect, "created_at")])
     preview = {
-        "build": dialect.suggest_partition_build(strategy, plan),
-        "table_drop": dialect.suggest_partition_table_drop(strategy, plan),
-        "add": dialect.suggest_partition_add(strategy, {**fields, "boundary": date(2026, 3, 15)}),
-        "drop": dialect.suggest_partition_drop(strategy, {**fields, "boundary": date(2026, 1, 1)}),
+        "build": dialect.suggest_partition_build(
+            PartitionRequest.for_build(strategy, keys=("created_at",), definitions=(plan,))
+        ),
+        "table_drop": dialect.suggest_partition_table_drop(
+            PartitionRequest.for_table_drop(strategy, table=plan)
+        ),
+        "add": dialect.suggest_partition_add(
+            PartitionRequest.for_add(
+                strategy, definitions=({**fields, "boundary": date(2026, 3, 15)},)
+            )
+        ),
+        "drop": dialect.suggest_partition_drop(
+            PartitionRequest.for_drop(strategy, table=plan, names=(date(2026, 1, 1),))
+        ),
         "retention": dialect.suggest_partition_retention(
-            strategy, {**fields, "cutoff": date(2026, 2, 1)}
+            PartitionRequest.for_retention(strategy, table=plan, cutoff=date(2026, 2, 1))
         ),
     }
     for name, suggestion in preview.items():

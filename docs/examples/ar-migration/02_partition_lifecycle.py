@@ -19,6 +19,7 @@ from decimal import Decimal
 from rhosocial.activerecord.backend.expression import Column
 from rhosocial.activerecord.backend.expression.statements import PartitionByRangeClause
 from rhosocial.activerecord.backend.impl.sqlserver.dialect import SQLServerDialect
+from rhosocial.activerecord.backend.suggestion import PartitionRequest
 
 DIALECT = SQLServerDialect((16, 0, 0))
 
@@ -55,28 +56,28 @@ def scenario_add():
     """ADD a new boundary: NEXT USED on the scheme, then SPLIT RANGE (moves rows)."""
     print("== 1. ADD a boundary = NEXT USED + SPLIT RANGE (data-affecting) ==")
     plan = base_plan(boundary=date(2026, 3, 1))
-    render(DIALECT.suggest_partition_add(RANGE, plan))
+    render(DIALECT.suggest_partition_add(PartitionRequest.for_add(RANGE, definitions=(plan,))))
 
 
 def scenario_split():
     """SPLIT an existing populated range at a mid-point: rows move to a new partition."""
     print("== 2. SPLIT an existing range = NEXT USED + SPLIT RANGE (data-affecting) ==")
     plan = base_plan(boundary=date(2026, 1, 15))
-    render(DIALECT.suggest_partition_split(RANGE, plan))
+    render(DIALECT.suggest_partition_split(PartitionRequest.for_split(RANGE, table=plan)))
 
 
 def scenario_drop():
     """DROP a partition: MERGE RANGE, never DROP PARTITION (rows move out)."""
     print("== 3. DROP a partition = MERGE RANGE, not DROP PARTITION (data-affecting) ==")
     # With no explicit ``boundary``, DROP acts on the oldest boundary.
-    render(DIALECT.suggest_partition_drop(RANGE, base_plan()))
+    render(DIALECT.suggest_partition_drop(PartitionRequest.for_drop(RANGE, table=base_plan())))
 
 
 def scenario_merge():
     """MERGE with an explicit boundary: the boundary itself is removed."""
     print("== 4. MERGE an explicit boundary = MERGE RANGE (data-affecting) ==")
     plan = base_plan(boundary=date(2026, 1, 1))
-    render(DIALECT.suggest_partition_merge(RANGE, plan))
+    render(DIALECT.suggest_partition_merge(PartitionRequest.for_merge(RANGE, table=plan)))
 
 
 def scenario_retention():
@@ -86,7 +87,11 @@ def scenario_retention():
         boundaries=(date(2026, 1, 1), date(2026, 2, 1), date(2026, 3, 1)),
         cutoff=date(2026, 2, 1),
     )
-    render(DIALECT.suggest_partition_retention(RANGE, plan))
+    render(
+        DIALECT.suggest_partition_retention(
+            PartitionRequest.for_retention(RANGE, table=plan, cutoff=plan["cutoff"])
+        )
+    )
 
     print("  -- numeric boundaries, cutoff given as text:")
     numeric = {
@@ -95,7 +100,11 @@ def scenario_retention():
         "boundaries": (Decimal("10.5"), Decimal("20.5"), Decimal("30.5")),
         "cutoff": "20.5",
     }
-    render(DIALECT.suggest_partition_retention(RANGE, numeric))
+    render(
+        DIALECT.suggest_partition_retention(
+            PartitionRequest.for_retention(RANGE, table=numeric, cutoff=numeric["cutoff"])
+        )
+    )
 
     print("  -- DATETIME2 boundaries:")
     stamps = {
@@ -104,16 +113,28 @@ def scenario_retention():
         "boundaries": (datetime(2026, 1, 1), datetime(2026, 3, 1)),
         "cutoff": datetime(2026, 2, 1),
     }
-    render(DIALECT.suggest_partition_retention(RANGE, stamps))
+    render(
+        DIALECT.suggest_partition_retention(
+            PartitionRequest.for_retention(RANGE, table=stamps, cutoff=stamps["cutoff"])
+        )
+    )
 
 
 def scenario_scaffolding():
     """Scaffolding teardown has a fixed order; in-place ALTER has no chain."""
     print("== 6. TABLE DROP = drop scheme, then function (no DROP TABLE) ==")
-    render(DIALECT.suggest_partition_table_drop(RANGE, base_plan()))
+    render(
+        DIALECT.suggest_partition_table_drop(
+            PartitionRequest.for_table_drop(RANGE, table=base_plan())
+        )
+    )
 
     print("== 7. TABLE ALTER = False (no in-place mechanism) ==")
-    render(DIALECT.suggest_partition_table_alter(RANGE, base_plan()))
+    render(
+        DIALECT.suggest_partition_table_alter(
+            PartitionRequest.for_table_alter(RANGE, table=base_plan())
+        )
+    )
 
 
 def scenario_version_gate():
@@ -121,8 +142,17 @@ def scenario_version_gate():
     print("== 8. version gate: SQLServerDialect((9, 0, 0)) declines ==")
     old = SQLServerDialect((9, 0, 0))
     plan = base_plan(boundary=date(2026, 3, 1), cutoff=date(2026, 2, 1))
-    for name in ("build", "add", "drop", "split", "merge", "retention", "table_drop"):
-        suggestion = getattr(old, f"suggest_partition_{name}")(RANGE, plan)
+    requests = {
+        "build": PartitionRequest.for_build(RANGE, definitions=(plan,), keys=("created_at",)),
+        "add": PartitionRequest.for_add(RANGE, definitions=(plan,)),
+        "drop": PartitionRequest.for_drop(RANGE, table=plan, names=(plan["boundary"],)),
+        "split": PartitionRequest.for_split(RANGE, table=plan, source=plan["boundary"]),
+        "merge": PartitionRequest.for_merge(RANGE, table=plan, source=plan["boundary"]),
+        "retention": PartitionRequest.for_retention(RANGE, table=plan, cutoff=plan["cutoff"]),
+        "table_drop": PartitionRequest.for_table_drop(RANGE, table=plan),
+    }
+    for name, request in requests.items():
+        suggestion = getattr(old, f"suggest_partition_{name}")(request)
         print(f"  {name}: operations is {suggestion.operations}")
 
 

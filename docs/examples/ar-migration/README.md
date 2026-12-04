@@ -37,9 +37,10 @@ Other consequences:
   fields) describes the function, not the table: `function`, `data_type`,
   `boundaries`, optional `range_direction` (`"RIGHT"` default / `"LEFT"`),
   `scheme`, plus either `all_filegroup` or one `filegroups` entry per partition
-  (`N` boundaries ⇒ `N + 1` filegroups). Optional `keys` adds the table's `ON`
-  clause; optional `boundary` targets a single add/drop/split/merge; optional
-  `cutoff` drives retention.
+  (`N` boundaries ⇒ `N + 1` filegroups). The example scripts wrap it in a single
+  `PartitionRequest`; optional `keys` adds the table's `ON` clause, optional
+  `boundary` targets a single add/drop/split/merge, and optional `cutoff`
+  drives retention.
 
 ## Scripts
 

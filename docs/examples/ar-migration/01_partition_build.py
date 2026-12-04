@@ -21,6 +21,7 @@ from rhosocial.activerecord.backend.expression.statements import (
     PartitionByRangeClause,
 )
 from rhosocial.activerecord.backend.impl.sqlserver.dialect import SQLServerDialect
+from rhosocial.activerecord.backend.suggestion import PartitionRequest
 
 # A modern server: the (10, 0, 0) partitioning gate is open. See script 02 and
 # the README for what a (9, 0, 0) dialect does instead.
@@ -53,7 +54,7 @@ def scenario_function_and_scheme():
         "scheme": "ps_logs",
         "all_filegroup": "PRIMARY",
     }
-    render(DIALECT.suggest_partition_build(RANGE, plan))
+    render(DIALECT.suggest_partition_build(PartitionRequest.for_build(RANGE, definitions=(plan,))))
 
 
 def scenario_with_partition_key():
@@ -67,7 +68,11 @@ def scenario_with_partition_key():
         "all_filegroup": "PRIMARY",
         "keys": ["created_at"],
     }
-    render(DIALECT.suggest_partition_build(RANGE, plan))
+    render(
+        DIALECT.suggest_partition_build(
+            PartitionRequest.for_build(RANGE, keys=plan["keys"], definitions=(plan,))
+        )
+    )
 
 
 def scenario_range_left_with_filegroups():
@@ -81,7 +86,7 @@ def scenario_range_left_with_filegroups():
         "scheme": "ps_amount",
         "filegroups": ("FG_A", "FG_B", "FG_C"),
     }
-    render(DIALECT.suggest_partition_build(RANGE, plan))
+    render(DIALECT.suggest_partition_build(PartitionRequest.for_build(RANGE, definitions=(plan,))))
 
 
 def scenario_declines():
@@ -95,9 +100,9 @@ def scenario_declines():
         "all_filegroup": "PRIMARY",
     }
     print("  -- LIST strategy:")
-    render(DIALECT.suggest_partition_build(LIST, plan))
+    render(DIALECT.suggest_partition_build(PartitionRequest.for_build(LIST, definitions=(plan,))))
     print("  -- empty plan:")
-    render(DIALECT.suggest_partition_build(RANGE, {}))
+    render(DIALECT.suggest_partition_build(PartitionRequest.for_build(RANGE)))
 
 
 def main():
