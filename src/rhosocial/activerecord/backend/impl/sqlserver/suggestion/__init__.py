@@ -33,7 +33,6 @@ from .function_suggestion import SQLServerFunctionSuggestionMixin
 from .string_concatenation_suggestion import (
     SQLServerStringConcatenationSuggestionMixin,
 )
-from .generated_value_suggestion import SQLServerGeneratedValueSuggestionMixin
 from .generated_key_suggestion import SQLServerGeneratedKeySuggestionMixin
 from .partition_add_suggestion import SQLServerPartitionAddSuggestionMixin
 from .partition_build_suggestion import SQLServerPartitionBuildSuggestionMixin
@@ -52,7 +51,6 @@ __all__ = [
     "SQLServerTableIndexChangeSuggestionMixin",
     "SQLServerPartitionSchemeChangeSuggestionMixin",
     "SQLServerCreateTableLayoutSuggestionMixin",
-    "SQLServerGeneratedValueSuggestionMixin",
     "SQLServerGeneratedKeySuggestionMixin",
     "SQLSERVER_DATA_TYPE_SUGGESTIONS",
     "SQLServerDataTypeSuggestionsMixin",

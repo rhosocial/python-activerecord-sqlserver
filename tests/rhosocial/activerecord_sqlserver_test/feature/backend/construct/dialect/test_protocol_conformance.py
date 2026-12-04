@@ -118,7 +118,6 @@ SQLSERVER_PROTOCOLS = [
     dialect_protocols.GraphSupport,
     dialect_protocols.ILIKESupport,
     dialect_protocols.IdentityColumnSupport,
-    suggestion_protocols.GeneratedValueSuggestionSupport,
     # Core split the single introspection protocol into four families and then
     # removed their async twins, which divided nothing. SQL Server answers
     # three of them (structure, operational statistics and data profiling); the
@@ -268,6 +267,10 @@ SQLSERVER_NOT_IMPLEMENTED = [
     dialect_protocols.SQLXMLQueryingSupport,
     # SQL Server has no SQL/PGQ property-graph GRAPH_TABLE expression.
     dialect_protocols.GraphTableSupport,
+    # The generated-value suggestion was the older half of the auto-increment
+    # answer; SQL Server now answers only through ``suggest_generated_key`` and
+    # deliberately carries no generated-value mixin.
+    suggestion_protocols.GeneratedValueSuggestionSupport,
     # SQL Server has no LPAD / RPAD / REPEAT functions; padding is spelled with
     # REPLICATE together with RIGHT / LEFT.
     dialect_protocols.LpadSupport,

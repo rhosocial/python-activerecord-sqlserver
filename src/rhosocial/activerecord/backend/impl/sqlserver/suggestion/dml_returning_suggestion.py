@@ -26,7 +26,7 @@ run in the same explicit transaction as the write it precedes.
 
 from __future__ import annotations
 
-from typing import Optional
+from typing import Any, Optional, Tuple
 
 from ....suggestion import (
     DMLOperation,
@@ -42,9 +42,44 @@ from ....suggestion import (
     ReturningScope,
     ReturningValueType,
     follow_up_read,
+    suggestion_property_reports,
 )
 
 __all__ = ["SQLServerDMLReturningSuggestionMixin"]
+
+#: Every property a caller can put in a ``DMLReturningRequest``. Each answer
+#: reports all six so a consumer can tell which parts it honoured.
+_REQUEST_PROPERTIES = (
+    "object_kind",
+    "primary_key",
+    "natural_key",
+    "caller_key",
+    "bulk",
+    "operation",
+)
+
+_VIEW_REASON = (
+    "SQL Server does not assume a view is writable; the request names a view, "
+    "so no mechanism is chosen."
+)
+_VIEW_ALTERNATIVES = ("insert into a base table instead of a view",)
+
+_NO_RETURN_REASON = (
+    "The operation's OUTPUT capability is unavailable and the INSERT carries no "
+    "key the caller holds: no primary-key values (caller_key) and no natural key "
+    "identify the new row for a follow-up read."
+)
+_NO_RETURN_ALTERNATIVES = (
+    "set caller_key=True and supply the primary-key values",
+    "declare a natural key and set natural_key=True",
+)
+
+
+def _refused_reports(reason: str) -> Tuple[Any, ...]:
+    """Report every request property as unhonoured, with one shared reason."""
+    return suggestion_property_reports(
+        _REQUEST_PROPERTIES, (), {name: reason for name in _REQUEST_PROPERTIES}
+    )
 
 
 def _not_writable() -> DMLReturningSuggestion:
@@ -57,11 +92,18 @@ def _not_writable() -> DMLReturningSuggestion:
         value_type=ReturningValueType.NONE,
         scope=ReturningScope.NONE,
         consistency=ReturningConsistency.NONE,
+        alternatives=_VIEW_ALTERNATIVES,
+        reason=_VIEW_REASON,
+        property_reports=_refused_reports(_VIEW_REASON),
     )
 
 
 def _output(bulk: bool) -> DMLReturningSuggestion:
-    """OUTPUT returns the written rows, one per affected row."""
+    """OUTPUT returns the written rows, one per affected row.
+
+    OUTPUT can return any column and serves every operation, so every request
+    property is honoured; ``bulk`` only selects the scope.
+    """
     return DMLReturningSuggestion(
         writable=True,
         mechanism=ReturningMechanism.OUTPUT,
@@ -70,16 +112,30 @@ def _output(bulk: bool) -> DMLReturningSuggestion:
         value_type=ReturningValueType.ANY,
         scope=ReturningScope.PER_ROW if bulk else ReturningScope.SINGLE,
         consistency=ReturningConsistency.NONE,
+        property_reports=suggestion_property_reports(_REQUEST_PROPERTIES, _REQUEST_PROPERTIES),
     )
 
 
-def _follow_up(key_source: FollowUpKeySource, *, timing: FollowUpTiming) -> DMLReturningSuggestion:
+def _follow_up(
+    request: DMLReturningRequest,
+    key_source: FollowUpKeySource,
+    *,
+    timing: FollowUpTiming,
+) -> DMLReturningSuggestion:
     """Read the row back by a known key around the write."""
     consistency = (
         ReturningConsistency.SAME_TRANSACTION
         if timing is FollowUpTiming.BEFORE_WRITE
         else ReturningConsistency.SAME_SESSION
     )
+    honoured = list(_REQUEST_PROPERTIES)
+    reasons = {}
+    if request.bulk:
+        honoured.remove("bulk")
+        reasons["bulk"] = (
+            "A follow-up read returns one row, not one row per affected row; "
+            "the bulk scope is not honoured."
+        )
     return DMLReturningSuggestion(
         writable=True,
         mechanism=ReturningMechanism.FOLLOW_UP,
@@ -89,6 +145,7 @@ def _follow_up(key_source: FollowUpKeySource, *, timing: FollowUpTiming) -> DMLR
         scope=ReturningScope.SINGLE,
         consistency=consistency,
         follow_up=follow_up_read(key_source, timing=timing, consistency=consistency),
+        property_reports=suggestion_property_reports(_REQUEST_PROPERTIES, honoured, reasons),
     )
 
 
@@ -102,6 +159,9 @@ def _no_return() -> DMLReturningSuggestion:
         value_type=ReturningValueType.NONE,
         scope=ReturningScope.NONE,
         consistency=ReturningConsistency.NONE,
+        alternatives=_NO_RETURN_ALTERNATIVES,
+        reason=_NO_RETURN_REASON,
+        property_reports=_refused_reports(_NO_RETURN_REASON),
     )
 
 
@@ -151,14 +211,22 @@ class SQLServerDMLReturningSuggestionMixin:
                 return _output(request.bulk)
             key_source = _insert_follow_up_key(request)
             if key_source is not None:
-                return _follow_up(key_source, timing=FollowUpTiming.AFTER_WRITE)
+                return _follow_up(request, key_source, timing=FollowUpTiming.AFTER_WRITE)
             return _no_return()
 
         if request.operation is DMLOperation.UPDATE:
             if self.supports_returning_update():
                 return _output(request.bulk)
-            return _follow_up(_update_follow_up_key(request), timing=FollowUpTiming.AFTER_WRITE)
+            return _follow_up(
+                request,
+                _update_follow_up_key(request),
+                timing=FollowUpTiming.AFTER_WRITE,
+            )
 
         if self.supports_returning_delete():
             return _output(request.bulk)
-        return _follow_up(_delete_follow_up_key(request), timing=FollowUpTiming.BEFORE_WRITE)
+        return _follow_up(
+            request,
+            _delete_follow_up_key(request),
+            timing=FollowUpTiming.BEFORE_WRITE,
+        )

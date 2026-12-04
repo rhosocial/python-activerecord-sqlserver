@@ -209,6 +209,75 @@ class TestImmediateOutput:
                     assert answer.value_type is not ReturningValueType.INTEGER
 
 
+class TestPropertyReports:
+    """Every answer covers all six request properties."""
+
+    REQUEST = ("object_kind", "primary_key", "natural_key", "caller_key", "bulk", "operation")
+
+    def _names(self, answer):
+        return tuple(report.name for report in answer.property_reports)
+
+    def _assert_covers(self, answer):
+        assert self._names(answer) == self.REQUEST
+        for report in answer.property_reports:
+            assert isinstance(report.honoured, bool)
+
+    @pytest.mark.parametrize("operation", ALL_OPERATIONS)
+    def test_output_reports_every_property_as_honoured(self, dialect, operation):
+        for bulk in (False, True):
+            answer = dialect.suggest_dml_returning(_table(bulk=bulk, operation=operation))
+            self._assert_covers(answer)
+            assert all(report.honoured for report in answer.property_reports)
+
+    def test_follow_up_covers_all_six_and_names_the_bulk_limit(self, dialect, monkeypatch):
+        for operation in ALL_OPERATIONS:
+            _hide_output(dialect, monkeypatch, operation)
+            answer = dialect.suggest_dml_returning(
+                _table(caller_key=True, bulk=True, operation=operation)
+            )
+            assert answer.mechanism is ReturningMechanism.FOLLOW_UP
+            self._assert_covers(answer)
+            bulk = next(r for r in answer.property_reports if r.name == "bulk")
+            assert bulk.honoured is False
+            assert bulk.reason
+            assert all(
+                report.honoured
+                for report in answer.property_reports
+                if report.name != "bulk"
+            )
+
+    def test_non_bulk_follow_up_honours_every_property(self, dialect, monkeypatch):
+        for operation in ALL_OPERATIONS:
+            _hide_output(dialect, monkeypatch, operation)
+            answer = dialect.suggest_dml_returning(_table(caller_key=True, operation=operation))
+            self._assert_covers(answer)
+            assert all(report.honoured for report in answer.property_reports)
+
+    def test_view_refusal_reports_nothing_honoured_with_a_reason(self, dialect):
+        answer = dialect.suggest_dml_returning(
+            DMLReturningRequest(object_kind=ObjectKind.VIEW, primary_key=INTEGER_KEY)
+        )
+        assert answer.mechanism is ReturningMechanism.NONE
+        self._assert_covers(answer)
+        assert all(report.honoured is False for report in answer.property_reports)
+        assert all(report.reason for report in answer.property_reports)
+        assert answer.reason and answer.alternatives
+
+    def test_no_return_names_a_reason_and_the_keys_it_would_need(self, dialect, monkeypatch):
+        _hide_output(dialect, monkeypatch, DMLOperation.INSERT)
+        answer = dialect.suggest_dml_returning(_table(None))
+        assert answer.writable is True
+        assert answer.mechanism is ReturningMechanism.NONE
+        assert answer.state == "absent"
+        self._assert_covers(answer)
+        assert all(report.honoured is False for report in answer.property_reports)
+        assert all(report.reason for report in answer.property_reports)
+        assert answer.reason
+        assert answer.alternatives
+        assert any("caller_key" in item for item in answer.alternatives)
+        assert any("natural_key" in item for item in answer.alternatives)
+
+
 class TestInsertFollowUp:
     """INSERT without OUTPUT can only re-read by a key the caller holds."""
 

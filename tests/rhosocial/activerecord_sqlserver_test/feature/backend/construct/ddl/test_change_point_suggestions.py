@@ -208,6 +208,79 @@ class TestColumnReorder:
             assert dialect.suggest_column_reorder(point).operations is False
 
 
+class TestRefusalReports:
+    """A refused change point explains itself, as the partition family does."""
+
+    REQUESTED = {
+        "column_reorder": ("table_name", "old_fields", "new_fields"),
+        "table_constraint_change": (
+            "table_name",
+            "old_constraint_declarations",
+            "new_constraint_declarations",
+        ),
+        "table_index_change": (
+            "table_name",
+            "old_index_declarations",
+            "new_index_declarations",
+        ),
+        "partition_scheme_change": (
+            "table_name",
+            "old_partition_declaration",
+            "new_partition_declaration",
+        ),
+    }
+
+    def _refused_point(self):
+        return {
+            "column_reorder": ColumnReorderSuggestion(
+                table_name="events",
+                old_order=("id", "created_at"),
+                new_order=("created_at", "id"),
+                reordered_columns=("id",),
+            ),
+            "table_constraint_change": TableConstraintChangeSuggestion(
+                table_name="events", old_constraints=(("repr", "x"),)
+            ),
+            "table_index_change": TableIndexChangeSuggestion(
+                table_name="events",
+                new_indexes=(
+                    (
+                        "params",
+                        (("columns", ("created_at",)), ("name", "ix_created"),
+                         ("partial_condition", ("repr", "ComparisonPredicate"))),
+                    ),
+                ),
+            ),
+            "partition_scheme_change": PartitionSchemeChangeSuggestion(
+                table_name="events",
+                old_partition=TestPartitionSchemeChange.OLD,
+                new_partition=TestPartitionSchemeChange.NEW,
+            ),
+        }
+
+    def test_every_refusal_names_alternatives_reason_and_reports(self, dialect):
+        methods = {label: method for label, _cls, _protocol, method, _module in CASES}
+        for label, point in self._refused_point().items():
+            answer = getattr(dialect, methods[label])(point)
+            assert answer.state == "unaddressable", label
+            assert answer.operations is False, label
+            assert answer.alternatives and all(
+                isinstance(item, str) and item for item in answer.alternatives
+            ), label
+            assert answer.reason, label
+            assert answer.property_reports, label
+
+    def test_reports_cover_exactly_the_requested_fields(self, dialect):
+        methods = {label: method for label, _cls, _protocol, method, _module in CASES}
+        for label, point in self._refused_point().items():
+            answer = getattr(dialect, methods[label])(point)
+            names = tuple(report.name for report in answer.property_reports)
+            assert names == self.REQUESTED[label]
+            for report in answer.property_reports:
+                assert report.honoured is False, (label, report.name)
+                assert report.reason, (label, report.name)
+
+
 class TestTableConstraintChange:
     def test_add_chain_exact_sql(self, dialect):
         constraint = TableConstraint(

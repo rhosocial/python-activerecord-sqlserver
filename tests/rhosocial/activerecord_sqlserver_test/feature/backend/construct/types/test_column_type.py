@@ -25,6 +25,10 @@ import uuid
 
 import pytest
 
+from rhosocial.activerecord.backend.suggestion import (
+    ColumnTypeSuggestion,
+    DataTypeSuggestion,
+)
 from rhosocial.activerecord.backend.suggestion.protocols import ColumnTypeSuggestionSupport
 from rhosocial.activerecord.backend.expression.column_types import (
     ArrayColumn,
@@ -430,3 +434,31 @@ def test_the_three_measured_servers_agree_item_for_item():
         table = SQLServerDialect(version=version).suggest_column_types().table
         answers.append({e.__name__: _answer_name(cls) for e, cls in table.items()})
     assert answers[0] == answers[1] == answers[2]
+
+
+class _NotASuggestedType:
+    """A type no suggestion table lists, so ``verdict`` must say ``unlisted``."""
+
+
+class TestSuggestionVerdict:
+    """``verdict`` separates unpublished, listed and unlisted headings."""
+
+    def test_unpublished_wins_before_the_table_is_read(self, dialect):
+        column = ColumnTypeSuggestion(table={str: StringColumn}, published=False)
+        assert column.verdict(str) == "unpublished"
+        assert column.verdict(_NotASuggestedType) == "unpublished"
+
+        data_type = DataTypeSuggestion(table={}, published=False)
+        assert data_type.verdict(int) == "unpublished"
+
+    def test_a_published_column_table_answers_listed_and_unlisted(self, dialect):
+        suggestion = dialect.suggest_column_types()
+        assert suggestion.published is True
+        assert suggestion.verdict(str) == "listed"
+        assert suggestion.verdict(_NotASuggestedType) == "unlisted"
+
+    def test_a_published_data_type_table_answers_listed_and_unlisted(self, dialect):
+        suggestion = dialect.suggest_data_types()
+        assert suggestion.published is True
+        assert suggestion.verdict(int) == "listed"
+        assert suggestion.verdict(_NotASuggestedType) == "unlisted"

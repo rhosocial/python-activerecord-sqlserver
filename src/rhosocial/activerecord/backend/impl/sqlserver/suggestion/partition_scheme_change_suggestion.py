@@ -33,12 +33,24 @@ answered ``False`` -- the explicit "this backend cannot address it
 automatically" state -- rather than an unsafe partial chain. An unchanged
 projection answers ``None`` (no action).
 """
+
 from __future__ import annotations
 
-from ....suggestion import PartitionSchemeChangeSuggestion
+from dataclasses import replace
+
+from ....suggestion import PartitionSchemeChangeSuggestion, suggestion_property_reports
 from ._change_common import projection_params
 
 __all__ = ["SQLServerPartitionSchemeChangeSuggestionMixin"]
+
+_REQUESTED = ("table_name", "old_partition_declaration", "new_partition_declaration")
+_REASON = (
+    "A scheme change needs a data-preserving rebuild: build the destination on "
+    "the new scheme, switch the staged data back in, replace the live table, "
+    "then drop the old scheme and function. SWITCH only moves data out, and the "
+    "suggestion contract cannot carry the switch-back or the replacement."
+)
+_ALTERNATIVES = ("rebuild the table partition by partition with an explicit SWITCH-back",)
 
 
 class SQLServerPartitionSchemeChangeSuggestionMixin:
@@ -58,4 +70,12 @@ class SQLServerPartitionSchemeChangeSuggestionMixin:
         new_params = projection_params(point.new_partition)
         if old_params and old_params == new_params:
             return PartitionSchemeChangeSuggestion(operations=None)
-        return PartitionSchemeChangeSuggestion(operations=False)
+        return replace(
+            point,
+            operations=False,
+            alternatives=_ALTERNATIVES,
+            reason=_REASON,
+            property_reports=suggestion_property_reports(
+                _REQUESTED, (), {name: _REASON for name in _REQUESTED}
+            ),
+        )

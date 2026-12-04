@@ -23,15 +23,17 @@ that would require inventing SQL (``BUCKET_COUNT``, an opaque predicate, IF
 NOT EXISTS or CONCURRENTLY) answers ``False``. A point with no difference
 between its two sides answers ``None``.
 """
+
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any, List, Optional
 
 from ....expression.bases import BaseExpression
 from ....expression.objects import Index, Table
 from ....expression.statements import CreateIndexStatement, DropIndexStatement
 from ....expression.statements.ddl_table import IndexDefinition
-from ....suggestion import TableIndexChangeSuggestion
+from ....suggestion import TableIndexChangeSuggestion, suggestion_property_reports
 from ._change_common import (
     fingerprint,
     live_by_name,
@@ -42,6 +44,22 @@ from ._change_common import (
 )
 
 __all__ = ["SQLServerTableIndexChangeSuggestionMixin"]
+
+_REQUESTED = ("table_name", "old_index_declarations", "new_index_declarations")
+_ALTERNATIVES = ("create or drop the index manually with CREATE INDEX / DROP INDEX",)
+
+
+def _refuse(point: TableIndexChangeSuggestion, reason: str) -> TableIndexChangeSuggestion:
+    """Refuse with the requested properties reported as unhonoured."""
+    return replace(
+        point,
+        operations=False,
+        alternatives=_ALTERNATIVES,
+        reason=reason,
+        property_reports=suggestion_property_reports(
+            _REQUESTED, (), {name: reason for name in _REQUESTED}
+        ),
+    )
 
 
 class SQLServerTableIndexChangeSuggestionMixin:
@@ -54,7 +72,11 @@ class SQLServerTableIndexChangeSuggestionMixin:
         old = named_values(point.old_indexes)
         new = named_values(point.new_indexes)
         if old is None or new is None:
-            return TableIndexChangeSuggestion(operations=False)
+            return _refuse(
+                point,
+                "CREATE INDEX / DROP INDEX need an index name, and this point "
+                "carries a declaration without a usable name.",
+            )
         old_live = live_by_name(point.old_index_declarations, IndexDefinition)
         new_live = live_by_name(point.new_index_declarations, IndexDefinition)
         removed = [
@@ -74,7 +96,11 @@ class SQLServerTableIndexChangeSuggestionMixin:
 
         table_name = point.table_name
         if not isinstance(table_name, str) or not table_name.strip():
-            return TableIndexChangeSuggestion(operations=False)
+            return _refuse(
+                point,
+                "CREATE INDEX / DROP INDEX need a target table name, and this "
+                "point carries none.",
+            )
 
         table = Table(self, table_name)
         statements: List[BaseExpression] = []
@@ -84,13 +110,17 @@ class SQLServerTableIndexChangeSuggestionMixin:
             declaration = new_live.get(name, new[name])
             statement = self._create_index(declaration, table)
             if statement is None:
-                return TableIndexChangeSuggestion(operations=False)
+                return _refuse(
+                    point,
+                    "This index declaration carries a value the generic CREATE "
+                    "INDEX statement cannot rebuild (BUCKET_COUNT, an opaque "
+                    "predicate, IF NOT EXISTS or CONCURRENTLY); inventing SQL for "
+                    "it would be worse than refusing.",
+                )
             statements.append(statement)
         return TableIndexChangeSuggestion(operations=tuple(statements))
 
-    def _create_index(
-        self, projection_value: Any, table: Table
-    ) -> Optional[CreateIndexStatement]:
+    def _create_index(self, projection_value: Any, table: Table) -> Optional[CreateIndexStatement]:
         """Rebuild a CREATE INDEX from a projection or live node, or refuse."""
         name = projection_name(projection_value)
         columns = projection_param(projection_value, "columns")
@@ -110,9 +140,10 @@ class SQLServerTableIndexChangeSuggestionMixin:
             return None
         # A memory-optimized HASH index needs WITH (BUCKET_COUNT = ...), which
         # the generic CreateIndexStatement has no field for.
-        if projection_param(projection_value, "hash_index") or projection_param(
-            projection_value, "bucket_count"
-        ) is not None:
+        if (
+            projection_param(projection_value, "hash_index")
+            or projection_param(projection_value, "bucket_count") is not None
+        ):
             return None
 
         where = None

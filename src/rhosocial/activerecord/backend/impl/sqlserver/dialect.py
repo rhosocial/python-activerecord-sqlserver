@@ -84,9 +84,6 @@ from .mixins.identity_column import SQLServerIdentityColumnMixin
 from .suggestion.create_table_layout_suggestion import (
     SQLServerCreateTableLayoutSuggestionMixin,
 )
-from .suggestion.generated_value_suggestion import (
-    SQLServerGeneratedValueSuggestionMixin,
-)
 from .suggestion.generated_key_suggestion import (
     SQLServerGeneratedKeySuggestionMixin,
 )
@@ -236,7 +233,7 @@ _ENTERPRISE_EDITION_MARKERS = (
 class SQLServerDialect(
     # Backend suggestions first: no core mixin may shadow their answers. The
     # eight partition mixins (one per lifecycle point, each sharing the plan
-    # readers in SQLServerPartitionSuggestionBase) and the auto-increment,
+    # readers in SQLServerPartitionSuggestionBase) and the generated-key,
     # data-type and create-table-layout answers all sit ahead of every
     # core/base mixin for the C3 reason spelled out below.
     SQLServerPartitionAddSuggestionMixin,
@@ -253,7 +250,6 @@ class SQLServerDialect(
     SQLServerTableConstraintChangeSuggestionMixin,
     SQLServerTableIndexChangeSuggestionMixin,
     SQLServerPartitionSchemeChangeSuggestionMixin,
-    SQLServerGeneratedValueSuggestionMixin,
     SQLServerGeneratedKeySuggestionMixin,
     SQLServerCreateTableLayoutSuggestionMixin,
     # How an INSERT hands the new row back. This is a suggestion answer rather
