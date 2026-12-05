@@ -73,6 +73,14 @@ SELECT ... FROM [users] WITH (UPDLOCK, ROWLOCK);
 `UnsupportedFeatureError` at render time; the refusal names the SQL phrase it
 cannot express.
 
+The two modifiers SQL Server has no rendering for are refused instead of
+dropped. `supports_for_update_of()` answers `False` (there is no `OF` clause),
+and `supports_for_update_nowait()` answers `False` (the backend does not map the
+flag to the `NOWAIT` table hint); the request is rejected before the statement
+is built. Dropping them silently would be worse than the refusal: a dropped
+`NOWAIT` waits when the caller asked not to, and a dropped column list locks
+every selected row.
+
 ## Pagination
 
 `format_limit_offset()` renders `OFFSET ... FETCH NEXT ... ROWS ONLY` (with the
