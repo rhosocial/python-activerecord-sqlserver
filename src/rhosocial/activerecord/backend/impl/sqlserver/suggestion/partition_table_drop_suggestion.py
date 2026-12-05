@@ -11,7 +11,7 @@ from __future__ import annotations
 from typing import List
 
 from ....expression.bases import BaseExpression
-from ....suggestion import PartitionRequest, PartitionTableDropSuggestion
+from ....suggestion import PartitionProperty, PartitionRequest, PartitionTableDropSuggestion
 from ....suggestion.definitions import partition_property_reports
 from ..expression.query_parts.partition import (
     SQLServerDropPartitionFunctionExpression,
@@ -57,8 +57,8 @@ class SQLServerPartitionTableDropSuggestionMixin(SQLServerPartitionSuggestionBas
             reason = ""
         reports = partition_property_reports(
             request.requested,
-            ("table",) if table_ok else (),
-            {"table": reason},
+            (PartitionProperty.TABLE,) if table_ok else (),
+            {PartitionProperty.TABLE: reason},
         )
 
         if not range_ok:

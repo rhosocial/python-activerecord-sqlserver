@@ -9,7 +9,7 @@ real expression chain otherwise.
 
 from __future__ import annotations
 
-from ....suggestion import PartitionDropSuggestion, PartitionRequest
+from ....suggestion import PartitionDropSuggestion, PartitionProperty, PartitionRequest
 from ....suggestion.definitions import partition_property_reports
 from ..expression.query_parts.partition import SQLServerPartitionFunctionMergeExpression
 from ._common import SQLServerPartitionSuggestionBase, _is_range
@@ -38,20 +38,27 @@ class SQLServerPartitionDropSuggestionMixin(SQLServerPartitionSuggestionBase):
         reasons = {}
         if not range_ok:
             blocker = "SQL Server partitions by RANGE only"
-            reasons["table"] = blocker
-            reasons["names"] = blocker
+            reasons[PartitionProperty.TABLE] = blocker
+            reasons[PartitionProperty.NAMES] = blocker
         elif not merge_ok:
             blocker = "this server version has no MERGE RANGE support"
-            reasons["table"] = blocker
-            reasons["names"] = blocker
+            reasons[PartitionProperty.TABLE] = blocker
+            reasons[PartitionProperty.NAMES] = blocker
         else:
             if function is None:
-                reasons["table"] = "the plan names no partition function"
+                reasons[PartitionProperty.TABLE] = "the plan names no partition function"
             if boundary is None:
-                reasons["names"] = "the plan names no boundary to merge"
+                reasons[PartitionProperty.NAMES] = "the plan names no boundary to merge"
         reports = partition_property_reports(
             request.requested,
-            (name for name, ok in (("table", table_ok), ("names", names_ok)) if ok),
+            (
+                name
+                for name, ok in (
+                    (PartitionProperty.TABLE, table_ok),
+                    (PartitionProperty.NAMES, names_ok),
+                )
+                if ok
+            ),
             reasons,
         )
 

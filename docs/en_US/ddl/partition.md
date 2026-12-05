@@ -27,6 +27,17 @@ CREATE TABLE dbo.logs (
   be part of every unique index on the table, which is why the primary key
   above includes `created_at`.
 
+## One partitioning column
+
+A partition function takes **exactly one** column:
+`CREATE PARTITION FUNCTION ... (<a>, <b>)` is a server error, and so is a
+table `ON <scheme> (<a>, <b>)`. MySQL (multi-column KEY) and Oracle
+(reference partitioning) do not share this limit, so a composite key is
+not a spelling question: `suggest_partition_build` refuses it with
+`operations is False` and a reason that names the single-column rule, and
+its `keys` property report is marked unhonoured. A single key still returns
+the full three-tier chain, including the `ON` clause.
+
 ## No subpartitions
 
 SQL Server has no subpartitioning at any version. `supports_subpartitioning()`
@@ -168,7 +179,9 @@ What the answers mean in SQL Server terms:
 
 - **`build`** returns the three-tier chain: `CREATE PARTITION FUNCTION`, then
   `CREATE PARTITION SCHEME` when the plan names one, then a `PARTITION BY`
-  clause `ON <scheme> (<keys>)` when the plan supplies `keys`.
+  clause `ON <scheme> (<keys>)` when the plan supplies `keys`. A composite key
+  is refused, because the partitioning column is one column (see
+  [One partitioning column](#one-partitioning-column)).
 - **`table_drop`** returns `DROP PARTITION SCHEME` followed by
   `DROP PARTITION FUNCTION`, in dependency order. Dropping the function while
   a scheme maps it is refused by the server.
@@ -238,5 +251,6 @@ The offline suites in
 cover every family without a server: `test_partition_expressions.py` asserts the
 rendered statement text, `test_partition_syntax_matrix.py` checks the plan and
 DDL matrix, and `test_partition_suggestions.py` checks the eight suggestion
-protocols and their tri-state values. The plan and introspection records are
-covered alongside them; no live partition-maintenance suite remains.
+protocols, their tri-state values, and the one-column partition-key rule. The
+plan and introspection records are covered alongside them; no live
+partition-maintenance suite remains.

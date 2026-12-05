@@ -26,6 +26,9 @@ SQL Server has a **three-tier** partition model and only one strategy — `RANGE
 
 Other consequences:
 
+- **One partitioning column**: a partition function takes exactly one column, so
+  `keys` is a single key. A composite key is refused (`operations is False`)
+  rather than rendered; script 01 shows the refusal and its reason.
 - **Tri-state result**: `operations` is a tuple of expression nodes when a real
   chain exists, `False` when SQL Server has no such mechanism for the
   strategy/plan, and `None` when nothing needs doing.
@@ -46,7 +49,7 @@ Other consequences:
 
 | Script | Scenarios shown |
 |--------|-----------------|
-| [`01_partition_build.py`](01_partition_build.py) | (1) RANGE RIGHT `DATE` function + scheme; (2) three-tier build with the table's `ON ... ([created_at])` key; (3) RANGE LEFT `INT` with explicit filegroups; (4) declined requests (LIST strategy / empty plan → `False`). |
+| [`01_partition_build.py`](01_partition_build.py) | (1) RANGE RIGHT `DATE` function + scheme; (2) three-tier build with the table's `ON ... ([created_at])` key; (3) RANGE LEFT `INT` with explicit filegroups; (4) declined requests (LIST strategy / empty plan → `False`); (5) composite key refused — a partition function takes one column. |
 | [`02_partition_lifecycle.py`](02_partition_lifecycle.py) | (1) ADD → `NEXT USED` + `SPLIT RANGE`; (2) SPLIT of an existing range (mid-boundary, rows move); (3) DROP → `MERGE RANGE` (no `DROP PARTITION`); (4) MERGE of an explicit boundary; (5) RETENTION → `MERGE RANGE` chain (DATE, numeric-with-text-cutoff, DATETIME2); (6) TABLE DROP → drop scheme then function; (7) TABLE ALTER → `False`; (8) version gate — `(9, 0, 0)` declines every mutating chain. |
 
 ## Running

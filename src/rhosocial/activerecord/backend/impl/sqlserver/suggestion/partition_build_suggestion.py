@@ -4,7 +4,9 @@
 Suggests the function -> scheme -> ON chain for CREATE TABLE time. Real chains
 are returned only when the plan names a function, data type and boundaries and
 the dialect's capability probes allow each tier; otherwise the explicit
-"unsupported" state (``False``).
+"unsupported" state (``False``). A chain also refuses a composite key: the
+partition function takes exactly one column, which is the one partitioning fact
+SQL Server does not share with MySQL or Oracle.
 """
 
 from __future__ import annotations
@@ -13,7 +15,7 @@ from typing import List
 
 from ....expression import Column
 from ....expression.bases import BaseExpression
-from ....suggestion import PartitionBuildSuggestion, PartitionRequest
+from ....suggestion import PartitionBuildSuggestion, PartitionProperty, PartitionRequest
 from ....suggestion.definitions import partition_property_reports
 from ..expression.query_parts.partition import (
     SQLServerPartitionByRangeClause,
@@ -45,6 +47,10 @@ class SQLServerPartitionBuildSuggestionMixin(SQLServerPartitionSuggestionBase):
             isinstance(key, BaseExpression) or (isinstance(key, str) and bool(key.strip()))
             for key in keys
         )
+        # A partition function addresses exactly one column: SQL Server refuses
+        # CREATE PARTITION FUNCTION ... (<a>, <b>), so a composite key is refused
+        # here instead of being rendered as SQL the server would reject.
+        one_key = valid_keys and len(keys) == 1
         definitions_ok = (
             range_ok
             and self.supports_partition_function()  # type: ignore[attr-defined]
@@ -56,50 +62,60 @@ class SQLServerPartitionBuildSuggestionMixin(SQLServerPartitionSuggestionBase):
         )
         keys_ok = (
             definitions_ok
-            and valid_keys
+            and one_key
             and scheme is not None
             and self.supports_partition_scheme()  # type: ignore[attr-defined]
             and self.supports_partitioned_table_creation()  # type: ignore[attr-defined]
         )
         reasons = {}
         if not range_ok:
-            reasons["strategy"] = "SQL Server partitions by RANGE only"
+            reasons[PartitionProperty.STRATEGY] = "SQL Server partitions by RANGE only"
         if not definitions_ok:
             if not range_ok:
-                reasons["definitions"] = "SQL Server partitions by RANGE only"
+                reasons[PartitionProperty.DEFINITIONS] = "SQL Server partitions by RANGE only"
             elif not self.supports_partition_function():
-                reasons["definitions"] = "this server version has no partition functions"
+                reasons[PartitionProperty.DEFINITIONS] = (
+                    "this server version has no partition functions"
+                )
             elif function is None:
-                reasons["definitions"] = "the plan names no partition function"
+                reasons[PartitionProperty.DEFINITIONS] = "the plan names no partition function"
             elif not (isinstance(data_type, str) and data_type.strip()):
-                reasons["definitions"] = "the plan names no partition-function data type"
+                reasons[PartitionProperty.DEFINITIONS] = (
+                    "the plan names no partition-function data type"
+                )
             else:
-                reasons["definitions"] = "the plan names no boundary values"
+                reasons[PartitionProperty.DEFINITIONS] = "the plan names no boundary values"
         if not keys_ok:
             if not range_ok:
-                reasons["keys"] = "SQL Server partitions by RANGE only"
+                reasons[PartitionProperty.KEYS] = "SQL Server partitions by RANGE only"
             elif not self.supports_partition_function():
-                reasons["keys"] = "this server version has no partition functions"
+                reasons[PartitionProperty.KEYS] = "this server version has no partition functions"
             elif not definitions_ok:
-                reasons["keys"] = reasons["definitions"]
+                reasons[PartitionProperty.KEYS] = reasons[PartitionProperty.DEFINITIONS]
             elif not named_keys:
-                reasons["keys"] = "the plan names no partition keys"
+                reasons[PartitionProperty.KEYS] = "the plan names no partition keys"
             elif not valid_keys:
-                reasons["keys"] = "a partition key is not a column or expression"
+                reasons[PartitionProperty.KEYS] = "a partition key is not a column or expression"
+            elif len(keys) > 1:
+                reasons[PartitionProperty.KEYS] = (
+                    "a SQL Server partition function takes one column, not a composite key"
+                )
             elif scheme is None:
-                reasons["keys"] = "partition keys need a scheme to be built ON"
+                reasons[PartitionProperty.KEYS] = "partition keys need a scheme to be built ON"
             elif not self.supports_partition_scheme():
-                reasons["keys"] = "this server version has no partition schemes"
+                reasons[PartitionProperty.KEYS] = "this server version has no partition schemes"
             else:
-                reasons["keys"] = "this server version has no partitioned-table creation"
+                reasons[PartitionProperty.KEYS] = (
+                    "this server version has no partitioned-table creation"
+                )
         reports = partition_property_reports(
             request.requested,
             (
                 name
                 for name, ok in (
-                    ("strategy", range_ok),
-                    ("keys", keys_ok),
-                    ("definitions", definitions_ok),
+                    (PartitionProperty.STRATEGY, range_ok),
+                    (PartitionProperty.KEYS, keys_ok),
+                    (PartitionProperty.DEFINITIONS, definitions_ok),
                 )
                 if ok
             ),
@@ -127,7 +143,7 @@ class SQLServerPartitionBuildSuggestionMixin(SQLServerPartitionSuggestionBase):
         ):
             return PartitionBuildSuggestion(
                 False,
-                reason=reasons["definitions"],
+                reason=reasons[PartitionProperty.DEFINITIONS],
                 property_reports=reports,
             )
 
@@ -183,6 +199,14 @@ class SQLServerPartitionBuildSuggestionMixin(SQLServerPartitionSuggestionBase):
                 return PartitionBuildSuggestion(
                     False,
                     reason="the plan names no usable partition key",
+                    property_reports=reports,
+                )
+            if len(key_nodes) > 1:
+                return PartitionBuildSuggestion(
+                    False,
+                    reason=(
+                        "a SQL Server partition function takes one column, not a composite key"
+                    ),
                     property_reports=reports,
                 )
             if scheme is None:

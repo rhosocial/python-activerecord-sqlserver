@@ -11,7 +11,7 @@ from __future__ import annotations
 from typing import List
 
 from ....expression.bases import BaseExpression
-from ....suggestion import PartitionAddSuggestion, PartitionRequest
+from ....suggestion import PartitionAddSuggestion, PartitionProperty, PartitionRequest
 from ....suggestion.definitions import partition_property_reports
 from ..expression.query_parts.partition import SQLServerPartitionFunctionSplitExpression
 from ._common import SQLServerPartitionSuggestionBase, _is_range
@@ -43,26 +43,35 @@ class SQLServerPartitionAddSuggestionMixin(SQLServerPartitionSuggestionBase):
         reasons = {}
         if not range_ok:
             blocker = "SQL Server has no partition mechanism for strategies other than RANGE"
-            reasons["definitions"] = blocker
-            reasons["table"] = blocker
+            reasons[PartitionProperty.DEFINITIONS] = blocker
+            reasons[PartitionProperty.TABLE] = blocker
         elif not split_ok:
             blocker = "this server version has no SPLIT RANGE support"
-            reasons["definitions"] = blocker
-            reasons["table"] = blocker
+            reasons[PartitionProperty.DEFINITIONS] = blocker
+            reasons[PartitionProperty.TABLE] = blocker
         else:
             if function is None:
-                reasons["definitions"] = "the plan names no partition function"
-                reasons["table"] = "the plan names no partition function"
+                reasons[PartitionProperty.DEFINITIONS] = "the plan names no partition function"
+                reasons[PartitionProperty.TABLE] = "the plan names no partition function"
             else:
                 if boundary is None:
-                    reasons["definitions"] = "the plan names no boundary to add"
+                    reasons[PartitionProperty.DEFINITIONS] = "the plan names no boundary to add"
                 if scheme is None:
-                    reasons["table"] = "the plan names no scheme for NEXT USED placement"
+                    reasons[PartitionProperty.TABLE] = (
+                        "the plan names no scheme for NEXT USED placement"
+                    )
                 elif self._suggestion_next_used(plan, scheme) is None:
-                    reasons["table"] = "the plan names no filegroup for NEXT USED"
+                    reasons[PartitionProperty.TABLE] = "the plan names no filegroup for NEXT USED"
         reports = partition_property_reports(
             request.requested,
-            (name for name, ok in (("table", table_ok), ("definitions", definitions_ok)) if ok),
+            (
+                name
+                for name, ok in (
+                    (PartitionProperty.TABLE, table_ok),
+                    (PartitionProperty.DEFINITIONS, definitions_ok),
+                )
+                if ok
+            ),
             reasons,
         )
 

@@ -11,7 +11,7 @@ from __future__ import annotations
 from typing import List
 
 from ....expression.bases import BaseExpression
-from ....suggestion import PartitionRequest, PartitionSplitSuggestion
+from ....suggestion import PartitionProperty, PartitionRequest, PartitionSplitSuggestion
 from ....suggestion.definitions import partition_property_reports
 from ..expression.query_parts.partition import SQLServerPartitionFunctionSplitExpression
 from ._common import SQLServerPartitionSuggestionBase, _is_range
@@ -45,31 +45,35 @@ class SQLServerPartitionSplitSuggestionMixin(SQLServerPartitionSuggestionBase):
         reasons = {}
         if not range_ok:
             blocker = "SQL Server partitions by RANGE only"
-            reasons["table"] = blocker
-            reasons["source"] = blocker
-            reasons["target"] = blocker
+            reasons[PartitionProperty.TABLE] = blocker
+            reasons[PartitionProperty.SOURCE] = blocker
+            reasons[PartitionProperty.TARGET] = blocker
         elif not split_ok:
             blocker = "this server version has no SPLIT RANGE support"
-            reasons["table"] = blocker
-            reasons["source"] = blocker
-            reasons["target"] = blocker
+            reasons[PartitionProperty.TABLE] = blocker
+            reasons[PartitionProperty.SOURCE] = blocker
+            reasons[PartitionProperty.TARGET] = blocker
         else:
             if function is None:
-                reasons["table"] = "the plan names no partition function"
+                reasons[PartitionProperty.TABLE] = "the plan names no partition function"
             elif scheme is None:
-                reasons["table"] = "the plan names no scheme to place the new partition on"
+                reasons[PartitionProperty.TABLE] = (
+                    "the plan names no scheme to place the new partition on"
+                )
             if boundary is None:
-                reasons["source"] = "the plan names no boundary to split"
+                reasons[PartitionProperty.SOURCE] = "the plan names no boundary to split"
             if target is None:
-                reasons["target"] = "the plan names no target filegroup for NEXT USED"
+                reasons[PartitionProperty.TARGET] = (
+                    "the plan names no target filegroup for NEXT USED"
+                )
         reports = partition_property_reports(
             request.requested,
             (
                 name
                 for name, ok in (
-                    ("table", table_ok),
-                    ("source", source_ok),
-                    ("target", target_ok),
+                    (PartitionProperty.TABLE, table_ok),
+                    (PartitionProperty.SOURCE, source_ok),
+                    (PartitionProperty.TARGET, target_ok),
                 )
                 if ok
             ),

@@ -21,7 +21,7 @@ from rhosocial.activerecord.backend.expression.statements import (
     PartitionByRangeClause,
 )
 from rhosocial.activerecord.backend.impl.sqlserver.dialect import SQLServerDialect
-from rhosocial.activerecord.backend.suggestion import PartitionRequest
+from rhosocial.activerecord.backend.suggestion import PartitionProperty, PartitionRequest
 
 # A modern server: the (10, 0, 0) partitioning gate is open. See script 02 and
 # the README for what a (9, 0, 0) dialect does instead.
@@ -105,12 +105,35 @@ def scenario_declines():
     render(DIALECT.suggest_partition_build(PartitionRequest.for_build(RANGE)))
 
 
+def scenario_composite_key():
+    """A partition function takes one column; a key tuple is refused."""
+    print("== 5. composite keys are refused, not rendered ==")
+    plan = {
+        "function": "pf_events",
+        "data_type": "DATE",
+        "boundaries": (date(2026, 1, 1), date(2026, 2, 1)),
+        "scheme": "ps_events",
+        "all_filegroup": "PRIMARY",
+    }
+    suggestion = DIALECT.suggest_partition_build(
+        PartitionRequest.for_build(RANGE, keys=("created_at", "region"), definitions=(plan,))
+    )
+    render(suggestion)
+    print(f"  reason: {suggestion.reason}")
+    reports = {report.name: report for report in suggestion.property_reports}
+    print(
+        f"  keys honoured: {reports[PartitionProperty.KEYS].honoured} "
+        f"({reports[PartitionProperty.KEYS].reason})"
+    )
+
+
 def main():
     print("SQL Server partition BUILD suggestions (offline, version 16.0.0)")
     scenario_function_and_scheme()
     scenario_with_partition_key()
     scenario_range_left_with_filegroups()
     scenario_declines()
+    scenario_composite_key()
 
 
 if __name__ == "__main__":

@@ -8,7 +8,11 @@ other strategies and a real expression chain for a known RANGE boundary.
 
 from __future__ import annotations
 
-from ....suggestion import PartitionMergeSuggestion, PartitionRequest
+from ....suggestion import (
+    PartitionMergeSuggestion,
+    PartitionProperty,
+    PartitionRequest,
+)
 from ....suggestion.definitions import partition_property_reports
 from ..expression.query_parts.partition import SQLServerPartitionFunctionMergeExpression
 from ._common import SQLServerPartitionSuggestionBase, _is_range
@@ -32,10 +36,12 @@ class SQLServerPartitionMergeSuggestionMixin(SQLServerPartitionSuggestionBase):
         )
 
         range_ok = _is_range(request.strategy)
-        reasons = {} if range_ok else {"strategy": "SQL Server partitions by RANGE only"}
+        reasons = {}
+        if not range_ok:
+            reasons[PartitionProperty.STRATEGY] = "SQL Server partitions by RANGE only"
         reports = partition_property_reports(
             request.requested,
-            ("strategy",) if range_ok else (),
+            (PartitionProperty.STRATEGY,) if range_ok else (),
             reasons,
         )
 

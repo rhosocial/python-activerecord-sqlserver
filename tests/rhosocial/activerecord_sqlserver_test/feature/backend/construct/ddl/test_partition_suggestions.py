@@ -26,10 +26,13 @@ from rhosocial.activerecord.backend.suggestion import (
     PartitionAddSuggestion,
     PartitionBuildSuggestion,
     PartitionDropSuggestion,
+    PartitionFallback,
     PartitionMergeSuggestion,
+    PartitionProperty,
     PartitionRequest,
     PartitionRetentionSuggestion,
     PartitionSplitSuggestion,
+    PartitionStrategy,
     PartitionTableAlterSuggestion,
     PartitionTableDropSuggestion,
 )
@@ -70,15 +73,26 @@ PROTOCOLS = (
 
 #: The plan properties each suggestion reads, and therefore reports on. Only
 #: these are requested: an unrequested property must never appear in an answer.
+#: The names are vocabulary members, so an answer cannot invent a property the
+#: request never named.
 REQUESTED_PROPERTIES = {
-    "build": ("strategy", "keys", "definitions"),
-    "table_drop": ("table",),
-    "table_alter": ("table", "strategy"),
-    "add": ("table", "definitions"),
-    "drop": ("table", "names"),
-    "split": ("table", "source", "target"),
-    "merge": ("strategy",),
-    "retention": ("strategy", "cutoff", "definitions", "table"),
+    "build": (
+        PartitionProperty.STRATEGY,
+        PartitionProperty.KEYS,
+        PartitionProperty.DEFINITIONS,
+    ),
+    "table_drop": (PartitionProperty.TABLE,),
+    "table_alter": (PartitionProperty.TABLE, PartitionProperty.STRATEGY),
+    "add": (PartitionProperty.TABLE, PartitionProperty.DEFINITIONS),
+    "drop": (PartitionProperty.TABLE, PartitionProperty.NAMES),
+    "split": (PartitionProperty.TABLE, PartitionProperty.SOURCE, PartitionProperty.TARGET),
+    "merge": (PartitionProperty.STRATEGY,),
+    "retention": (
+        PartitionProperty.STRATEGY,
+        PartitionProperty.CUTOFF,
+        PartitionProperty.DEFINITIONS,
+        PartitionProperty.TABLE,
+    ),
 }
 
 _REQUEST_FACTORIES = {
@@ -192,8 +206,42 @@ def test_build_returns_three_tier_chain(dialect):
     assert "AS RANGE LEFT FOR VALUES (1, 2)" in _sql(left.operations)
 
 
+def test_build_refuses_a_composite_partition_key(dialect):
+    """A partition function takes one column; a key tuple is refused, not rendered.
+
+    SQL Server rejects ``CREATE PARTITION FUNCTION ... (<a>, <b>)`` and a table
+    ``ON <scheme> (<a>, <b>)``, so the answer is ``False`` with a reason naming
+    the single-column limit, and ``keys`` is reported unhonoured.
+    """
+    suggestion = dialect.suggest_partition_build(
+        _request("build", _strategy(dialect), _plan(), keys=["created_at", "region"])
+    )
+    assert suggestion.operations is False
+    assert "one column" in suggestion.reason
+    reports = {report.name: report for report in suggestion.property_reports}
+    assert reports[PartitionProperty.KEYS].honoured is False
+    assert "one column" in reports[PartitionProperty.KEYS].reason
+
+    # The single-key build still returns its three-tier chain: the refusal is
+    # the composite form, not the ON clause itself.
+    single = dialect.suggest_partition_build(
+        _request("build", _strategy(dialect), _plan(), keys=["created_at"])
+    )
+    assert isinstance(single.operations, tuple)
+    assert "ON [ps_logs] ([created_at])" in _sql(single.operations)
+
+
 def test_build_declines_unsupported_strategies_and_incomplete_plans(dialect):
-    for strategy in (_strategy(dialect, "LIST"), _strategy(dialect, "HASH"), "SPATIAL"):
+    """A non-RANGE word refuses, whether it arrives as a clause or as a member.
+
+    ``RANGE COLUMNS`` is the member spelling MySQL uses: the word is in the
+    shared vocabulary, and SQL Server still refuses it.
+    """
+    for strategy in (
+        _strategy(dialect, "LIST"),
+        _strategy(dialect, "HASH"),
+        PartitionStrategy.RANGE_COLUMNS,
+    ):
         assert (
             dialect.suggest_partition_build(_request("build", strategy, _plan())).operations
             is False
@@ -440,7 +488,7 @@ def test_absent_properties_are_reported_unhonoured_with_a_reason(dialect):
         reports = {report.name: report for report in suggestion.property_reports}
         assert set(reports) == set(requested)
         for property_name in requested:
-            if property_name == "strategy" and name != "table_alter":
+            if property_name == PartitionProperty.STRATEGY and name != "table_alter":
                 assert reports[property_name].honoured is True
             else:
                 assert reports[property_name].honoured is False
@@ -448,13 +496,17 @@ def test_absent_properties_are_reported_unhonoured_with_a_reason(dialect):
 
 
 def test_table_alter_names_its_only_alternative(dialect):
-    """The refusal points at drop-and-recreate; no other answer invents one."""
+    """The refusal points at rebuilding; no other answer invents one."""
     suggestion = dialect.suggest_partition_table_alter(
         _request("table_alter", _strategy(dialect), _plan())
     )
     assert suggestion.operations is False
     assert suggestion.reason
-    assert suggestion.alternatives == ("drop and recreate the partition function and scheme",)
+    assert suggestion.alternatives == (PartitionFallback.REBUILD,)
+    # The kind is a vocabulary member; the prose that used to spell it out
+    # moved into the reason, which still names what a rebuild would do.
+    assert isinstance(suggestion.alternatives[0], PartitionFallback)
+    assert "drop and recreate the partition function and scheme" in suggestion.reason
 
     for name in ("build", "add", "drop", "split", "merge", "retention", "table_drop"):
         refused = getattr(dialect, f"suggest_partition_{name}")(

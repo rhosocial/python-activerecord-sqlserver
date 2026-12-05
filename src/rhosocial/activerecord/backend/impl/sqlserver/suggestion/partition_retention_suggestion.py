@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from typing import Any, List, Sequence
 
-from ....suggestion import PartitionRequest, PartitionRetentionSuggestion
+from ....suggestion import PartitionProperty, PartitionRequest, PartitionRetentionSuggestion
 from ....suggestion.definitions import partition_property_reports
 from ..expression.query_parts.partition import SQLServerPartitionFunctionMergeExpression
 from ._common import SQLServerPartitionSuggestionBase, _coerce_boundary, _get, _is_range
@@ -63,27 +63,29 @@ class SQLServerPartitionRetentionSuggestionMixin(SQLServerPartitionSuggestionBas
         reasons = {}
         if not range_ok:
             blocker = "SQL Server partitions by RANGE only"
-            reasons["strategy"] = blocker
-            reasons["cutoff"] = blocker
-            reasons["definitions"] = blocker
-            reasons["table"] = blocker
+            reasons[PartitionProperty.STRATEGY] = blocker
+            reasons[PartitionProperty.CUTOFF] = blocker
+            reasons[PartitionProperty.DEFINITIONS] = blocker
+            reasons[PartitionProperty.TABLE] = blocker
         elif not merge_ok:
             blocker = "this server version has no MERGE RANGE support"
-            reasons["strategy"] = blocker
-            reasons["cutoff"] = blocker
-            reasons["definitions"] = blocker
-            reasons["table"] = blocker
+            reasons[PartitionProperty.STRATEGY] = blocker
+            reasons[PartitionProperty.CUTOFF] = blocker
+            reasons[PartitionProperty.DEFINITIONS] = blocker
+            reasons[PartitionProperty.TABLE] = blocker
         else:
             if function is None:
-                reasons["table"] = "the plan names no partition function"
+                reasons[PartitionProperty.TABLE] = "the plan names no partition function"
             if cutoff is None:
-                reasons["cutoff"] = "the plan names no cutoff"
+                reasons[PartitionProperty.CUTOFF] = "the plan names no cutoff"
             if not (isinstance(data_type, str) and data_type.strip()):
-                reasons["definitions"] = "the plan names no partition-function data type"
+                reasons[PartitionProperty.DEFINITIONS] = (
+                    "the plan names no partition-function data type"
+                )
             elif not (isinstance(boundaries, (list, tuple)) and boundaries):
-                reasons["definitions"] = "the plan names no boundary values"
+                reasons[PartitionProperty.DEFINITIONS] = "the plan names no boundary values"
             elif cutoff is not None and not comparable:
-                reasons["definitions"] = (
+                reasons[PartitionProperty.DEFINITIONS] = (
                     "a boundary or the cutoff cannot be compared with the partition type"
                 )
         reports = partition_property_reports(
@@ -91,10 +93,10 @@ class SQLServerPartitionRetentionSuggestionMixin(SQLServerPartitionSuggestionBas
             (
                 name
                 for name, ok in (
-                    ("strategy", range_ok),
-                    ("cutoff", cutoff_ok),
-                    ("definitions", definitions_ok),
-                    ("table", table_ok),
+                    (PartitionProperty.STRATEGY, range_ok),
+                    (PartitionProperty.CUTOFF, cutoff_ok),
+                    (PartitionProperty.DEFINITIONS, definitions_ok),
+                    (PartitionProperty.TABLE, table_ok),
                 )
                 if ok
             ),
@@ -122,7 +124,9 @@ class SQLServerPartitionRetentionSuggestionMixin(SQLServerPartitionSuggestionBas
         ):
             return PartitionRetentionSuggestion(
                 False,
-                reason=reasons.get("definitions", "the retention plan is incomplete"),
+                reason=reasons.get(
+                    PartitionProperty.DEFINITIONS, "the retention plan is incomplete"
+                ),
                 property_reports=reports,
             )
 

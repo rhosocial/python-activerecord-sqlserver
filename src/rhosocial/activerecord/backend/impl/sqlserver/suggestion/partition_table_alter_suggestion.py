@@ -8,7 +8,12 @@ state (``False``) for every strategy.
 
 from __future__ import annotations
 
-from ....suggestion import PartitionRequest, PartitionTableAlterSuggestion
+from ....suggestion import (
+    PartitionFallback,
+    PartitionProperty,
+    PartitionRequest,
+    PartitionTableAlterSuggestion,
+)
 from ....suggestion.definitions import partition_property_reports
 from ._common import SQLServerPartitionSuggestionBase
 
@@ -26,24 +31,27 @@ class SQLServerPartitionTableAlterSuggestionMixin(SQLServerPartitionSuggestionBa
         Changing a function's type or direction means dropping and recreating
         the scaffolding, which moves every row; the maintenance executor
         refused that and asked the caller to do it explicitly. There is no
-        honest expression chain here, so the answer is ``False``.
+        honest expression chain here, so the answer is ``False``; the fallback
+        names rebuilding, and the reason spells out what that rebuild is.
         """
         reports = partition_property_reports(
             request.requested,
             (),
             {
-                "table": "SQL Server has no in-place ALTER of a partitioned table's scheme",
-                "strategy": (
-                    "changing the function's type or direction needs the scaffolding recreated"
+                PartitionProperty.TABLE: (
+                    "SQL Server has no in-place ALTER of a partitioned table's scheme"
                 ),
+                PartitionProperty.STRATEGY: "changing the function's type or direction needs "
+                "the scaffolding recreated",
             },
         )
         return PartitionTableAlterSuggestion(
             False,
-            alternatives=("drop and recreate the partition function and scheme",),
+            alternatives=(PartitionFallback.REBUILD,),
             reason=(
                 "SQL Server has no in-place ALTER of a partitioned table's scheme; "
-                "recreating the scaffolding moves every row"
+                "the only route is to drop and recreate the partition function and "
+                "scheme, and recreating the scaffolding moves every row"
             ),
             property_reports=reports,
         )
