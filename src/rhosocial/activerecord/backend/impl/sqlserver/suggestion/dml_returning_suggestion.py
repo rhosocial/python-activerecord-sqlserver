@@ -2,12 +2,12 @@
 """SQL Server's answer to how a write hands the affected rows back.
 
 T-SQL returns the affected rows through an ``OUTPUT`` clause, a result set the
-client reads back; it has no ``RETURNING`` result set and no single-value
-identity function. ``supports_returning_into()`` being true means the rows may
-be redirected ``INTO`` a table, a placement choice inside the same OUTPUT
-mechanism -- it does not make OUTPUT a bound ``RETURNING INTO`` call. The
-suggestion therefore names ``OUTPUT`` for every writable table, regardless of
-that probe.
+client reads back; it has no single-value identity function. The suggestion
+names ``IMMEDIATE`` for every writable table: the answer arrives with the write
+statement itself, and the renderer spells it ``OUTPUT``. ``supports_returning_into()``
+being true means the rows may be redirected ``INTO`` a table, a placement choice
+inside the same OUTPUT mechanism -- it does not change the mechanism, because the
+suggestion records when the answer comes back, not how it is spelled.
 
 The answer is operation-aware: INSERT, UPDATE and DELETE each consult their
 own OUTPUT capability and return OUTPUT when it is available. If it is not,
@@ -19,9 +19,9 @@ exists afterwards.
 There is no dialect-level ``last_insert_id``: an IDENTITY value comes back as a
 column of the OUTPUT result set, not as a statement-level scalar.
 
-A follow-up read needs a consistency guarantee too: the write and the read must
-share one explicit transaction, so the read observes the version the write
-produced. A pre-DELETE read reads BEFORE the write, so it also takes a row lock
+A follow-up read always shares the write's explicit transaction -- that is what
+``FOLLOW_UP`` means, so there is no separate consistency field. A pre-DELETE
+read reads BEFORE the write, so it also takes a row lock
 (``UPDLOCK``); without it another transaction could replace the row between the
 read and the delete. An after-write read needs no lock: the write itself holds
 the row until commit.
@@ -40,11 +40,9 @@ from ....suggestion import (
     FollowUpTiming,
     ObjectKind,
     ReturningColumns,
-    ReturningConsistency,
     ReturningMechanism,
     ReturningResult,
     ReturningScope,
-    ReturningValueType,
     follow_up_read,
     suggestion_property_reports,
 )
@@ -93,9 +91,7 @@ def _not_writable() -> DMLReturningSuggestion:
         mechanism=ReturningMechanism.NONE,
         result=ReturningResult.NONE,
         columns=ReturningColumns.NONE,
-        value_type=ReturningValueType.NONE,
         scope=ReturningScope.NONE,
-        consistency=ReturningConsistency.NONE,
         alternatives=_VIEW_ALTERNATIVES,
         reason=_VIEW_REASON,
         property_reports=_refused_reports(_VIEW_REASON),
@@ -110,12 +106,10 @@ def _output(bulk: bool) -> DMLReturningSuggestion:
     """
     return DMLReturningSuggestion(
         writable=True,
-        mechanism=ReturningMechanism.OUTPUT,
+        mechanism=ReturningMechanism.IMMEDIATE,
         result=ReturningResult.ROW,
         columns=ReturningColumns.ANY,
-        value_type=ReturningValueType.ANY,
         scope=ReturningScope.PER_ROW if bulk else ReturningScope.SINGLE,
-        consistency=ReturningConsistency.NONE,
         property_reports=suggestion_property_reports(_REQUEST_PROPERTIES, _REQUEST_PROPERTIES),
     )
 
@@ -128,13 +122,13 @@ def _follow_up(
 ) -> DMLReturningSuggestion:
     """Read the row back by a known key around the write.
 
-    The read always shares the write's explicit transaction: a weaker guarantee
-    cannot promise the row the write produced. A pre-write read locks the row,
-    because it must survive the gap before the write; an after-write read does
-    not, because the write still holds the row.
+    The read shares the write's explicit transaction -- a ``FOLLOW_UP`` answer
+    has no separate consistency field, because same-transaction is what the
+    mechanism means. A pre-write read locks the row, because it must survive the
+    gap before the write; an after-write read does not, because the write still
+    holds the row.
     """
     lock = FollowUpLock.ROW if timing is FollowUpTiming.BEFORE_WRITE else FollowUpLock.NONE
-    consistency = ReturningConsistency.SAME_TRANSACTION
     honoured = list(_REQUEST_PROPERTIES)
     reasons = {}
     if request.bulk:
@@ -148,10 +142,8 @@ def _follow_up(
         mechanism=ReturningMechanism.FOLLOW_UP,
         result=ReturningResult.ROW,
         columns=ReturningColumns.ANY,
-        value_type=ReturningValueType.ANY,
         scope=ReturningScope.SINGLE,
-        consistency=consistency,
-        follow_up=follow_up_read(key_source, timing=timing, consistency=consistency, lock=lock),
+        follow_up=follow_up_read(key_source, timing=timing, lock=lock),
         property_reports=suggestion_property_reports(_REQUEST_PROPERTIES, honoured, reasons),
     )
 
@@ -163,9 +155,7 @@ def _no_return() -> DMLReturningSuggestion:
         mechanism=ReturningMechanism.NONE,
         result=ReturningResult.NONE,
         columns=ReturningColumns.NONE,
-        value_type=ReturningValueType.NONE,
         scope=ReturningScope.NONE,
-        consistency=ReturningConsistency.NONE,
         alternatives=_NO_RETURN_ALTERNATIVES,
         reason=_NO_RETURN_REASON,
         property_reports=_refused_reports(_NO_RETURN_REASON),

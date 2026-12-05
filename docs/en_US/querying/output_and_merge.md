@@ -27,15 +27,16 @@ print(result.data)                   # rows projected by OUTPUT
 > 💡 *AI prompt: "Why does the backend use OUTPUT to return generated keys, and how does that differ from running a second SELECT?"*
 
 The dialect's `suggest_dml_returning` is operation-aware. For INSERT, UPDATE
-and DELETE it answers `OUTPUT` whenever that operation's capability is
-available:
+and DELETE it answers the immediate mechanism (`ReturningMechanism.IMMEDIATE`)
+whenever that operation's OUTPUT capability is available; the renderer spells
+it `OUTPUT`:
 
 - single-row `save()` / `update` / `delete` → `scope=SINGLE`;
 - a bulk write → `scope=PER_ROW` — SQL Server projects one row per affected
   row, so every model can be backfilled.
 
 There is no `last_insert_id` fallback. Without `OUTPUT`, the answer is a
-`FOLLOW_UP` read whose recipe carries the timing, key source and consistency:
+`FOLLOW_UP` read whose recipe carries the timing, key source and row lock:
 
 - INSERT reads **after** the write by the caller/primary key, or by the natural
   key when the caller supplied none; without either key the answer is `NONE`.
@@ -44,10 +45,10 @@ There is no `last_insert_id` fallback. Without `OUTPUT`, the answer is a
 - DELETE reads **before** the write, because the row no longer exists
   afterwards, by the primary key or the write predicate.
 
-After-write reads share the write's explicit transaction (`SAME_TRANSACTION`)
-and take no lock; the pre-DELETE read must share the same transaction **and**
-lock the row (`FollowUpLock.ROW`, rendered as `UPDLOCK`) so it cannot be
-replaced between the read and the delete. See the core
+A `FOLLOW_UP` read always runs in the same explicit transaction as the write —
+that is what the mechanism means. After-write reads take no lock; the pre-DELETE
+read must also lock the row (`FollowUpLock.ROW`, rendered as `UPDLOCK`) so it
+cannot be replaced between the read and the delete. See the core
 [DML write-back](https://github.com/rhosocial/python-activerecord/blob/main/docs/en_US/backend/dml_returning.md)
 chapter for the full decision flow.
 

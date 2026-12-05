@@ -30,11 +30,9 @@ from rhosocial.activerecord.backend.suggestion import (
     FollowUpReadPlan,
     FollowUpTiming,
     ReturningColumns,
-    ReturningConsistency,
     ReturningMechanism,
     ReturningResult,
     ReturningScope,
-    ReturningValueType,
 )
 from rhosocial.activerecord.base.fields import UseFieldGenerator
 from rhosocial.activerecord.model import ActiveRecord
@@ -125,15 +123,10 @@ def _follow_up_before_write_plan() -> DMLReturningSuggestion:
         mechanism=ReturningMechanism.FOLLOW_UP,
         result=ReturningResult.ROW,
         columns=ReturningColumns.ANY,
-        value_type=ReturningValueType.ANY,
         scope=ReturningScope.SINGLE,
-        consistency=ReturningConsistency.SAME_TRANSACTION,
         follow_up=FollowUpReadPlan(
             timing=FollowUpTiming.BEFORE_WRITE,
             key_source=FollowUpKeySource.PRIMARY_KEY,
-            columns=ReturningColumns.ANY,
-            scope=ReturningScope.SINGLE,
-            consistency=ReturningConsistency.SAME_TRANSACTION,
             lock=FollowUpLock.ROW,
         ),
     )
