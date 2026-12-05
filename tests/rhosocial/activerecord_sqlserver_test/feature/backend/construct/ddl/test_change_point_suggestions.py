@@ -53,6 +53,7 @@ from rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.partit
 )
 from rhosocial.activerecord.backend.impl.sqlserver.expression.objects.index import SQLServerIndexDefinition
 from rhosocial.activerecord.backend.suggestion import (
+    ChangePointFallback,
     ColumnReorderSuggestion,
     PartitionSchemeChangeSuggestion,
     TableConstraintChangeSuggestion,
@@ -207,6 +208,17 @@ class TestColumnReorder:
             )
             assert dialect.suggest_column_reorder(point).operations is False
 
+    def test_refusal_points_at_a_rebuild_and_keeps_the_prose(self, dialect):
+        point = ColumnReorderSuggestion(
+            table_name="events",
+            old_order=("id", "created_at"),
+            new_order=("created_at", "id"),
+            reordered_columns=("id", "created_at"),
+        )
+        answer = dialect.suggest_column_reorder(point)
+        assert answer.alternatives == (ChangePointFallback.REBUILD,)
+        assert "rebuild the table with the desired column order" in answer.reason
+
 
 class TestRefusalReports:
     """A refused change point explains itself, as the partition family does."""
@@ -265,7 +277,7 @@ class TestRefusalReports:
             assert answer.state == "unaddressable", label
             assert answer.operations is False, label
             assert answer.alternatives and all(
-                isinstance(item, str) and item for item in answer.alternatives
+                isinstance(item, ChangePointFallback) for item in answer.alternatives
             ), label
             assert answer.reason, label
             assert answer.property_reports, label
@@ -331,6 +343,15 @@ class TestTableConstraintChange:
         )
         assert isinstance(answer.operations[0].action, DropTableConstraintAction)
         assert isinstance(answer.operations[1].action, AddTableConstraintAction)
+
+    def test_refusal_points_at_a_rebuild_and_keeps_the_prose(self, dialect):
+        answer = dialect.suggest_table_constraint_change(
+            TableConstraintChangeSuggestion(
+                table_name="events", old_constraints=(("repr", "x"),)
+            )
+        )
+        assert answer.alternatives == (ChangePointFallback.REBUILD,)
+        assert "rebuild the table with the desired constraints" in answer.reason
 
     def test_frozen_add_projection_is_unsupported_with_reason(self, dialect):
         # The core's freeze drops the branch *class*: UNIQUE and PRIMARY KEY
@@ -460,6 +481,13 @@ class TestTableIndexChange:
             TableIndexChangeSuggestion(old_indexes=("ix",), new_indexes=("ix",))
         ).operations is None
 
+    def test_refusal_points_at_a_separate_statement_and_keeps_the_prose(self, dialect):
+        answer = dialect.suggest_table_index_change(
+            TableIndexChangeSuggestion(table_name="events", old_indexes=(("repr", "x"),))
+        )
+        assert answer.alternatives == (ChangePointFallback.SEPARATE_STATEMENT,)
+        assert "create or drop the index manually with CREATE INDEX / DROP INDEX" in answer.reason
+
 
 class TestPartitionSchemeChange:
     OLD = {"scheme": "ps_old", "function": "pf_old"}
@@ -556,6 +584,15 @@ class TestPartitionSchemeChange:
             )
         )
         assert answer.operations is None
+
+    def test_refusal_points_at_a_rebuild_and_keeps_the_prose(self, dialect):
+        answer = dialect.suggest_partition_scheme_change(
+            PartitionSchemeChangeSuggestion(
+                table_name="events", old_partition=self.OLD, new_partition=self.NEW
+            )
+        )
+        assert answer.alternatives == (ChangePointFallback.REBUILD,)
+        assert "rebuild the table partition by partition with an explicit SWITCH-back" in answer.reason
 
 
 class TestEnrichedChangePointContext:

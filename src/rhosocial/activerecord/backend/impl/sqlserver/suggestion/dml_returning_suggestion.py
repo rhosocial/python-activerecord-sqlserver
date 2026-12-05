@@ -33,6 +33,7 @@ from typing import Any, Optional, Tuple
 
 from ....suggestion import (
     DMLOperation,
+    DMLReturningFallback,
     DMLReturningRequest,
     DMLReturningSuggestion,
     FollowUpKeySource,
@@ -62,19 +63,17 @@ _REQUEST_PROPERTIES = (
 
 _VIEW_REASON = (
     "SQL Server does not assume a view is writable; the request names a view, "
-    "so no mechanism is chosen."
+    "so no mechanism is chosen: insert into a base table instead of a view."
 )
-_VIEW_ALTERNATIVES = ("insert into a base table instead of a view",)
+_VIEW_ALTERNATIVES = (DMLReturningFallback.WRITABLE_OBJECT,)
 
 _NO_RETURN_REASON = (
     "The operation's OUTPUT capability is unavailable and the INSERT carries no "
     "key the caller holds: no primary-key values (caller_key) and no natural key "
-    "identify the new row for a follow-up read."
+    "identify the new row for a follow-up read; set caller_key=True and supply "
+    "the primary-key values, or declare a natural key and set natural_key=True."
 )
-_NO_RETURN_ALTERNATIVES = (
-    "set caller_key=True and supply the primary-key values",
-    "declare a natural key and set natural_key=True",
-)
+_NO_RETURN_ALTERNATIVES = (DMLReturningFallback.SUPPLY_KEY,)
 
 
 def _refused_reports(reason: str) -> Tuple[Any, ...]:

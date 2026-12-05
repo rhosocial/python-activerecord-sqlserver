@@ -18,6 +18,7 @@ from rhosocial.activerecord.backend.impl.sqlserver.backend.backend import (
 from rhosocial.activerecord.backend.impl.sqlserver.dialect import SQLServerDialect
 from rhosocial.activerecord.backend.suggestion import (
     DMLOperation,
+    DMLReturningFallback,
     DMLReturningRequest,
     DMLReturningSuggestion,
     FollowUpKeySource,
@@ -260,6 +261,8 @@ class TestPropertyReports:
         assert all(report.honoured is False for report in answer.property_reports)
         assert all(report.reason for report in answer.property_reports)
         assert answer.reason and answer.alternatives
+        assert answer.alternatives == (DMLReturningFallback.WRITABLE_OBJECT,)
+        assert "insert into a base table instead of a view" in answer.reason
 
     def test_no_return_names_a_reason_and_the_keys_it_would_need(self, dialect, monkeypatch):
         _hide_output(dialect, monkeypatch, DMLOperation.INSERT)
@@ -271,9 +274,9 @@ class TestPropertyReports:
         assert all(report.honoured is False for report in answer.property_reports)
         assert all(report.reason for report in answer.property_reports)
         assert answer.reason
-        assert answer.alternatives
-        assert any("caller_key" in item for item in answer.alternatives)
-        assert any("natural_key" in item for item in answer.alternatives)
+        assert answer.alternatives == (DMLReturningFallback.SUPPLY_KEY,)
+        assert "set caller_key=True and supply the primary-key values" in answer.reason
+        assert "declare a natural key and set natural_key=True" in answer.reason
 
 
 class TestInsertFollowUp:

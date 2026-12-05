@@ -33,7 +33,11 @@ from ....expression.bases import BaseExpression
 from ....expression.objects import Index, Table
 from ....expression.statements import CreateIndexStatement, DropIndexStatement
 from ....expression.statements.ddl_table import IndexDefinition
-from ....suggestion import TableIndexChangeSuggestion, suggestion_property_reports
+from ....suggestion import (
+    ChangePointFallback,
+    TableIndexChangeSuggestion,
+    suggestion_property_reports,
+)
 from ._change_common import (
     fingerprint,
     live_by_name,
@@ -46,16 +50,21 @@ from ._change_common import (
 __all__ = ["SQLServerTableIndexChangeSuggestionMixin"]
 
 _REQUESTED = ("table_name", "old_index_declarations", "new_index_declarations")
-_ALTERNATIVES = ("create or drop the index manually with CREATE INDEX / DROP INDEX",)
+_ALTERNATIVES = (ChangePointFallback.SEPARATE_STATEMENT,)
+_ALTERNATIVE_PROSE = (
+    "The honest route is a separate statement: create or drop the index "
+    "manually with CREATE INDEX / DROP INDEX."
+)
 
 
 def _refuse(point: TableIndexChangeSuggestion, reason: str) -> TableIndexChangeSuggestion:
     """Refuse with the requested properties reported as unhonoured."""
+    full_reason = f"{reason} {_ALTERNATIVE_PROSE}"
     return replace(
         point,
         operations=False,
         alternatives=_ALTERNATIVES,
-        reason=reason,
+        reason=full_reason,
         property_reports=suggestion_property_reports(
             _REQUESTED, (), {name: reason for name in _REQUESTED}
         ),

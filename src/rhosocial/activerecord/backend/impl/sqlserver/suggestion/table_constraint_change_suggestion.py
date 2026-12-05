@@ -39,22 +39,30 @@ from ....expression.statements.ddl_table import (
     TablePrimaryKeyConstraint,
     TableUniqueConstraint,
 )
-from ....suggestion import TableConstraintChangeSuggestion, suggestion_property_reports
+from ....suggestion import (
+    ChangePointFallback,
+    TableConstraintChangeSuggestion,
+    suggestion_property_reports,
+)
 from ._change_common import fingerprint, live_by_name, named_values
 
 __all__ = ["SQLServerTableConstraintChangeSuggestionMixin"]
 
 _REQUESTED = ("table_name", "old_constraint_declarations", "new_constraint_declarations")
-_ALTERNATIVES = ("rebuild the table with the desired constraints",)
+_ALTERNATIVES = (ChangePointFallback.REBUILD,)
+_ALTERNATIVE_PROSE = (
+    "The remaining route is a rebuild: rebuild the table with the desired " "constraints."
+)
 
 
 def _refuse(point: TableConstraintChangeSuggestion, reason: str) -> TableConstraintChangeSuggestion:
     """Refuse with the requested properties reported as unhonoured."""
+    full_reason = f"{reason} {_ALTERNATIVE_PROSE}"
     return replace(
         point,
         operations=False,
         alternatives=_ALTERNATIVES,
-        reason=reason,
+        reason=full_reason,
         property_reports=suggestion_property_reports(
             _REQUESTED, (), {name: reason for name in _REQUESTED}
         ),

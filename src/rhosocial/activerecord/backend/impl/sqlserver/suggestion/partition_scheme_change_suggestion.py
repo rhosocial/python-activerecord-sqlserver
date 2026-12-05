@@ -38,7 +38,11 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from ....suggestion import PartitionSchemeChangeSuggestion, suggestion_property_reports
+from ....suggestion import (
+    ChangePointFallback,
+    PartitionSchemeChangeSuggestion,
+    suggestion_property_reports,
+)
 from ._change_common import projection_params
 
 __all__ = ["SQLServerPartitionSchemeChangeSuggestionMixin"]
@@ -48,9 +52,11 @@ _REASON = (
     "A scheme change needs a data-preserving rebuild: build the destination on "
     "the new scheme, switch the staged data back in, replace the live table, "
     "then drop the old scheme and function. SWITCH only moves data out, and the "
-    "suggestion contract cannot carry the switch-back or the replacement."
+    "suggestion contract cannot carry the switch-back or the replacement. The "
+    "only route is to rebuild the table partition by partition with an explicit "
+    "SWITCH-back."
 )
-_ALTERNATIVES = ("rebuild the table partition by partition with an explicit SWITCH-back",)
+_ALTERNATIVES = (ChangePointFallback.REBUILD,)
 
 
 class SQLServerPartitionSchemeChangeSuggestionMixin:

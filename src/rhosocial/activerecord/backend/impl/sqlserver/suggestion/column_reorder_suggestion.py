@@ -20,7 +20,11 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from ....suggestion import ColumnReorderSuggestion, suggestion_property_reports
+from ....suggestion import (
+    ChangePointFallback,
+    ColumnReorderSuggestion,
+    suggestion_property_reports,
+)
 
 __all__ = ["SQLServerColumnReorderSuggestionMixin"]
 
@@ -28,9 +32,10 @@ _REQUESTED = ("table_name", "old_fields", "new_fields")
 _REASON = (
     "SQL Server's disk-based ALTER TABLE has no column-position clause: ADD "
     "appends a column after all existing columns and ALTER COLUMN cannot move "
-    "one. Only a table rebuild can change a column's ordinal."
+    "one. Only a table rebuild can change a column's ordinal, so rebuild the "
+    "table with the desired column order."
 )
-_ALTERNATIVES = ("rebuild the table with the desired column order",)
+_ALTERNATIVES = (ChangePointFallback.REBUILD,)
 
 
 class SQLServerColumnReorderSuggestionMixin:
