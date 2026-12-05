@@ -22,6 +22,19 @@ class SQLServerTransactionMixin:
         """SQL Server doesn't support READ ONLY transactions."""
         return False
 
+    def supports_isolation_level_snapshot(self) -> bool:
+        """SQL Server spells SNAPSHOT explicitly; the standard four are generic.
+
+        The dialect claims the *syntax*: ``SET TRANSACTION ISOLATION LEVEL
+        SNAPSHOT`` is accepted. The level additionally needs
+        ``ALTER DATABASE ... SET ALLOW_SNAPSHOT_ISOLATION ON``; the dialect
+        does not inspect that database setting, and does not silently fall
+        back when it is off. The server answers explicitly at the first data
+        access (error 3952), which is what tells the caller the prerequisite
+        was not met.
+        """
+        return True
+
     def supports_isolation_level_in_begin(self) -> bool:
         """SQL Server requires SET TRANSACTION ISOLATION LEVEL before BEGIN."""
         return False

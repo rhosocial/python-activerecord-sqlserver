@@ -24,14 +24,16 @@ The backend defines `SQLServerIsolationLevel` with five values and maps core's
 | `READ_COMMITTED` | `IsolationLevel.READ_COMMITTED` | SQL Server default |
 | `REPEATABLE_READ` | `IsolationLevel.REPEATABLE_READ` | |
 | `SERIALIZABLE` | `IsolationLevel.SERIALIZABLE` | |
-| `SNAPSHOT` | — (backend-specific) | row-versioning isolation |
+| `SNAPSHOT` | `IsolationLevel.SNAPSHOT` | row-versioning isolation |
 
-`SNAPSHOT` has no portable equivalent, so it is selected with the dedicated
-`snapshot=True` argument on `begin()` (or the corresponding transaction
-context option). When a level is chosen, the manager emits
-`SET TRANSACTION ISOLATION LEVEL <level>` before the real `BEGIN TRANSACTION`.
-`SNAPSHOT` requires `ALLOW_SNAPSHOT_ISOLATION ON` on the database — a server
-setting the backend does not change on the caller's behalf.
+SNAPSHOT is selected either through the portable
+`IsolationLevel.SNAPSHOT` or the dedicated `snapshot=True` argument on
+`begin()` (or the corresponding transaction context option). When a level is
+chosen, the manager emits `SET TRANSACTION ISOLATION LEVEL <level>` before the
+real `BEGIN TRANSACTION`. `SNAPSHOT` requires `ALLOW_SNAPSHOT_ISOLATION ON` on
+the database — a server setting the backend does not change on the caller's
+behalf. The dialect claims the SNAPSHOT *syntax*; when the option is off, the
+first data access fails with error 3952 instead of silently downgrading.
 
 > 💡 *AI prompt: "What extra database setting must be enabled before SNAPSHOT isolation works, and why is it not the backend's job to enable it?"*
 

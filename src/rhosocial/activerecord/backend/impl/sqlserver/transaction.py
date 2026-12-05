@@ -36,6 +36,7 @@ ISOLATION_LEVEL_MAP = {
     IsolationLevel.READ_COMMITTED: SQLServerIsolationLevel.READ_COMMITTED,
     IsolationLevel.REPEATABLE_READ: SQLServerIsolationLevel.REPEATABLE_READ,
     IsolationLevel.SERIALIZABLE: SQLServerIsolationLevel.SERIALIZABLE,
+    IsolationLevel.SNAPSHOT: SQLServerIsolationLevel.SNAPSHOT,
 }
 
 
@@ -95,6 +96,9 @@ class SQLServerTransactionManager(TransactionManager):
         effective_iso = isolation_level
         if effective_iso is None and isinstance(self._isolation_level, IsolationLevel):
             effective_iso = self._isolation_level
+
+        if effective_iso is not None:
+            self._validate_isolation_level(effective_iso)
 
         if snapshot:
             self._sqlserver_isolation_level = SQLServerIsolationLevel.SNAPSHOT
