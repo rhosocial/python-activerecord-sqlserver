@@ -13,7 +13,6 @@ import re
 
 import pytest
 
-from rhosocial.activerecord.backend.dialect.partition_capability import PartitionCapability
 from rhosocial.activerecord.backend.expression import Column as ExprColumn
 from rhosocial.activerecord.backend.expression import Parameter
 from rhosocial.activerecord.backend.expression.objects import Table as TableObject
@@ -534,7 +533,10 @@ class TestPartitionSchemeChange:
 
     def test_edition_gate_is_honest(self):
         standard = SQLServerDialect((16, 0, 0), edition="Standard Edition")
-        assert standard.partition_capability() is PartitionCapability.UNSUPPORTED
+        # The three-way capability is derived from these probes by the
+        # migration layer; a Standard Edition server supports neither.
+        assert standard.supports_table_partitioning() is False
+        assert standard.supports_automatic_partitioning() is False
         answer = standard.suggest_partition_scheme_change(
             PartitionSchemeChangeSuggestion(
                 table_name="events", old_partition=self.OLD, new_partition=self.NEW
