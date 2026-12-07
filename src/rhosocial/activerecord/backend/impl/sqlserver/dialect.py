@@ -70,6 +70,8 @@ from rhosocial.activerecord.backend.dialect.mixins import (
     GeneratedColumnMixin,
     TriggerMixin,
     PartitionMixin,
+    PartitionMaintenanceMixin,
+    SubpartitionMaintenanceMixin,
     ILIKEMixin,
     FunctionMixin,
     # Column types: SQLServerColumnTypeMixin below supplies the whole table;
@@ -93,7 +95,11 @@ from .suggestion.partition_drop_suggestion import SQLServerPartitionDropSuggesti
 from .suggestion.partition_merge_suggestion import SQLServerPartitionMergeSuggestionMixin
 from .suggestion.partition_retention_suggestion import SQLServerPartitionRetentionSuggestionMixin
 from .suggestion.partition_split_suggestion import SQLServerPartitionSplitSuggestionMixin
-from .suggestion.partition_table_alter_suggestion import SQLServerPartitionTableAlterSuggestionMixin
+from .suggestion.create_table_suggestion import SQLServerCreateTableSuggestionMixin
+from .suggestion.drop_table_suggestion import SQLServerDropTableSuggestionMixin
+from .suggestion.partition_remove_partitioning_suggestion import (
+    SQLServerPartitionRemovePartitioningSuggestionMixin,
+)
 from .suggestion.partition_table_drop_suggestion import SQLServerPartitionTableDropSuggestionMixin
 from .suggestion.column_reorder_suggestion import SQLServerColumnReorderSuggestionMixin
 from .suggestion.table_constraint_change_suggestion import (
@@ -243,7 +249,9 @@ class SQLServerDialect(
     SQLServerPartitionMergeSuggestionMixin,
     SQLServerPartitionRetentionSuggestionMixin,
     SQLServerPartitionSplitSuggestionMixin,
-    SQLServerPartitionTableAlterSuggestionMixin,
+    SQLServerCreateTableSuggestionMixin,
+    SQLServerDropTableSuggestionMixin,
+    SQLServerPartitionRemovePartitioningSuggestionMixin,
     SQLServerPartitionTableDropSuggestionMixin,
     # The four migration change-point answers, ahead of every core mixin for
     # the same C3 reason: each owns exactly one ``suggest_*`` method.
@@ -441,6 +449,8 @@ class SQLServerDialect(
     # bundle it stands in for.
     SQLServerPartitionMixin,
     PartitionMixin,
+    PartitionMaintenanceMixin,
+    SubpartitionMaintenanceMixin,
     ILIKEMixin,
     FunctionMixin,
 ):

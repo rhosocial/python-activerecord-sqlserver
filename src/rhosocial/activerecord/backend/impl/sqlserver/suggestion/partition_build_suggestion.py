@@ -3,10 +3,10 @@
 
 Suggests the function -> scheme -> ON chain for CREATE TABLE time. Real chains
 are returned only when the plan names a function, data type and boundaries and
-the dialect's capability probes allow each tier; otherwise the explicit
-"unsupported" state (``False``). A chain also refuses a composite key: the
-partition function takes exactly one column, which is the one partitioning fact
-SQL Server does not share with MySQL or Oracle.
+the dialect's capability probes allow each tier; otherwise the answer is a
+typed refusal. A chain also refuses a composite key: the partition function
+takes exactly one column, which is the one partitioning fact SQL Server does
+not share with MySQL or Oracle.
 """
 
 from __future__ import annotations
@@ -16,12 +16,11 @@ from typing import List
 from ....expression import Column
 from ....expression.bases import BaseExpression
 from ....suggestion import PartitionBuildSuggestion, PartitionProperty, PartitionRequest
-from ....suggestion.definitions import partition_property_reports
 from ..expression.query_parts.partition import (
     SQLServerPartitionByRangeClause,
     SQLServerPartitionFunctionExpression,
 )
-from ._common import SQLServerPartitionSuggestionBase, _get, _is_range
+from ._common import SQLServerPartitionSuggestionBase, _get, _is_range, _refused, _valued
 
 __all__ = ["SQLServerPartitionBuildSuggestionMixin"]
 
@@ -30,7 +29,6 @@ class SQLServerPartitionBuildSuggestionMixin(SQLServerPartitionSuggestionBase):
     """Suggest the function -> scheme -> ON chain for SQL Server CREATE TABLE."""
 
     def suggest_partition_build(self, request: PartitionRequest) -> PartitionBuildSuggestion:
-        """Suggest the function -> scheme -> ON chain for CREATE TABLE time."""
         # SQL Server's layout (function, type, boundaries, scheme) is not
         # expressible in the generic scalar fields, so it travels as the
         # request's single definition; ``keys`` have their own field.
@@ -108,31 +106,29 @@ class SQLServerPartitionBuildSuggestionMixin(SQLServerPartitionSuggestionBase):
                 reasons[PartitionProperty.KEYS] = (
                     "this server version has no partitioned-table creation"
                 )
-        reports = partition_property_reports(
-            request.requested,
-            (
-                name
-                for name, ok in (
-                    (PartitionProperty.STRATEGY, range_ok),
-                    (PartitionProperty.KEYS, keys_ok),
-                    (PartitionProperty.DEFINITIONS, definitions_ok),
-                )
-                if ok
-            ),
-            reasons,
+        honoured = tuple(
+            name
+            for name, ok in (
+                (PartitionProperty.STRATEGY, range_ok),
+                (PartitionProperty.KEYS, keys_ok),
+                (PartitionProperty.DEFINITIONS, definitions_ok),
+            )
+            if ok
         )
 
         if not range_ok:
-            return PartitionBuildSuggestion(
-                False,
-                reason="SQL Server partitions by RANGE only",
-                property_reports=reports,
+            return _refused(
+                request,
+                PartitionBuildSuggestion,
+                honoured=honoured,
+                reasons=reasons,
             )
         if not self.supports_partition_function():  # type: ignore[attr-defined]
-            return PartitionBuildSuggestion(
-                False,
-                reason="this server version has no partition functions",
-                property_reports=reports,
+            return _refused(
+                request,
+                PartitionBuildSuggestion,
+                honoured=honoured,
+                reasons=reasons,
             )
         if (
             function is None
@@ -141,10 +137,11 @@ class SQLServerPartitionBuildSuggestionMixin(SQLServerPartitionSuggestionBase):
             or not isinstance(boundaries, (list, tuple))
             or not boundaries
         ):
-            return PartitionBuildSuggestion(
-                False,
-                reason=reasons[PartitionProperty.DEFINITIONS],
-                property_reports=reports,
+            return _refused(
+                request,
+                PartitionBuildSuggestion,
+                honoured=honoured,
+                reasons=reasons,
             )
 
         operations: List[BaseExpression] = [
@@ -153,35 +150,40 @@ class SQLServerPartitionBuildSuggestionMixin(SQLServerPartitionSuggestionBase):
                 function,
                 data_type,
                 list(boundaries),
-                range_direction=_get(
-                    plan,
-                    "range_direction",
-                    "RIGHT",
-                ),
+                range_direction=_get(plan, "range_direction", "RIGHT"),
             )
         ]
         if scheme is not None:
             if not self.supports_partition_scheme():  # type: ignore[attr-defined]
-                return PartitionBuildSuggestion(
-                    False,
-                    reason="this server version has no partition schemes",
-                    property_reports=reports,
+                return _refused(
+                    request,
+                    PartitionBuildSuggestion,
+                    honoured=honoured,
+                    reasons={
+                        PartitionProperty.KEYS: "this server version has no partition schemes"
+                    },
                 )
             scheme_expression = self._suggestion_scheme_expression(plan, function)
             if scheme_expression is None:
-                return PartitionBuildSuggestion(
-                    False,
-                    reason="the scheme names no filegroup",
-                    property_reports=reports,
+                return _refused(
+                    request,
+                    PartitionBuildSuggestion,
+                    honoured=honoured,
+                    reasons={PartitionProperty.KEYS: "the scheme names no filegroup"},
                 )
             operations.append(scheme_expression)
 
         if keys:
             if not self.supports_partitioned_table_creation():  # type: ignore[attr-defined]
-                return PartitionBuildSuggestion(
-                    False,
-                    reason="this server version has no partitioned-table creation",
-                    property_reports=reports,
+                return _refused(
+                    request,
+                    PartitionBuildSuggestion,
+                    honoured=honoured,
+                    reasons={
+                        PartitionProperty.KEYS: (
+                            "this server version has no partitioned-table creation"
+                        )
+                    },
                 )
             key_nodes: List[BaseExpression] = []
             for key in keys:
@@ -190,30 +192,41 @@ class SQLServerPartitionBuildSuggestionMixin(SQLServerPartitionSuggestionBase):
                 elif isinstance(key, str) and key.strip():
                     key_nodes.append(Column(self, key))
                 else:
-                    return PartitionBuildSuggestion(
-                        False,
-                        reason="a partition key is not a column or expression",
-                        property_reports=reports,
+                    return _refused(
+                        request,
+                        PartitionBuildSuggestion,
+                        honoured=honoured,
+                        reasons={
+                            PartitionProperty.KEYS: (
+                                "a partition key is not a column or expression"
+                            )
+                        },
                     )
             if not key_nodes:
-                return PartitionBuildSuggestion(
-                    False,
-                    reason="the plan names no usable partition key",
-                    property_reports=reports,
+                return _refused(
+                    request,
+                    PartitionBuildSuggestion,
+                    honoured=honoured,
+                    reasons={PartitionProperty.KEYS: "the plan names no usable partition key"},
                 )
             if len(key_nodes) > 1:
-                return PartitionBuildSuggestion(
-                    False,
-                    reason=(
-                        "a SQL Server partition function takes one column, not a composite key"
-                    ),
-                    property_reports=reports,
+                return _refused(
+                    request,
+                    PartitionBuildSuggestion,
+                    honoured=honoured,
+                    reasons={
+                        PartitionProperty.KEYS: (
+                            "a SQL Server partition function takes one column, "
+                            "not a composite key"
+                        )
+                    },
                 )
             if scheme is None:
-                return PartitionBuildSuggestion(
-                    False,
-                    reason="partition keys need a scheme to be built ON",
-                    property_reports=reports,
+                return _refused(
+                    request,
+                    PartitionBuildSuggestion,
+                    honoured=honoured,
+                    reasons={PartitionProperty.KEYS: "partition keys need a scheme to be built ON"},
                 )
             operations.append(
                 SQLServerPartitionByRangeClause(
@@ -223,4 +236,4 @@ class SQLServerPartitionBuildSuggestionMixin(SQLServerPartitionSuggestionBase):
                     range_direction=_get(plan, "range_direction", "RIGHT"),
                 )
             )
-        return PartitionBuildSuggestion(tuple(operations), property_reports=reports)
+        return _valued(request, PartitionBuildSuggestion, operations, honoured=honoured)

@@ -40,7 +40,11 @@ from .partition_drop_suggestion import SQLServerPartitionDropSuggestionMixin
 from .partition_merge_suggestion import SQLServerPartitionMergeSuggestionMixin
 from .partition_retention_suggestion import SQLServerPartitionRetentionSuggestionMixin
 from .partition_split_suggestion import SQLServerPartitionSplitSuggestionMixin
-from .partition_table_alter_suggestion import SQLServerPartitionTableAlterSuggestionMixin
+from .create_table_suggestion import SQLServerCreateTableSuggestionMixin
+from .drop_table_suggestion import SQLServerDropTableSuggestionMixin
+from .partition_remove_partitioning_suggestion import (
+    SQLServerPartitionRemovePartitioningSuggestionMixin,
+)
 from .partition_table_drop_suggestion import SQLServerPartitionTableDropSuggestionMixin
 from .dml_returning_suggestion import SQLServerDMLReturningSuggestionMixin
 from .batch_limits_suggestion import SQLServerBatchLimitsSuggestionMixin
@@ -70,7 +74,9 @@ __all__ = [
     "SQLServerPartitionMergeSuggestionMixin",
     "SQLServerPartitionRetentionSuggestionMixin",
     "SQLServerPartitionSplitSuggestionMixin",
-    "SQLServerPartitionTableAlterSuggestionMixin",
+    "SQLServerCreateTableSuggestionMixin",
+    "SQLServerDropTableSuggestionMixin",
+    "SQLServerPartitionRemovePartitioningSuggestionMixin",
     "SQLServerPartitionTableDropSuggestionMixin",
     "SQLServerDMLReturningSuggestionMixin",
     "SQLServerBatchLimitsSuggestionMixin",

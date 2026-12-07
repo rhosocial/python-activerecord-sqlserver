@@ -12,9 +12,16 @@ from __future__ import annotations
 from typing import Any, List, Sequence
 
 from ....suggestion import PartitionProperty, PartitionRequest, PartitionRetentionSuggestion
-from ....suggestion.definitions import partition_property_reports
 from ..expression.query_parts.partition import SQLServerPartitionFunctionMergeExpression
-from ._common import SQLServerPartitionSuggestionBase, _coerce_boundary, _get, _is_range
+from ._common import (
+    SQLServerPartitionSuggestionBase,
+    _coerce_boundary,
+    _get,
+    _is_range,
+    _no_action,
+    _refused,
+    _valued,
+)
 
 __all__ = ["SQLServerPartitionRetentionSuggestionMixin"]
 
@@ -88,32 +95,23 @@ class SQLServerPartitionRetentionSuggestionMixin(SQLServerPartitionSuggestionBas
                 reasons[PartitionProperty.DEFINITIONS] = (
                     "a boundary or the cutoff cannot be compared with the partition type"
                 )
-        reports = partition_property_reports(
-            request.requested,
-            (
-                name
-                for name, ok in (
-                    (PartitionProperty.STRATEGY, range_ok),
-                    (PartitionProperty.CUTOFF, cutoff_ok),
-                    (PartitionProperty.DEFINITIONS, definitions_ok),
-                    (PartitionProperty.TABLE, table_ok),
-                )
-                if ok
-            ),
-            reasons,
+        honoured = tuple(
+            name
+            for name, ok in (
+                (PartitionProperty.STRATEGY, range_ok),
+                (PartitionProperty.CUTOFF, cutoff_ok),
+                (PartitionProperty.DEFINITIONS, definitions_ok),
+                (PartitionProperty.TABLE, table_ok),
+            )
+            if ok
         )
 
-        if not range_ok:
-            return PartitionRetentionSuggestion(
-                False,
-                reason="SQL Server partitions by RANGE only",
-                property_reports=reports,
-            )
-        if not self.supports_merge_partition():  # type: ignore[attr-defined]
-            return PartitionRetentionSuggestion(
-                False,
-                reason="this server version has no MERGE RANGE support",
-                property_reports=reports,
+        if not range_ok or not merge_ok:
+            return _refused(
+                request,
+                PartitionRetentionSuggestion,
+                honoured=honoured,
+                reasons=reasons,
             )
         if (
             function is None
@@ -122,12 +120,11 @@ class SQLServerPartitionRetentionSuggestionMixin(SQLServerPartitionSuggestionBas
             or not isinstance(boundaries, (list, tuple))
             or cutoff is None
         ):
-            return PartitionRetentionSuggestion(
-                False,
-                reason=reasons.get(
-                    PartitionProperty.DEFINITIONS, "the retention plan is incomplete"
-                ),
-                property_reports=reports,
+            return _refused(
+                request,
+                PartitionRetentionSuggestion,
+                honoured=honoured,
+                reasons=reasons,
             )
 
         try:
@@ -138,16 +135,30 @@ class SQLServerPartitionRetentionSuggestionMixin(SQLServerPartitionSuggestionBas
                 if _coerce_boundary(data_type, boundary) <= threshold
             ]
         except (TypeError, ValueError, ArithmeticError):
-            return PartitionRetentionSuggestion(
-                False,
-                reason="a boundary or the cutoff cannot be compared with the partition type",
-                property_reports=reports,
+            reasons[PartitionProperty.DEFINITIONS] = (
+                "a boundary or the cutoff cannot be compared with the partition type"
+            )
+            return _refused(
+                request,
+                PartitionRetentionSuggestion,
+                honoured=honoured,
+                reasons=reasons,
             )
 
         if not candidates:
-            return PartitionRetentionSuggestion(None, property_reports=reports)
+            return _no_action(
+                request,
+                PartitionRetentionSuggestion,
+                honoured=honoured,
+                reasons=reasons,
+            )
         operations: Sequence[SQLServerPartitionFunctionMergeExpression] = tuple(
             SQLServerPartitionFunctionMergeExpression(self, function, boundary)
             for boundary in candidates
         )
-        return PartitionRetentionSuggestion(tuple(operations), property_reports=reports)
+        return _valued(
+            request,
+            PartitionRetentionSuggestion,
+            operations,
+            honoured=honoured,
+        )

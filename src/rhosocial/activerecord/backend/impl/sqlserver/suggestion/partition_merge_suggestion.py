@@ -13,9 +13,8 @@ from ....suggestion import (
     PartitionProperty,
     PartitionRequest,
 )
-from ....suggestion.definitions import partition_property_reports
 from ..expression.query_parts.partition import SQLServerPartitionFunctionMergeExpression
-from ._common import SQLServerPartitionSuggestionBase, _is_range
+from ._common import SQLServerPartitionSuggestionBase, _is_range, _refused, _valued
 
 __all__ = ["SQLServerPartitionMergeSuggestionMixin"]
 
@@ -39,31 +38,27 @@ class SQLServerPartitionMergeSuggestionMixin(SQLServerPartitionSuggestionBase):
         reasons = {}
         if not range_ok:
             reasons[PartitionProperty.STRATEGY] = "SQL Server partitions by RANGE only"
-        reports = partition_property_reports(
-            request.requested,
-            (PartitionProperty.STRATEGY,) if range_ok else (),
-            reasons,
-        )
-
-        if not range_ok:
-            return PartitionMergeSuggestion(
-                False,
-                reason="SQL Server partitions by RANGE only",
-                property_reports=reports,
-            )
-        if not self.supports_merge_partition():  # type: ignore[attr-defined]
-            return PartitionMergeSuggestion(
-                False,
-                reason="this server version has no MERGE RANGE support",
-                property_reports=reports,
+        honoured = (PartitionProperty.STRATEGY,) if range_ok else ()
+        if not range_ok or not self.supports_merge_partition():  # type: ignore[attr-defined]
+            return _refused(
+                request,
+                PartitionMergeSuggestion,
+                honoured=honoured,
+                reasons=reasons,
             )
         if function is None or boundary is None:
-            return PartitionMergeSuggestion(
-                False,
-                reason="the plan names no partition function or boundary to merge",
-                property_reports=reports,
+            reasons[PartitionProperty.SOURCE] = (
+                "the plan names no partition function or boundary to merge"
             )
-        return PartitionMergeSuggestion(
+            return _refused(
+                request,
+                PartitionMergeSuggestion,
+                honoured=honoured,
+                reasons=reasons,
+            )
+        return _valued(
+            request,
+            PartitionMergeSuggestion,
             (SQLServerPartitionFunctionMergeExpression(self, function, boundary),),
-            property_reports=reports,
+            honoured=honoured,
         )

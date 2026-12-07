@@ -12,9 +12,13 @@ from typing import List
 
 from ....expression.bases import BaseExpression
 from ....suggestion import PartitionProperty, PartitionRequest, PartitionSplitSuggestion
-from ....suggestion.definitions import partition_property_reports
 from ..expression.query_parts.partition import SQLServerPartitionFunctionSplitExpression
-from ._common import SQLServerPartitionSuggestionBase, _is_range
+from ._common import (
+    SQLServerPartitionSuggestionBase,
+    _is_range,
+    _refused,
+    _valued,
+)
 
 __all__ = ["SQLServerPartitionSplitSuggestionMixin"]
 
@@ -66,41 +70,33 @@ class SQLServerPartitionSplitSuggestionMixin(SQLServerPartitionSuggestionBase):
                 reasons[PartitionProperty.TARGET] = (
                     "the plan names no target filegroup for NEXT USED"
                 )
-        reports = partition_property_reports(
-            request.requested,
-            (
-                name
-                for name, ok in (
-                    (PartitionProperty.TABLE, table_ok),
-                    (PartitionProperty.SOURCE, source_ok),
-                    (PartitionProperty.TARGET, target_ok),
-                )
-                if ok
-            ),
-            reasons,
+        honoured = tuple(
+            name
+            for name, ok in (
+                (PartitionProperty.TABLE, table_ok),
+                (PartitionProperty.SOURCE, source_ok),
+                (PartitionProperty.TARGET, target_ok),
+            )
+            if ok
         )
 
-        if not range_ok:
-            return PartitionSplitSuggestion(
-                False,
-                reason="SQL Server partitions by RANGE only",
-                property_reports=reports,
-            )
-        if not self.supports_split_partition():  # type: ignore[attr-defined]
-            return PartitionSplitSuggestion(
-                False,
-                reason="this server version has no SPLIT RANGE support",
-                property_reports=reports,
+        if not range_ok or not split_ok:
+            return _refused(
+                request,
+                PartitionSplitSuggestion,
+                honoured=honoured,
+                reasons=reasons,
             )
         if function is None or boundary is None:
-            return PartitionSplitSuggestion(
-                False,
-                reason="the plan names no partition function or boundary to split",
-                property_reports=reports,
+            return _refused(
+                request,
+                PartitionSplitSuggestion,
+                honoured=honoured,
+                reasons=reasons,
             )
 
         operations: List[BaseExpression] = []
         if target is not None:
             operations.append(target)
         operations.append(SQLServerPartitionFunctionSplitExpression(self, function, boundary))
-        return PartitionSplitSuggestion(tuple(operations), property_reports=reports)
+        return _valued(request, PartitionSplitSuggestion, operations, honoured=honoured)

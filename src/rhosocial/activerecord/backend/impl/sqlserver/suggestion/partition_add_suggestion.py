@@ -12,9 +12,8 @@ from typing import List
 
 from ....expression.bases import BaseExpression
 from ....suggestion import PartitionAddSuggestion, PartitionProperty, PartitionRequest
-from ....suggestion.definitions import partition_property_reports
 from ..expression.query_parts.partition import SQLServerPartitionFunctionSplitExpression
-from ._common import SQLServerPartitionSuggestionBase, _is_range
+from ._common import SQLServerPartitionSuggestionBase, _is_range, _refused, _valued
 
 __all__ = ["SQLServerPartitionAddSuggestionMixin"]
 
@@ -23,7 +22,6 @@ class SQLServerPartitionAddSuggestionMixin(SQLServerPartitionSuggestionBase):
     """Suggest NEXT USED + SPLIT RANGE as SQL Server's way to add a partition."""
 
     def suggest_partition_add(self, request: PartitionRequest) -> PartitionAddSuggestion:
-        """Suggest NEXT USED + SPLIT RANGE: SQL Server's way to add a partition."""
         # SQL Server's layout travels as the request's single definition.
         plan = request.definitions[0] if request.definitions else None
         function = self._suggestion_function(plan)
@@ -62,36 +60,21 @@ class SQLServerPartitionAddSuggestionMixin(SQLServerPartitionSuggestionBase):
                     )
                 elif self._suggestion_next_used(plan, scheme) is None:
                     reasons[PartitionProperty.TABLE] = "the plan names no filegroup for NEXT USED"
-        reports = partition_property_reports(
-            request.requested,
-            (
-                name
-                for name, ok in (
-                    (PartitionProperty.TABLE, table_ok),
-                    (PartitionProperty.DEFINITIONS, definitions_ok),
-                )
-                if ok
-            ),
-            reasons,
+        honoured = tuple(
+            name
+            for name, ok in (
+                (PartitionProperty.TABLE, table_ok),
+                (PartitionProperty.DEFINITIONS, definitions_ok),
+            )
+            if ok
         )
 
-        if not range_ok:
-            return PartitionAddSuggestion(
-                False,
-                reason="SQL Server has no partition mechanism for strategies other than RANGE",
-                property_reports=reports,
-            )
-        if not self.supports_split_partition():  # type: ignore[attr-defined]
-            return PartitionAddSuggestion(
-                False,
-                reason="this server version has no SPLIT RANGE support",
-                property_reports=reports,
-            )
-        if function is None or boundary is None:
-            return PartitionAddSuggestion(
-                False,
-                reason="the plan names no partition function or boundary to split",
-                property_reports=reports,
+        if not range_ok or not split_ok or function is None or boundary is None:
+            return _refused(
+                request,
+                PartitionAddSuggestion,
+                honoured=honoured,
+                reasons=reasons,
             )
 
         operations: List[BaseExpression] = []
@@ -99,4 +82,4 @@ class SQLServerPartitionAddSuggestionMixin(SQLServerPartitionSuggestionBase):
         if next_used is not None:
             operations.append(next_used)
         operations.append(SQLServerPartitionFunctionSplitExpression(self, function, boundary))
-        return PartitionAddSuggestion(tuple(operations), property_reports=reports)
+        return _valued(request, PartitionAddSuggestion, operations, honoured=honoured)
