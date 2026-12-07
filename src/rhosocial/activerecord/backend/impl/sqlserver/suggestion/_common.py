@@ -24,7 +24,6 @@ from typing import Any, Optional
 
 from ....suggestion import (
     PartitionOperation,
-    PartitionProperty,
     SuggestionAnswerStatus,
     SuggestionValueState,
     partition_property_reports,
