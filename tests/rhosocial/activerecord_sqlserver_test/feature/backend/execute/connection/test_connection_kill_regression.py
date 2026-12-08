@@ -29,7 +29,11 @@ REGRESSION_DATABASE = "ar_partition_regression"
 
 
 def _server() -> dict:
-    return dict(scenario(SCENARIOS[0]).server)
+    server = dict(scenario(SCENARIOS[0]).server)
+    # The scenario already carries its autocommit default; each caller below
+    # chooses it explicitly, so drop the duplicate keyword.
+    server.pop("autocommit", None)
+    return server
 
 
 def _config(database: str, autocommit: bool) -> SQLServerConnectionConfig:
