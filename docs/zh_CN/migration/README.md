@@ -51,7 +51,7 @@ backend.introspect_and_adapt()   # refresh the detected version before any versi
 
 ## 2. SQL Server 上的事务性 DDL
 
-**SQL Server 通常支持事务性 DDL。** 普通的模式语句 —— `CREATE TABLE`、`ALTER TABLE`、`DROP TABLE`、`CREATE INDEX` 等 —— 都会参与用户事务，并在事务回滚时一并回滚。因此，迁移组默认的 `TransactionMode.AUTO` 在本后端上提供原子性的组：中途失败不会应用任何内容，也不会写入版本记录。SQL Server 方言没有 `supports_transactional_ddl()` 覆盖实现，因此运行器报告 DDL 为事务性（默认值），这与上述行为一致。
+**SQL Server 通常支持事务性 DDL。** 普通的模式语句 —— `CREATE TABLE`、`ALTER TABLE`、`DROP TABLE`、`CREATE INDEX` 等 —— 都会参与用户事务，并在事务回滚时一并回滚。因此，迁移组默认的 `TransactionMode.AUTO` 在本后端上提供原子性的组：中途失败不会应用任何内容，也不会写入版本记录。SQL Server 方言在其事务性 DDL mixin 中将 `supports_transactional_ddl()` 声明为 `True`，因此运行器报告 DDL 为事务性，这与上述行为一致。
 
 编写迁移时需要注意的几点：
 

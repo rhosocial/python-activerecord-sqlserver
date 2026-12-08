@@ -40,6 +40,7 @@ from .ddl_table import SQLServerTableMixin
 from .identifier import SQLServerIdentifierMixin
 from .namespace import SQLServerNamespaceMixin
 from .transaction import SQLServerTransactionMixin
+from .transactional_d_d_l import SQLServerTransactionalDDLMixin
 from .function import SQLServerFunctionMixin
 from .ddl_type import SQLServerTypeDDLMixin
 from .trim import SQLServerTrimMixin
@@ -87,6 +88,7 @@ __all__ = [
     "SQLServerIdentifierMixin",
     "SQLServerNamespaceMixin",
     "SQLServerTransactionMixin",
+    "SQLServerTransactionalDDLMixin",
     "SQLServerFunctionMixin",
     "SQLServerTypeDDLMixin",
     "SQLServerTrimMixin",

@@ -65,6 +65,7 @@ from rhosocial.activerecord.backend.dialect.mixins import (
     DataTypeMixin,
     UserDefinedTypeMixin,
     TransactionControlMixin,
+    TransactionalDDLMixin,
     AutoIncrementColumnMixin,
     IdentityColumnMixin,
     GeneratedColumnMixin,
@@ -161,6 +162,7 @@ from .mixins.namespace import SQLServerNamespaceMixin
 from .mixins.identifier import SQLServerIdentifierMixin
 from .expression.objects.objects import SQLServerTable
 from .mixins.transaction import SQLServerTransactionMixin
+from .mixins.transactional_d_d_l import SQLServerTransactionalDDLMixin
 from .mixins.function import SQLServerFunctionMixin
 from .mixins.version_constants import (
     SQL_SERVER_2005,
@@ -402,6 +404,10 @@ class SQLServerDialect(
     SQLServerSetOperationMixin,
     SQLServerTableMixin,
     SQLServerTransactionMixin,
+    # The transactional-DDL answer lives in its own domain module (as it does
+    # in core and SQLite) and precedes the generic mixin it stands in for, so
+    # the group is addressed as ``sqlserver:transactional_ddl``.
+    SQLServerTransactionalDDLMixin,
     SQLServerFunctionMixin,
     SQLServerDateTimeMixin,
     # TRIM is the one of the four string nodes SQL Server spells differently.
@@ -438,6 +444,7 @@ class SQLServerDialect(
     IntrospectionMixin,
     # Newly added global mixins (previously missing from inheritance)
     TransactionControlMixin,
+    TransactionalDDLMixin,
     AutoIncrementColumnMixin,
     IdentityColumnMixin,
     GeneratedColumnMixin,

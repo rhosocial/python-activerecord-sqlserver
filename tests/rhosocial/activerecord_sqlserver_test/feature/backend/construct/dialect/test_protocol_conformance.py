@@ -160,6 +160,9 @@ SQLSERVER_PROTOCOLS = [
     dialect_protocols.SetOperationSupport,
     dialect_protocols.TemporalTableSupport,
     dialect_protocols.TransactionControlSupport,
+    # SQL Server holds DDL inside a transaction; SQLServerTransactionalDDLMixin
+    # declares the probe in its own ``transactional_ddl`` group.
+    dialect_protocols.TransactionalDDLSupport,
     dialect_protocols.TruncateSupport,
     dialect_protocols.UpsertSupport,
     dialect_protocols.WildcardSupport,
@@ -242,11 +245,6 @@ SQLSERVER_INTROSPECTION_REFUSED = [
 # ever satisfies one by accident, the negative test fails and forces a conscious
 # decision (move to SQLSERVER_PROTOCOLS or revert).
 SQLSERVER_NOT_IMPLEMENTED = [
-    # --- Tracked gaps ---
-    # SQL Server does hold DDL inside a transaction, but SQLServerDialect has
-    # not exposed supports_transactional_ddl() yet, so the dialect cannot
-    # answer. Move it to SQLSERVER_PROTOCOLS once the probe lands.
-    dialect_protocols.TransactionalDDLSupport,
     # --- Intentional non-support ---
     # SQL Server has no standalone COMMENT ON statement; comments use
     # sp_addextendedproperty (not modelled as a COMMENT ON expression).
@@ -294,6 +292,35 @@ class TestDialectProtocolConformance:
             f"SQLServerDialect does not implement protocol {protocol.__name__}, "
             f"missing methods: {get_all_protocol_methods(protocol) - set(dir(dialect))}"
         )
+
+
+class TestTransactionalDDL:
+    """SQL Server holds the schema statements this library renders in a transaction.
+
+    The answer is advisory: the migration group records it on a failure so a
+    caller knows whether the schema changed. It must be the engine's answer,
+    not a core default inherited because nobody declared one.
+    """
+
+    @pytest.fixture
+    def dialect(self):
+        return SQLServerDialect(SQLSERVER_VERSION)
+
+    def test_the_probe_answers_true(self, dialect):
+        assert dialect.supports_transactional_ddl() is True
+        assert isinstance(dialect, dialect_protocols.TransactionalDDLSupport)
+
+    def test_the_answer_is_declared_by_its_own_domain_module(self):
+        """The probe belongs to the transactional-DDL group, not a neighbour."""
+        from rhosocial.activerecord.backend.impl.sqlserver.mixins.transactional_d_d_l import (
+            SQLServerTransactionalDDLMixin,
+        )
+
+        dialect = SQLServerDialect(SQLSERVER_VERSION)
+        declarer = next(
+            cls for cls in type(dialect).__mro__ if "supports_transactional_ddl" in vars(cls)
+        )
+        assert declarer is SQLServerTransactionalDDLMixin
 
 
 class TestDialectNegativeProtocolConformance:
