@@ -105,3 +105,16 @@ def test_lifecycle_requests_reject_bare_table_names():
         DropTableRequest(table="orders")
     with pytest.raises(TypeError, match="Table reference"):
         PartitionRequest.for_table_drop(PartitionStrategy.RANGE, table="orders")
+
+def test_exchange_switches_a_partition_to_a_table(dialect):
+    """SWITCH PARTITION is SQL Server's exchange mechanism."""
+    source = Table(dialect, "orders", schema_name="dbo")
+    target = Table(dialect, "archive", schema_name="dbo")
+    request = PartitionRequest.for_exchange(
+        PartitionStrategy.RANGE, table=source, names=("2",), target=(target,)
+    )
+    answer = dialect.suggest_partition_exchange(request)
+    assert answer.state is SuggestionValueState.VALUED
+    assert answer.operations[0].to_sql()[0] == (
+        "ALTER TABLE [dbo].[orders] SWITCH PARTITION 2 TO [dbo].[archive]"
+    )

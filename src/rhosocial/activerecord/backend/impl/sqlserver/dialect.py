@@ -92,6 +92,7 @@ from .suggestion.generated_key_suggestion import (
 from .suggestion.partition_add_suggestion import SQLServerPartitionAddSuggestionMixin
 from .suggestion.partition_build_suggestion import SQLServerPartitionBuildSuggestionMixin
 from .suggestion.partition_drop_suggestion import SQLServerPartitionDropSuggestionMixin
+from .suggestion.partition_exchange_suggestion import SQLServerPartitionExchangeSuggestionMixin
 from .suggestion.partition_merge_suggestion import SQLServerPartitionMergeSuggestionMixin
 from .suggestion.partition_retention_suggestion import SQLServerPartitionRetentionSuggestionMixin
 from .suggestion.partition_split_suggestion import SQLServerPartitionSplitSuggestionMixin
@@ -246,6 +247,7 @@ class SQLServerDialect(
     SQLServerPartitionAddSuggestionMixin,
     SQLServerPartitionBuildSuggestionMixin,
     SQLServerPartitionDropSuggestionMixin,
+    SQLServerPartitionExchangeSuggestionMixin,
     SQLServerPartitionMergeSuggestionMixin,
     SQLServerPartitionRetentionSuggestionMixin,
     SQLServerPartitionSplitSuggestionMixin,

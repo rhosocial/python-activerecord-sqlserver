@@ -37,6 +37,7 @@ from .generated_key_suggestion import SQLServerGeneratedKeySuggestionMixin
 from .partition_add_suggestion import SQLServerPartitionAddSuggestionMixin
 from .partition_build_suggestion import SQLServerPartitionBuildSuggestionMixin
 from .partition_drop_suggestion import SQLServerPartitionDropSuggestionMixin
+from .partition_exchange_suggestion import SQLServerPartitionExchangeSuggestionMixin
 from .partition_merge_suggestion import SQLServerPartitionMergeSuggestionMixin
 from .partition_retention_suggestion import SQLServerPartitionRetentionSuggestionMixin
 from .partition_split_suggestion import SQLServerPartitionSplitSuggestionMixin
@@ -71,6 +72,7 @@ __all__ = [
     "SQLServerPartitionAddSuggestionMixin",
     "SQLServerPartitionBuildSuggestionMixin",
     "SQLServerPartitionDropSuggestionMixin",
+    "SQLServerPartitionExchangeSuggestionMixin",
     "SQLServerPartitionMergeSuggestionMixin",
     "SQLServerPartitionRetentionSuggestionMixin",
     "SQLServerPartitionSplitSuggestionMixin",
