@@ -8,14 +8,15 @@ specific behaviors and SQL dialect.
 """
 
 import logging
+import threading
 import time
 from contextvars import ContextVar
-from typing import Any, Dict, List, Optional, Tuple, Type
+from typing import Any, List, Optional, Tuple
 
 import pyodbc
-from pyodbc import Error as PyODBCError, InterfaceError
+from pyodbc import Error as PyODBCError
 
-from rhosocial.activerecord.backend.base import StorageBackend
+from rhosocial.activerecord.backend.base import StorageBackend, ensure_reconnect_allowed
 from rhosocial.activerecord.backend.base.execution_logging import (
     log_batch_start,
     log_batch_summary,
@@ -166,6 +167,10 @@ class SQLServerBackend(
         )
         self._connection = None
         self._transaction_manager = None
+        # Serialises connect/disconnect/reconnect/ping. Re-entrant because
+        # connect() initialises the session through execute(), which may
+        # itself probe and (in a pathological case) reconnect.
+        self._connection_lock = threading.RLock()
         self._default_suggestions_cache = None
         self._execution_noscan: ContextVar[Optional[bool]] = ContextVar(
             "sqlserver_execution_noscan", default=None
@@ -258,54 +263,81 @@ class SQLServerBackend(
         Raises:
             ConnectionError: If connection fails
         """
-        try:
-            conn_str = self.config.build_connection_string()
-            
-            self.log(
-                logging.INFO,
-                f"Connecting to SQL Server: {self.config.host}:{self.config.port}/{self.config.database}"
-            )
-            
-            conn_args = {
-                'autocommit': self.config.autocommit,
-                'timeout': self.config.timeout,
-            }
-            
-            self._connection = pyodbc.connect(conn_str, **conn_args)
-            
-            self.log(logging.INFO, "Connected to SQL Server database successfully")
-            self.introspect_and_adapt()
-            
-        except PyODBCError as e:
-            self.log(logging.DEBUG, f"Failed to connect to SQL Server: {str(e)}")
-            raise ConnectionError(f"Failed to connect to SQL Server: {str(e)}") from e
+        with self._connection_lock:
+            # Two threads that both saw "no connection" must not each open
+            # one: the second would overwrite the first and leak it.
+            if self._connection is not None:
+                return
+            try:
+                conn_str = self.config.build_connection_string()
+
+                self.log(
+                    logging.INFO,
+                    f"Connecting to SQL Server: {self.config.host}:{self.config.port}/{self.config.database}"
+                )
+
+                conn_args = {
+                    'autocommit': self.config.autocommit,
+                    'timeout': self.config.timeout,
+                }
+
+                self._connection = pyodbc.connect(conn_str, **conn_args)
+
+                self.log(logging.INFO, "Connected to SQL Server database successfully")
+                self.introspect_and_adapt()
+
+            except PyODBCError as e:
+                self.log(logging.DEBUG, f"Failed to connect to SQL Server: {str(e)}")
+                raise ConnectionError(f"Failed to connect to SQL Server: {str(e)}") from e
     
     def disconnect(self) -> None:
         """Close connection to SQL Server database.
-        
-        Safely closes the database connection, rolling back any
-        active transaction first.
+
+        An active transaction is rolled back first. Whatever happens to that
+        rollback (it typically fails when the session already died), the
+        connection object and the transaction manager are cleared in
+        ``finally``: keeping a dead connection around would let the next
+        statement silently run outside the caller's transaction.
         """
-        if self._connection:
-            try:
-                if self.transaction_manager.is_active:
-                    self.transaction_manager.rollback()
-                
-                self._connection.close()
+        with self._connection_lock:
+            connection = self._connection
+            manager = self._transaction_manager
+            if connection is None:
                 self._connection = None
+                self._cursor = None
+                self._transaction_manager = None
+                self.log(logging.DEBUG, "Disconnect called on already closed connection")
+                return
+
+            self.log(logging.INFO, "Disconnecting from SQL Server database")
+            try:
+                if manager is not None and manager.is_active:
+                    self.log(logging.WARNING, "Active transaction detected during disconnect, rolling back")
+                    try:
+                        manager.rollback()
+                    except Exception as exc:  # noqa: BLE001 - the close must still run
+                        self.log(
+                            logging.WARNING,
+                            f"Rollback during disconnect failed; the transaction outcome is "
+                            f"unknown and the manager is discarded: {exc}",
+                        )
+                connection.close()
                 self.log(logging.INFO, "Disconnected from SQL Server database")
-                
             except PyODBCError as e:
                 self.log(logging.WARNING, f"Error during disconnect: {str(e)}")
+            finally:
                 self._connection = None
-    
+                self._cursor = None
+                self._transaction_manager = None
+
     def _get_cursor(self):
         """Get a database cursor, ensuring connection is active.
         
         This method implements automatic connection health checking:
         - Checks if connection object exists
         - Verifies connection with a lightweight query
-        - Automatically reconnects if connection was lost
+        - Automatically reconnects if connection was lost -- but never while a
+          transaction owns the connection (see ``ensure_reconnect_allowed``)
         
         Returns:
             Database cursor object
@@ -313,19 +345,51 @@ class SQLServerBackend(
         if not self._connection:
             self.log(logging.DEBUG, "No connection, connecting...")
             self.connect()
-        
-        try:
-            probe, probe_params = health_check_sql(self.dialect)
-            cursor = self._connection.cursor()
-            cursor.execute(probe, probe_params)
-            cursor.fetchone()
-            cursor.close()
-        except (PyODBCError, InterfaceError) as e:
-            self.log(logging.DEBUG, f"Connection lost, reconnecting: {str(e)}")
-            self.disconnect()
-            self.connect()
-        
+        else:
+            try:
+                probe, probe_params = health_check_sql(self.dialect)
+                cursor = self._connection.cursor()
+                try:
+                    cursor.execute(probe, probe_params)
+                    cursor.fetchone()
+                finally:
+                    cursor.close()
+            except (PyODBCError, OSError) as error:
+                self.log(logging.DEBUG, f"Connection lost, reconnecting: {str(error)}")
+                ensure_reconnect_allowed(self, "reconnect after a lost connection")
+                if not self._reconnect():
+                    raise ConnectionError(
+                        "Failed to reconnect to SQL Server after the connection was lost"
+                    ) from error
+
         return self._connection.cursor()
+
+    def _reconnect(self) -> bool:
+        """Attempt to reconnect to the SQL Server instance.
+
+        Returns:
+            True if reconnection was successful, False otherwise.
+
+        Raises:
+            ConnectionLostError: If a transaction owns the connection; the
+                caller must roll it back or abort it first.
+        """
+        stale = self._connection
+        with self._connection_lock:
+            # Another thread may have replaced the connection while this one
+            # waited for the lock; reconnecting again would kill a healthy one.
+            if self._connection is not None and self._connection is not stale:
+                return True
+            ensure_reconnect_allowed(self, "reconnect")
+            try:
+                self.log(logging.INFO, "Attempting to reconnect...")
+                self.disconnect()
+                self.connect()
+                self.log(logging.INFO, "Reconnection successful")
+                return True
+            except Exception as e:
+                self.log(logging.WARNING, f"Reconnection failed: {str(e)}")
+                return False
     
     def execute(
         self,
@@ -538,32 +602,47 @@ class SQLServerBackend(
         
         Returns:
             True if connection is alive (or was successfully reconnected)
+
+        Raises:
+            ConnectionLostError: If a reconnect is needed while a transaction
+                is active. The transaction owns the connection; replacing it
+                would split the caller's work across two sessions.
         """
-        try:
+        with self._connection_lock:
             if not self._connection:
-                if reconnect:
-                    self.connect()
-                    return True
-                return False
-            
-            probe, probe_params = health_check_sql(self.dialect)
-            cursor = self._get_cursor()
-            cursor.execute(probe, probe_params)
-            cursor.fetchone()
-            cursor.close()
-            return True
-            
-        except PyODBCError as e:
-            self.log(logging.WARNING, f"Ping failed: {str(e)}")
-            if reconnect:
-                try:
-                    self.disconnect()
-                    self.connect()
-                    return True
-                except Exception as connect_error:
-                    self.log(logging.WARNING, f"Reconnect failed: {str(connect_error)}")
+                self.log(logging.DEBUG, "No active connection during ping")
+                if not reconnect:
                     return False
-            return False
+                ensure_reconnect_allowed(self, "ping")
+                try:
+                    self.log(logging.INFO, "Reconnecting during ping")
+                    self.connect()
+                    return True
+                except ConnectionError as e:
+                    self.log(logging.WARNING, f"Reconnection failed during ping: {str(e)}")
+                    return False
+
+            try:
+                self.log(logging.DEBUG, "Testing the connection with a liveness probe")
+                probe, probe_params = health_check_sql(self.dialect)
+                cursor = self._connection.cursor()
+                try:
+                    cursor.execute(probe, probe_params)
+                    cursor.fetchone()
+                finally:
+                    cursor.close()
+                return True
+
+            except (PyODBCError, OSError) as e:
+                self.log(logging.WARNING, f"Ping failed: {str(e)}")
+                if not reconnect:
+                    return False
+                # Raises ConnectionLostError instead of returning False when a
+                # transaction owns the connection.
+                if self._reconnect():
+                    return True
+                self.log(logging.WARNING, "Reconnection failed after ping")
+                return False
     
     def introspect_and_adapt(self) -> None:
         """Introspect backend and adapt to actual server capabilities.

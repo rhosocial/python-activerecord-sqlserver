@@ -6,12 +6,15 @@ This module provides async connectivity to SQL Server databases
 using aioodbc as the async driver wrapper.
 """
 
+import asyncio
 import logging
 import time
 from contextlib import asynccontextmanager
 from typing import Any, AsyncIterator, List, Optional, Set, Tuple
 
-from rhosocial.activerecord.backend.base import AsyncStorageBackend
+from pyodbc import Error as PyODBCError, OperationalError as PyODBCOperationalError
+
+from rhosocial.activerecord.backend.base import AsyncStorageBackend, ensure_reconnect_allowed
 from rhosocial.activerecord.backend.base.execution_logging import (
     log_batch_start,
     log_batch_summary,
@@ -150,6 +153,18 @@ class AsyncSQLServerBackend(
         )
         self._connection = None
         self._transaction_manager = None
+        # Serialises connect/disconnect/reconnect/ping across tasks. Created
+        # lazily: on Python 3.9 an asyncio.Lock() binds to the thread's current
+        # event loop, and a backend may be constructed before one exists.
+        self._connection_lock: Optional[asyncio.Lock] = None
+        # True while connect() initialises the session: the freshly opened
+        # connection needs no liveness probe, and probing there would try to
+        # reconnect under the lock its own caller already holds.
+        self._connecting = False
+        # True while disconnect() tears the session down: a rollback runs a
+        # statement through _get_cursor, and a probe failure there would try
+        # to reconnect under the lock disconnect already holds.
+        self._disconnecting = False
         self._default_suggestions_cache = None
 
         self._register_sqlserver_adapters()
@@ -228,59 +243,170 @@ class AsyncSQLServerBackend(
             self._transaction_manager = AsyncSQLServerTransactionManager(self, self.logger)
         return self._transaction_manager
     
+    def _lock(self) -> asyncio.Lock:
+        """The connection lock, created inside the running loop."""
+        if self._connection_lock is None:
+            self._connection_lock = asyncio.Lock()
+        return self._connection_lock
+
     async def connect(self) -> None:
         """Establish async connection to SQL Server database.
         
         Raises:
             ConnectionError: If connection fails
         """
+        async with self._lock():
+            await self._connect_locked()
+
+    async def _connect_locked(self) -> None:
+        """Open the connection; the caller holds ``_connection_lock``."""
+        if self._connection is not None:
+            # Two tasks that both saw "no connection" must not each open one.
+            return
         try:
             conn_str = self.config.build_connection_string()
-            
+
             self.log(
                 logging.INFO,
                 f"Connecting to SQL Server (async): {self.config.host}:{self.config.port}/{self.config.database}"
             )
-            
-            self._connection = await aioodbc.connect(
-                dsn=conn_str,
-                autocommit=self.config.autocommit,
-                timeout=self.config.timeout
-            )
-            
-            self.log(logging.INFO, "Async connection to SQL Server established")
-            await self.introspect_and_adapt()
-            
+
+            self._connecting = True
+            try:
+                self._connection = await aioodbc.connect(
+                    dsn=conn_str,
+                    autocommit=self.config.autocommit,
+                    timeout=self.config.timeout
+                )
+
+                self.log(logging.INFO, "Async connection to SQL Server established")
+                await self.introspect_and_adapt()
+            finally:
+                self._connecting = False
+
         except Exception as e:
             self.log(logging.DEBUG, f"Failed to connect to SQL Server: {str(e)}")
             raise ConnectionError(f"Failed to connect to SQL Server: {str(e)}") from e
     
     async def disconnect(self) -> None:
         """Close async connection to SQL Server database."""
-        if self._connection:
-            try:
-                if self.transaction_manager.is_active:
-                    await self.transaction_manager.rollback()
-                
-                await self._connection.close()
-                self._connection = None
-                self.log(logging.INFO, "Async connection to SQL Server closed")
-                
-            except Exception as e:
-                self.log(logging.WARNING, f"Error during disconnect: {str(e)}")
-                self._connection = None
-    
+        async with self._lock():
+            await self._disconnect_locked()
+
+    async def _disconnect_locked(self) -> None:
+        """Close the connection; the caller holds ``_connection_lock``.
+
+        An active transaction is rolled back first. The connection object and
+        the transaction manager are cleared in ``finally`` even when that
+        rollback fails (the usual case when the session already died): keeping
+        a dead connection installed would let the next statement run outside
+        the caller's transaction.
+        """
+        connection = self._connection
+        manager = self._transaction_manager
+        if connection is None:
+            self._connection = None
+            self._cursor = None
+            self._transaction_manager = None
+            self.log(logging.DEBUG, "Disconnect called on already closed connection")
+            return
+
+        self.log(logging.INFO, "Disconnecting from SQL Server database")
+        previous = self._disconnecting
+        self._disconnecting = True
+        try:
+            if manager is not None and manager.is_active:
+                self.log(logging.WARNING, "Active transaction detected during disconnect, rolling back")
+                try:
+                    await manager.rollback()
+                except Exception as exc:  # noqa: BLE001 - the close must still run
+                    self.log(
+                        logging.WARNING,
+                        f"Rollback during disconnect failed; the transaction outcome is "
+                        f"unknown and the manager is discarded: {exc}",
+                    )
+            await connection.close()
+            self.log(logging.INFO, "Async connection to SQL Server closed")
+        except Exception as e:
+            self.log(logging.WARNING, f"Error during disconnect: {str(e)}")
+        finally:
+            self._disconnecting = previous
+            self._connection = None
+            self._cursor = None
+            self._transaction_manager = None
+
+    async def _probe_connection(self) -> None:
+        """Run the liveness probe; raise when the session no longer answers.
+
+        aioodbc discards its underlying pyodbc connection after a
+        connection-close error, so a wrapper that already reports ``closed``
+        is treated as a failed probe instead of failing later with an
+        ``AttributeError`` from ``cursor()``.
+        """
+        if getattr(self._connection, "closed", False):
+            raise PyODBCOperationalError("08S01", "connection is closed")
+        probe, probe_params = health_check_sql(self.dialect)
+        probe_cursor = await self._connection.cursor()
+        try:
+            await probe_cursor.execute(probe, probe_params)
+            await probe_cursor.fetchone()
+        finally:
+            await probe_cursor.close()
+
     async def _get_cursor(self):
-        """Get an async database cursor.
-        
-        Returns:
-            Async database cursor object
+        """Get an async database cursor, ensuring the connection is alive.
+
+        Mirrors the synchronous pre-ping: a dead idle session is replaced
+        transparently, but never while a transaction owns it (the guard raises
+        ``ConnectionLostError`` instead).
         """
         if not self._connection:
             self.log(logging.DEBUG, "No connection, connecting...")
             await self.connect()
-        
+            return await self._connection.cursor()
+
+        if not self._connecting and not self._disconnecting:
+            try:
+                await self._probe_connection()
+            except (PyODBCError, OSError) as error:
+                self.log(logging.DEBUG, f"Connection lost, reconnecting: {str(error)}")
+                ensure_reconnect_allowed(self, "reconnect after a lost connection")
+                if not await self._reconnect():
+                    raise ConnectionError(
+                        "Failed to reconnect to SQL Server after the connection was lost"
+                    ) from error
+
         return await self._connection.cursor()
+
+    async def _reconnect(self) -> bool:
+        """Attempt to reconnect to the SQL Server instance.
+
+        Returns:
+            True if reconnection was successful, False otherwise.
+
+        Raises:
+            ConnectionLostError: If a transaction owns the connection.
+        """
+        stale = self._connection
+        async with self._lock():
+            # Another task may have replaced the connection while this one
+            # waited for the lock; reconnecting again would kill a healthy one.
+            if self._connection is not None and self._connection is not stale:
+                return True
+            return await self._reconnect_locked()
+
+    async def _reconnect_locked(self) -> bool:
+        """Replace the connection; the caller holds ``_connection_lock``."""
+        ensure_reconnect_allowed(self, "reconnect")
+        try:
+            self.log(logging.INFO, "Attempting to reconnect...")
+            await self._disconnect_locked()
+            await self._connect_locked()
+            self.log(logging.INFO, "Reconnection successful")
+            return True
+        except Exception as exc:
+            self.log(logging.WARNING, f"Reconnection failed: {str(exc)}")
+            return False
 
     async def _execute_control_sql_async(self, sql: str) -> None:
         """Run a session-control statement through the mapped error path."""
@@ -643,30 +769,44 @@ class AsyncSQLServerBackend(
         
         Returns:
             True if connection is alive
+
+        Raises:
+            ConnectionLostError: If a reconnect is needed while a transaction
+                is active. The transaction owns the connection; replacing it
+                would split the caller's work across two sessions.
         """
-        try:
-            if not self._connection:
-                if reconnect:
-                    await self.connect()
-                    return True
+        async with self._lock():
+            return await self._ping_locked(reconnect)
+
+    async def _ping_locked(self, reconnect: bool) -> bool:
+        """Probe the connection; the caller holds ``_connection_lock``."""
+        if not self._connection:
+            self.log(logging.DEBUG, "No active connection during ping")
+            if not reconnect:
                 return False
-            
-            probe, probe_params = health_check_sql(self.dialect)
-            async with await self._get_cursor() as cursor:
-                await cursor.execute(probe, probe_params)
-                await cursor.fetchone()
+            ensure_reconnect_allowed(self, "ping")
+            try:
+                self.log(logging.INFO, "Reconnecting during ping")
+                await self._connect_locked()
+                return True
+            except ConnectionError as e:
+                self.log(logging.WARNING, f"Reconnection failed during ping: {str(e)}")
+                return False
+
+        try:
+            self.log(logging.DEBUG, "Testing the connection with a liveness probe")
+            await self._probe_connection()
             return True
-            
-        except Exception as e:
+
+        except (PyODBCError, OSError) as e:
             self.log(logging.WARNING, f"Ping failed: {str(e)}")
-            if reconnect:
-                try:
-                    await self.disconnect()
-                    await self.connect()
-                    return True
-                except Exception as connect_error:
-                    self.log(logging.WARNING, f"Reconnect failed: {str(connect_error)}")
-                    return False
+            if not reconnect:
+                return False
+            # Raises ConnectionLostError instead of returning False when a
+            # transaction owns the connection.
+            if await self._reconnect_locked():
+                return True
+            self.log(logging.WARNING, "Reconnection failed after ping")
             return False
     
     async def introspect_and_adapt(self) -> None:
