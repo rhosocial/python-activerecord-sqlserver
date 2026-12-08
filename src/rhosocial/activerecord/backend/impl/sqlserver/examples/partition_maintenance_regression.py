@@ -155,8 +155,8 @@ def _steps(dialect, table: Table, names: Sequence[str]) -> List[Step]:
         ),
         "retention": PartitionRequest.for_retention(
             STRATEGY,
-            table=_plan(table=SCRATCH_TABLE, boundaries=[date(2026, 2, 1)]),
-            cutoff=date(2026, 2, 15),
+            table=_plan(table=SCRATCH_TABLE, boundaries=[date(2026, 3, 1)]),
+            cutoff=date(2026, 4, 1),
         ),
         # SQL Server has no DROP PARTITION: the intent is carried out as a
         # MERGE RANGE, so the name is the boundary value to merge away.
@@ -277,6 +277,16 @@ def _config_from_environment() -> SQLServerConnectionConfig:
         database=os.getenv("SQLSERVER_DATABASE", "ar_partition_regression"),
         username=os.getenv("SQLSERVER_USER", "sa"),
         password=os.getenv("SQLSERVER_PASSWORD", ""),
+        driver=os.getenv("SQLSERVER_DRIVER", "ODBC Driver 17 for SQL Server"),
+        trusted_connection=os.getenv("SQLSERVER_TRUSTED_CONNECTION", "false").lower()
+        == "true",
+        # A local scratch server usually has a self-signed certificate; a
+        # production deployment sets both of these explicitly.
+        encrypt=os.getenv("SQLSERVER_ENCRYPT", "false").lower() == "true",
+        trust_server_certificate=os.getenv(
+            "SQLSERVER_TRUST_SERVER_CERTIFICATE", "true"
+        ).lower()
+        == "true",
     )
 
 
@@ -305,6 +315,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         )
         return 2
 
+    backend.introspect_and_adapt()
     dialect = backend.dialect
     print(f"connected: {config.host}:{config.port} database={config.database}")
     print(f"dialect: {dialect.name} version={getattr(dialect, 'version', None)}")
