@@ -116,6 +116,17 @@ class SQLServerPartitionCliAdapter:
         """Parse one ``--definition``/``--target`` argument into a plan fragment."""
         return _parse_plan(text)
 
+    def make_plan(self, dialect: Any, fields: Sequence[str]) -> Dict[str, Any]:
+        """Build one opaque plan from repeated ``--plan-field`` values.
+
+        Each flag carries ``NAME=VALUE[;NAME=VALUE...]``; later fields win, so
+        a caller can start from a base plan and override one entry.
+        """
+        plan: Dict[str, Any] = {}
+        for text in fields:
+            plan.update(_parse_plan(text))
+        return plan
+
     def make_subpartition(self, dialect: Any, text: str) -> None:
         """SQL Server has no subpartitioning, so there is nothing to build."""
         return None
