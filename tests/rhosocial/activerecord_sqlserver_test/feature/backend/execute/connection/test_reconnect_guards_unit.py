@@ -249,25 +249,9 @@ class TestAsyncCursorReconnectGuard:
     @pytest.mark.asyncio
     async def test_get_cursor_reconnects_when_idle(self):
         backend = _make_async_backend()
-        backend._connection = _AsyncDeadConnection()
-        live = _AsyncLiveConnection()
-
-        async def fake_reconnect():
-            backend._connection = live
-            return True
-
-        backend._reconnect = fake_reconnect
-
-        cursor = await backend._get_cursor()
-
-        assert isinstance(cursor, _AsyncLiveCursor)
-        assert backend._connection is live
-
-    @pytest.mark.asyncio
-    async def test_get_cursor_reconnects_when_wrapper_already_closed(self):
-        backend = _make_async_backend()
         connection = _AsyncDeadConnection()
-        # aioodbc sets ``closed`` after it discards the pyodbc connection.
+        # aioodbc sets ``closed`` after it discards a dead pyodbc connection;
+        # only then may the backend replace it.
         connection.closed = True
         backend._connection = connection
         live = _AsyncLiveConnection()
@@ -284,26 +268,27 @@ class TestAsyncCursorReconnectGuard:
         assert backend._connection is live
 
     @pytest.mark.asyncio
-    async def test_ping_reconnects_when_wrapper_already_closed(self):
+    async def test_get_cursor_keeps_a_connection_still_in_use(self):
         backend = _make_async_backend()
-        connection = _AsyncDeadConnection()
-        connection.closed = True
+        connection = _AsyncDeadConnection()  # wrapper still open
         backend._connection = connection
-        live = _AsyncLiveConnection()
 
-        async def fake_reconnect_locked():
-            backend._connection = live
-            return True
+        def forbidden_reconnect():
+            raise AssertionError("must not replace a connection still in use")
 
-        backend._reconnect_locked = fake_reconnect_locked
+        backend._reconnect = forbidden_reconnect
 
-        assert await backend.ping(reconnect=True) is True
-        assert backend._connection is live
+        with pytest.raises(pyodbc.Error):
+            await backend._get_cursor()
+
+        assert backend._connection is connection
 
     @pytest.mark.asyncio
     async def test_ping_reconnects_when_idle(self):
         backend = _make_async_backend()
-        backend._connection = _AsyncDeadConnection()
+        connection = _AsyncDeadConnection()
+        connection.closed = True
+        backend._connection = connection
         live = _AsyncLiveConnection()
 
         async def fake_reconnect_locked():
@@ -316,6 +301,15 @@ class TestAsyncCursorReconnectGuard:
 
         assert await backend.ping(reconnect=True) is True
         assert backend._connection is live
+
+    @pytest.mark.asyncio
+    async def test_ping_keeps_a_connection_still_in_use(self):
+        backend = _make_async_backend()
+        connection = _AsyncDeadConnection()  # wrapper still open
+        backend._connection = connection
+
+        assert await backend.ping(reconnect=True) is False
+        assert backend._connection is connection
 
 
 class TestDisconnectClearsState:
@@ -415,7 +409,7 @@ class TestAsyncDisconnectClearsState:
 
 
 class TestConnectionLock:
-    """The lock serialises connection replacement: re-entrant sync, lazy async."""
+    """The lock serialises connection replacement: re-entrant sync, per-loop async."""
 
     def test_sync_lock_is_reentrant(self):
         backend = _make_backend()
@@ -434,14 +428,31 @@ class TestConnectionLock:
         assert backend._connection is connection
         assert connection.closed is False
 
-    @pytest.mark.asyncio
-    async def test_async_lock_is_created_lazily(self):
+    def test_async_lock_requires_a_running_loop(self):
         backend = _make_async_backend()
 
-        assert backend._connection_lock is None
-        lock = backend._lock()
-        assert isinstance(lock, asyncio.Lock)
-        assert backend._lock() is lock
+        # Python 3.9 would bind a lock created here to a loop it created
+        # implicitly; the backend refuses instead.
+        with pytest.raises(RuntimeError):
+            backend._lock()
+
+    def test_async_lock_is_per_event_loop(self):
+        backend = _make_async_backend()
+        seen = []
+
+        async def grab():
+            seen.append((asyncio.get_running_loop(), backend._lock()))
+
+        asyncio.run(grab())
+        asyncio.run(grab())
+
+        assert isinstance(seen[0][1], asyncio.Lock)
+        assert seen[0][1] is not seen[1][1], "a lock must not be shared across loops"
+
+        async def same_loop():
+            return backend._lock() is backend._lock()
+
+        assert asyncio.run(same_loop()) is True
 
     @pytest.mark.asyncio
     async def test_async_connect_keeps_an_existing_connection(self):

@@ -9,6 +9,7 @@ using aioodbc as the async driver wrapper.
 import asyncio
 import logging
 import time
+import weakref
 from contextlib import asynccontextmanager
 from typing import Any, AsyncIterator, List, Optional, Set, Tuple
 
@@ -153,10 +154,12 @@ class AsyncSQLServerBackend(
         )
         self._connection = None
         self._transaction_manager = None
-        # Serialises connect/disconnect/reconnect/ping across tasks. Created
-        # lazily: on Python 3.9 an asyncio.Lock() binds to the thread's current
-        # event loop, and a backend may be constructed before one exists.
-        self._connection_lock: Optional[asyncio.Lock] = None
+        # Serialises connect/disconnect/reconnect/ping across tasks, one lock
+        # per running event loop: an asyncio.Lock binds its waiters to the
+        # loop that uses it (and binds at construction on Python 3.9), so a
+        # backend shared by several loops must not share one lock. Locks are
+        # only ever created inside a running loop.
+        self._connection_locks = weakref.WeakKeyDictionary()
         # True while connect() initialises the session: the freshly opened
         # connection needs no liveness probe, and probing there would try to
         # reconnect under the lock its own caller already holds.
@@ -244,10 +247,31 @@ class AsyncSQLServerBackend(
         return self._transaction_manager
     
     def _lock(self) -> asyncio.Lock:
-        """The connection lock, created inside the running loop."""
-        if self._connection_lock is None:
-            self._connection_lock = asyncio.Lock()
-        return self._connection_lock
+        """The connection lock for the running loop, created inside it.
+
+        One lock per loop keeps a shared backend from binding a waiter (or,
+        on Python 3.9, the lock itself) to another loop. ``get_running_loop``
+        also makes it impossible to construct a lock outside a running loop.
+        """
+        loop = asyncio.get_running_loop()
+        lock = self._connection_locks.get(loop)
+        if lock is None:
+            lock = asyncio.Lock()
+            self._connection_locks[loop] = lock
+        return lock
+
+    def _connection_replaceable(self) -> bool:
+        """Whether a failed connection can be replaced without racing others.
+
+        aioodbc discards its underlying pyodbc connection after a real
+        connection-close error, so a closed wrapper means nothing else can be
+        using the old handle and closing it again is a no-op. A wrapper that
+        is still open after a failed probe is either busy with another
+        command (one connection shared by concurrent tasks) or the error is
+        the caller's to see; closing it there would pull the handle out from
+        under the driver's own worker threads.
+        """
+        return bool(getattr(self._connection, "closed", False))
 
     async def connect(self) -> None:
         """Establish async connection to SQL Server database.
@@ -371,6 +395,10 @@ class AsyncSQLServerBackend(
             except (PyODBCError, OSError) as error:
                 self.log(logging.DEBUG, f"Connection lost, reconnecting: {str(error)}")
                 ensure_reconnect_allowed(self, "reconnect after a lost connection")
+                if not self._connection_replaceable():
+                    # Another task is still using this connection (or the
+                    # error is not a loss): replacing it would race the driver.
+                    raise
                 if not await self._reconnect():
                     raise ConnectionError(
                         "Failed to reconnect to SQL Server after the connection was lost"
@@ -398,6 +426,12 @@ class AsyncSQLServerBackend(
     async def _reconnect_locked(self) -> bool:
         """Replace the connection; the caller holds ``_connection_lock``."""
         ensure_reconnect_allowed(self, "reconnect")
+        if not self._connection_replaceable():
+            self.log(
+                logging.DEBUG,
+                "Not reconnecting: the connection is still in use",
+            )
+            return False
         try:
             self.log(logging.INFO, "Attempting to reconnect...")
             await self._disconnect_locked()
