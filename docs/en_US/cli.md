@@ -8,8 +8,13 @@ what the server's own catalogue and configuration actually hold.
 python -m rhosocial.activerecord.backend.impl.sqlserver --help
 ```
 
-Subcommands: `info`, `query`, `introspect`, `status`, `named-expression`,
-`named-procedure`, `named-procedure-graph`, `named-connection`, `named-migration`.
+Subcommands: `info`, `query`, `introspect`, `status`, `partition`,
+`named-expression`, `named-procedure`, `named-procedure-graph`,
+`named-connection`, `named-migration`.
+
+The `partition` group covers partition maintenance, including the CREATE-time
+partition clause and the DROP TABLE plan; its verbs and exit codes are in
+[CLI usage](cli/README.md#partition).
 
 ## `info`: no database needed
 

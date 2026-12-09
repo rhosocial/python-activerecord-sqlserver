@@ -229,6 +229,61 @@ for the full probe table. The
 caller decides which partitions are old, which table to act on, and whether to
 execute a suggested chain -- no retention policy is embedded in the backend.
 
+## CREATE TABLE / DROP TABLE plans
+
+`suggest_create_table` and `suggest_drop_table` answer with an ordered plan as
+well as the flat statement chain. Both answers carry `steps`, `failure_policy`
+and `advisories`; the drop answer also carries `sequence_dispositions`.
+
+```python
+from rhosocial.activerecord.backend.suggestion import CreateTableRequest, DropTableRequest
+
+create = dialect.suggest_create_table(CreateTableRequest(table=table))
+drop = dialect.suggest_drop_table(
+    DropTableRequest(
+        table=table,
+        inbound_foreign_keys=("order_items.order_id",),
+        owned_sequences=("orders_id_seq",),
+        external_sequences=("orders_audit_seq",),
+    )
+)
+```
+
+Each step names a role from the closed `TableStepRole` vocabulary and may carry
+a rendered `statement`, a `target`, or both:
+
+| Role | SQL Server's plan |
+|------|-------------------|
+| `GENERATED_KEY_OBJECT` | Never materialised: `IDENTITY` is a column property, and a `SEQUENCE` recipe leaves the name to the caller. |
+| `TABLE` | The table itself; its statement is built by the derivation layer. |
+| `PARTITION_CHILD` | Never: `ON <scheme>` is a clause of the table, not a child table. |
+| `INDEX` | `CREATE INDEX` when the layout splits indexes (SQL Server always splits). |
+| `COMMENT` | One step per declared comment; SQL Server writes comments as extended properties. |
+| `CONSTRAINT` | Never in SQL Server's plan: primary key, unique, check and foreign keys stay inline in `CREATE TABLE`. Foreign keys are the last constraints there. |
+| `DEPENDENT_CONSTRAINT` | An inbound foreign key, dropped before the table. |
+| `SEQUENCE` | A sequence with an owner outside the table, dropped after it. |
+
+`failure_policy` is `ATOMIC`: SQL Server DDL joins the surrounding
+transaction, so a failed step can be rolled back. `advisories` is therefore
+empty. The other policies (`SINGLE_STATEMENT`, `STOP_AND_REPORT`) and the three
+advisories exist for backends whose DDL cannot roll back; they never appear
+here.
+
+The drop plan is the reverse of the create order: inbound foreign keys first
+(`ALTER TABLE ... DROP CONSTRAINT`), then `DROP TABLE`, then sequences that
+outlive it. A sequence owned by the table is `KEPT`, because SQL Server has no
+table-owned sequence; one owned elsewhere is `EXTERNAL_OWNER` and gets its
+explicit `DROP SEQUENCE`.
+
+A refused answer carries `alternatives` and `reason` instead of statements. The
+generated-key sub-answer is the common case: asking for `AUTO_INCREMENT` on SQL
+Server answers `none / unsupported`, names `IDENTITY` and `SEQUENCE` as
+alternatives, and explains that the requested mechanism is never substituted.
+
+The CLI exposes the same pair as `partition plan --op build` (the CREATE-time
+partition clause) and `partition plan` / `partition apply --op table_drop`;
+see [CLI usage](../cli/README.md).
+
 ## Boundaries and ranges
 
 SQL Server requires boundary values in ascending order and supports one

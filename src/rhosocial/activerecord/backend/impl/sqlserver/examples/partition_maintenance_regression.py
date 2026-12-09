@@ -31,17 +31,30 @@ from datetime import date
 from typing import Any, Iterable, List, Optional, Sequence, Tuple
 
 from rhosocial.activerecord.backend.expression.objects import Table
-from rhosocial.activerecord.backend.impl.sqlserver.backend import SQLServerBackend
-from rhosocial.activerecord.backend.impl.sqlserver.config import SQLServerConnectionConfig
+from rhosocial.activerecord.backend.expression.statements import IndexDefinition
+from rhosocial.activerecord.backend.expression.types import IntegerType
 from rhosocial.activerecord.backend.suggestion import (
+    ColumnShape,
+    CommentShape,
+    ConstraintKind,
+    ConstraintShape,
+    CreateTableProperty,
     CreateTableRequest,
+    DropTableProperty,
     DropTableRequest,
+    GeneratedKeyPreference,
+    GeneratedKeyRequest,
+    IndexShape,
     PartitionProperty,
     PartitionRequest,
     PartitionStrategy,
+    PrimaryKeyShape,
     SuggestionAnswerStatus,
     SuggestionValueState,
 )
+
+from rhosocial.activerecord.backend.impl.sqlserver.backend import SQLServerBackend
+from rhosocial.activerecord.backend.impl.sqlserver.config import SQLServerConnectionConfig
 
 #: The scratch table this walkthrough owns; it is dropped at the end.
 SCRATCH_TABLE = "ar_partition_regression"
@@ -60,7 +73,11 @@ OPERATIONS: Tuple[Tuple[str, str, Optional[str]], ...] = (
     ("merge", "suggest_partition_merge", "supports_merge_partition"),
     ("retention", "suggest_partition_retention", None),
     ("drop", "suggest_partition_drop", "supports_drop_partition"),
-    ("remove_partitioning", "suggest_partition_remove_partitioning", "supports_remove_partitioning"),
+    (
+        "remove_partitioning",
+        "suggest_partition_remove_partitioning",
+        "supports_remove_partitioning",
+    ),
     ("table_drop", "suggest_partition_table_drop", None),
 )
 
@@ -244,22 +261,200 @@ def _run(backend, dialect, steps: Iterable[Step], apply: bool) -> Summary:
     return summary
 
 
+def _render_statement(statement: Any) -> str:
+    """Render one planned statement, or say who materialises it."""
+    if statement is None:
+        return "<statement built by the derivation layer>"
+    try:
+        sql, params = statement.to_sql()
+    except Exception as error:  # noqa: BLE001 -- a plan step is reported, not hidden
+        return f"<not renderable: {str(error).splitlines()[0]}>"
+    return f"{sql}  params={tuple(params)}" if params else sql
+
+
+def _print_table_plan(label: str, answer: Any) -> None:
+    """Print one CREATE/DROP TABLE answer: steps, policy, advisories, reports."""
+    print(
+        f"  {label} -> {answer.status.value} / {answer.state.value}"
+        f" (inline={answer.inline}, transactional_ddl={answer.transactional_ddl})"
+    )
+    print(f"    failure policy: {answer.failure_policy.value}")
+    print("    advisories: " + (", ".join(item.value for item in answer.advisories) or "<none>"))
+    if not answer.steps:
+        print("    steps: <none; the flat statement list is the whole answer>")
+    for position, step in enumerate(answer.steps, start=1):
+        target = f" target={step.target}" if step.target else ""
+        print(f"    step {position}: {step.role.value}{target}")
+        print(f"      {_render_statement(step.statement)}")
+    for report in answer.property_reports:
+        mark = "honoured" if report.honoured else "refused"
+        reason = f" -- {report.reason}" if report.reason else ""
+        print(f"    property {report.name.value}: {mark}{reason}")
+    alternatives = ", ".join(str(getattr(item, "value", item)) for item in answer.alternatives)
+    if alternatives:
+        print(f"    alternatives: {alternatives}")
+    if answer.reason:
+        print(f"    reason: {answer.reason}")
+
+
+def _print_generated_key(answer: Any, prelude_note: str) -> None:
+    """Print the generated-key sub-answer and where its prelude step lands."""
+    key = answer.generated_key
+    if key is None:
+        print("    generated key: <not asked>")
+        return
+    print(f"    generated key: {key.mechanism.value} / {key.origin.value}" f" / {key.action.value}")
+    if key.clause is not None:
+        print(f"      clause: {key.clause.to_sql()[0].strip()} (inline column property)")
+    else:
+        print("      clause: <none>")
+    if key.storage_type is not None:
+        print(f"      storage type: {key.storage_type.to_sql()[0]}")
+    if key.sequence is not None:
+        print(
+            f"      sequence recipe: create={key.sequence.create}"
+            f" name={key.sequence.name!r} owned_by={key.sequence.owned_by!r}"
+        )
+    prelude = [step for step in answer.steps if step.role.value == "generated_key_object"]
+    print(
+        "      prelude step: "
+        + (_render_statement(prelude[0].statement) if prelude else prelude_note)
+    )
+
+
+def _print_sequence_dispositions(answer: Any) -> None:
+    """Print what happens to each named sequence when the table is dropped."""
+    dispositions = getattr(answer, "sequence_dispositions", ())
+    if not dispositions:
+        print("    sequence dispositions: <none>")
+        return
+    print(
+        "    sequence dispositions: "
+        + ", ".join(f"{name}={state.value}" for name, state in dispositions)
+    )
+
+
 def _run_table_lifecycle(backend, dialect, apply: bool) -> None:
-    """Show the CREATE TABLE / DROP TABLE suggestion pair."""
+    """Show the CREATE TABLE / DROP TABLE suggestion pair with its full plans.
+
+    The answers are decisions, not DDL: nothing here is executed in either
+    mode. ``--apply`` belongs to the partition-maintenance walkthrough above.
+    """
     print("\n[table lifecycle]")
     table = Table(dialect, SCRATCH_TABLE, schema_name=SCHEMA)
+
+    print("  baseline: a bare Table reference")
     created = dialect.suggest_create_table(
         CreateTableRequest(table=table, requested=(PartitionProperty.TABLE,))
     )
     print(
-        f"  suggest_create_table -> {created.status.value} / {created.state.value}"
+        f"    suggest_create_table -> {created.status.value} / {created.state.value}"
         f" (inline={created.inline}, transactional_ddl={created.transactional_ddl})"
     )
     dropped = dialect.suggest_drop_table(
         DropTableRequest(table=table, requested=(PartitionProperty.TABLE,))
     )
     statement = dropped.statements[0].to_sql()[0] if dropped.statements else "<none>"
-    print(f"  suggest_drop_table -> {dropped.status.value} / {dropped.state.value}: {statement}")
+    print(
+        f"    suggest_drop_table -> {dropped.status.value} / {dropped.state.value}:" f" {statement}"
+    )
+
+    print("\n  CREATE TABLE plan: index, comments, foreign key, partition, IDENTITY key")
+    created = dialect.suggest_create_table(
+        CreateTableRequest(
+            table=table,
+            columns=(
+                ColumnShape("id", nullable=False, generated=True),
+                ColumnShape(PARTITION_COLUMN, nullable=False),
+                ColumnShape("payload"),
+            ),
+            primary_key=PrimaryKeyShape(
+                columns=("id", PARTITION_COLUMN), integer=True, database_generated=True
+            ),
+            indexes=(
+                IndexShape(
+                    name="ix_ar_partition_regression_created",
+                    columns=(PARTITION_COLUMN,),
+                    declaration=IndexDefinition(
+                        dialect,
+                        "ix_ar_partition_regression_created",
+                        [PARTITION_COLUMN],
+                    ),
+                ),
+            ),
+            constraints=(
+                ConstraintShape(kind=ConstraintKind.UNIQUE, name="uq_ar_partition_regression_id"),
+                ConstraintShape(
+                    kind=ConstraintKind.FOREIGN_KEY,
+                    name="fk_ar_partition_regression_user",
+                    columns=("user_id",),
+                    references="users(id)",
+                ),
+            ),
+            comments=CommentShape(table=True, columns=("payload",)),
+            partition=PartitionRequest.for_build(STRATEGY, keys=(PARTITION_COLUMN,)),
+            generated_key=GeneratedKeyRequest(
+                default_type=IntegerType(dialect),
+                preference=GeneratedKeyPreference.IDENTITY,
+            ),
+            requested=(
+                PartitionProperty.TABLE,
+                CreateTableProperty.COLUMNS,
+                CreateTableProperty.PRIMARY_KEY,
+                CreateTableProperty.INDEXES,
+                CreateTableProperty.CONSTRAINTS,
+                CreateTableProperty.COMMENTS,
+                CreateTableProperty.PARTITION,
+                CreateTableProperty.GENERATED_KEY,
+                CreateTableProperty.TRANSACTIONAL,
+            ),
+        )
+    )
+    _print_table_plan("suggest_create_table", created)
+    _print_generated_key(created, "none -- IDENTITY is a column property, not an object")
+    print(
+        "    foreign keys: inline in the TABLE step, after the other constraints"
+        " (SQL Server keeps them in CREATE TABLE, so no CONSTRAINT step follows)"
+    )
+    print(
+        "    partition: declared; ON <scheme> is a table clause,"
+        " so there is no PARTITION_CHILD step"
+    )
+
+    print("\n  generated key refusal: AUTO_INCREMENT is not a SQL Server mechanism")
+    refused = dialect.suggest_generated_key(
+        GeneratedKeyRequest(
+            default_type=IntegerType(dialect),
+            preference=GeneratedKeyPreference.AUTO_INCREMENT,
+        )
+    )
+    print(
+        f"    {refused.mechanism.value} / {refused.action.value}; alternatives: "
+        + ", ".join(item.value for item in refused.alternatives)
+    )
+    print(f"    reason: {refused.reason}")
+
+    print("\n  DROP TABLE plan: inbound FK, owned and external sequences, IF EXISTS")
+    dropped = dialect.suggest_drop_table(
+        DropTableRequest(
+            table=table,
+            inbound_foreign_keys=("order_items.order_id",),
+            owned_sequences=("ar_partition_regression_id_seq",),
+            external_sequences=("ar_partition_regression_audit_seq",),
+            if_exists=True,
+            requested=(
+                PartitionProperty.TABLE,
+                DropTableProperty.DEPENDENTS,
+                DropTableProperty.SEQUENCE,
+                DropTableProperty.IF_EXISTS,
+            ),
+        )
+    )
+    _print_table_plan("suggest_drop_table", dropped)
+    _print_sequence_dispositions(dropped)
+    print(
+        "    order: dependent constraints first, then the table," " then sequences that outlive it"
+    )
 
 
 def _try_execute(backend, statement: str) -> None:
@@ -278,14 +473,11 @@ def _config_from_environment() -> SQLServerConnectionConfig:
         username=os.getenv("SQLSERVER_USER", "sa"),
         password=os.getenv("SQLSERVER_PASSWORD", ""),
         driver=os.getenv("SQLSERVER_DRIVER", "ODBC Driver 17 for SQL Server"),
-        trusted_connection=os.getenv("SQLSERVER_TRUSTED_CONNECTION", "false").lower()
-        == "true",
+        trusted_connection=os.getenv("SQLSERVER_TRUSTED_CONNECTION", "false").lower() == "true",
         # A local scratch server usually has a self-signed certificate; a
         # production deployment sets both of these explicitly.
         encrypt=os.getenv("SQLSERVER_ENCRYPT", "false").lower() == "true",
-        trust_server_certificate=os.getenv(
-            "SQLSERVER_TRUST_SERVER_CERTIFICATE", "true"
-        ).lower()
+        trust_server_certificate=os.getenv("SQLSERVER_TRUST_SERVER_CERTIFICATE", "true").lower()
         == "true",
     )
 

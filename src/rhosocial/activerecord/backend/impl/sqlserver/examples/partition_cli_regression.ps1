@@ -128,6 +128,15 @@ try {
     Invoke-Cli @('plan', '--table', $scratch, '--plan-field', $layout, '--op', 'merge', '--source', '2026-02-01')
     Invoke-Cli @('plan', '--table', $scratch, '--plan-field', $layout, '--op', 'drop', '--name', '2026-03-01')
     Invoke-Cli @('plan', '--table', $scratch, '--plan-field', "$layout; boundaries=2026-02-01,2026-03-01", '--op', 'retention', '--cutoff', '2026-02-15')
+
+    # The table-lifecycle pair. ``build`` is the CREATE-time partition clause;
+    # ``table_drop`` is the DROP TABLE plan (there is no separate create-table
+    # operation -- the table is created by the ``query`` calls above).
+    Invoke-Cli @('status', '--table', $scratch)
+    Invoke-Cli @('plan', '--table', $scratch, '--strategy', 'RANGE', '--op', 'build', '--definition', "$plan; data_type=DATE; boundaries=2026-02-01", '--key', 'created_at')
+    Invoke-Cli @('plan', '--table', $scratch, '--op', 'table_drop', '--format', 'json')
+    Invoke-Cli -Expect 4 @('apply', '--table', $scratch, '--op', 'table_drop')
+
     Invoke-Cli -Expect 1 @('plan', '--table', $scratch, '--op', 'remove_partitioning')
     Invoke-Cli -Expect 3 @('plan', '--table', $scratch, '--op', 'truncate')
     Invoke-Cli @('plan', '--table', $scratch, '--op', 'table_drop')

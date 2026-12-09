@@ -7,8 +7,11 @@ SQL Server 后端自带一个 CLI，用于在不写代码的情况下查看"这�
 python -m rhosocial.activerecord.backend.impl.sqlserver --help
 ```
 
-子命令：`info`、`query`、`introspect`、`status`、`named-expression`、`named-procedure`、
+子命令：`info`、`query`、`introspect`、`status`、`partition`、`named-expression`、`named-procedure`、
 `named-procedure-graph`、`named-migration`、`named-connection`。
+
+`partition` 组负责分区维护，包括 CREATE 时的分区子句与 DROP TABLE 计划；其动词与退出码见
+[CLI 用法](cli/README.md#partition)。
 
 ## `info`：不需要数据库
 

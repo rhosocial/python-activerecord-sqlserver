@@ -122,6 +122,15 @@ and `DROP CONSTRAINT IF EXISTS` answer `True` from SQL Server 2016 onwards
 (earlier releases have no such clause), while `ADD COLUMN IF NOT EXISTS` is
 **not** T-SQL and answers `False`.
 
+## Table lifecycle plans
+
+`suggest_create_table` / `suggest_drop_table` return an ordered plan beside the
+flat statement chain: step roles, failure policy, advisories and (for a drop)
+sequence dispositions. SQL Server's DDL is transactional, so both plans are
+`ATOMIC` with no advisories, and `IDENTITY`/foreign keys stay inline in the
+table step. The roles, the sequence dispositions and a worked request are in
+[Partitioning](partition.md#create-table--drop-table-plans).
+
 ## Next steps
 
 - [Partitioning](partition.md) — functions, schemes, suggestions and introspection
