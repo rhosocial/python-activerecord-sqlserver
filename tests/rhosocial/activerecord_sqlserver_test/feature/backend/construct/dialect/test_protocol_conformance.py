@@ -152,6 +152,13 @@ SQLSERVER_PROTOCOLS = [
     # Core split RETURNING into one option protocol plus one per operation;
     # SQL Server's OUTPUT formatter answers all of them.
     dialect_protocols.ReturningSupport,
+    dialect_protocols.PartitionSelectionSupport,
+    dialect_protocols.PartitionSelectionOptionsSupport,
+    dialect_protocols.PartitionSelectionSelectSupport,
+    dialect_protocols.PartitionSelectionInsertSupport,
+    dialect_protocols.PartitionSelectionUpdateSupport,
+    dialect_protocols.PartitionSelectionDeleteSupport,
+    dialect_protocols.PartitionSelectionMergeSupport,
     dialect_protocols.ReturningOptionsSupport,
     dialect_protocols.ReturningInsertSupport,
     dialect_protocols.ReturningUpdateSupport,
