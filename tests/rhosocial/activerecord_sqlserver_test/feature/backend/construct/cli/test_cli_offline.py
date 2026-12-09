@@ -1,6 +1,6 @@
 # tests/rhosocial/activerecord_sqlserver_test/feature/backend/construct/cli/test_cli_offline.py
-"""Connectionless CLI unit tests for the ``info``, ``status`` and
-``named-expression`` subcommands.
+"""Connectionless CLI unit tests for the ``status`` and ``named-expression``
+subcommands.
 
 The focus is the not-yet-covered surface: rich-rendering helpers, the native
 async status path, and the named-expression adapter's callback seams. Every
@@ -20,7 +20,6 @@ import pytest
 from rhosocial.activerecord.backend.errors import ConnectionError, QueryError
 from rhosocial.activerecord.backend.introspection.status import StatusCategory
 from rhosocial.activerecord.backend.impl.sqlserver.backend import async_backend as async_backend_mod
-from rhosocial.activerecord.backend.impl.sqlserver.cli import info as info_mod
 from rhosocial.activerecord.backend.impl.sqlserver.cli import named_expression as ne_mod
 from rhosocial.activerecord.backend.impl.sqlserver.cli import status as status_mod
 from rhosocial.activerecord.backend.impl.sqlserver.dialect import SQLServerDialect
@@ -63,157 +62,6 @@ def printed(console):
         for call in console.print.call_args_list
         for arg in call.args
     )
-
-
-class TestInfoRichDisplayHelpers:
-    def test_format_method_display(self):
-        assert info_mod._format_method_display("supports_explain_format_text") == "explain format text"
-        assert info_mod._format_method_display("is_json_available") == "is json available"
-
-    def test_display_method_details_bool_values(self, fake_rich):
-        info_mod._display_method_details(fake_rich, "supports_cte", True)
-        info_mod._display_method_details(fake_rich, "supports_graph", False)
-        out = printed(fake_rich)
-        assert "[green][OK][/green]" in out
-        assert "[red][X][/red]" in out
-        assert "cte" in out
-
-    def test_display_method_details_dict_value(self, fake_rich):
-        info_mod._display_method_details(
-            fake_rich,
-            "is_json_function_available",
-            {"args": {"JSON_VALUE": True, "JSON_TABLE": False}},
-        )
-        out = printed(fake_rich)
-        assert "JSON_VALUE" in out and "JSON_TABLE" in out
-
-    def test_display_protocol_item_progress_bar(self, fake_rich):
-        stats = {"percentage": 100, "supported": 2, "total": 2}
-        info_mod._display_protocol_item(fake_rich, "CTESupport", stats, verbose=0)
-        out = printed(fake_rich)
-        assert "CTESupport" in out
-        assert "####################" in out
-        assert "(2/2)" in out
-
-    def test_display_protocol_item_verbose_methods(self, fake_rich):
-        stats = {
-            "percentage": 50,
-            "supported": 1,
-            "total": 2,
-            "methods": {"supports_cte": True},
-        }
-        info_mod._display_protocol_item(fake_rich, "CTESupport", stats, verbose=2)
-        assert "cte" in printed(fake_rich)
-
-    @staticmethod
-    def _stats():
-        return {"percentage": 100, "supported": 1, "total": 1}
-
-    def test_display_protocol_group_marks_dialect_specific(self, fake_rich):
-        info_mod._display_protocol_group(
-            fake_rich, "SQL Server Native", {"IdentitySupport": self._stats()}, 0
-        )
-        assert "(dialect-specific)" in printed(fake_rich)
-
-    def test_display_protocol_group_normal(self, fake_rich):
-        info_mod._display_protocol_group(
-            fake_rich, "Query Features", {"CTESupport": self._stats()}, 0
-        )
-        assert "Query Features" in printed(fake_rich)
-
-    @pytest.mark.parametrize("connected", [True, False])
-    def test_display_info_rich_header(self, fake_rich, connected):
-        info = {
-            "protocols": {
-                "Query Features": {
-                    "CTESupport": {
-                        "percentage": 100,
-                        "supported": 1,
-                        "total": 1,
-                    }
-                }
-            }
-        }
-        info_mod._display_info_rich(info, 0, "16.0.0", is_connected=connected)
-        out = printed(fake_rich)
-        assert "SQL Server Environment Information" in out
-        assert "16.0.0" in out
-        assert ("from actual connection" in out) is connected
-
-
-class TestInfoCheckProtocolEdges:
-    def _protocol(self):
-        class ProbeProtocol:
-            def supports_simple(self):
-                return True
-
-            def supports_with_arg(self, level):
-                return True
-
-            def supports_boom(self, level):
-                raise RuntimeError("bad probe")
-
-        return ProbeProtocol
-
-    def test_method_with_required_param_not_in_all_args_is_false(self):
-        dialect = SimpleNamespace(
-            supports_simple=lambda: True,
-            supports_with_arg=lambda level: True,
-        )
-        results = info_mod.check_protocol_support(dialect, self._protocol())
-        assert results["supports_simple"] is True
-        assert results["supports_with_arg"] is False
-
-    def test_method_raising_on_argument_is_false(self):
-        dialect = SimpleNamespace(
-            supports_simple=lambda: True,
-            supports_boom=lambda level: 1 / 0,
-        )
-        results = info_mod.check_protocol_support(dialect, self._protocol())
-        assert results["supports_boom"] is False
-
-
-class TestInfoHandleBranches:
-    def test_table_format_uses_rich_display_when_available(self, monkeypatch):
-        monkeypatch.setattr(info_mod, "RICH_AVAILABLE", True)
-        display = MagicMock()
-        monkeypatch.setattr(info_mod, "_display_info_rich", display)
-        info_mod.handle(make_args(info_mod.create_parser, ["info", "-o", "table"]))
-        display.assert_called_once()
-        legacy = display.call_args.args[0]
-        assert "sqlserver" in legacy and "protocols" in legacy
-
-    def test_connection_without_version_tuple_keeps_none(self, monkeypatch, capsys):
-        class NoVersionBackend:
-            def __init__(self, connection_config=None):
-                self._dialect = SQLServerDialect((16, 0, 0))
-
-            def connect(self):
-                pass
-
-            def introspect_and_adapt(self):
-                pass
-
-            def get_server_version(self):
-                return None
-
-            def disconnect(self):
-                pass
-
-            @property
-            def dialect(self):
-                return self._dialect
-
-        monkeypatch.setattr(
-            "rhosocial.activerecord.backend.impl.sqlserver.backend.SQLServerBackend",
-            NoVersionBackend,
-        )
-        info = info_mod.handle(
-            make_args(info_mod.create_parser, ["info", "--database", "db", "-o", "json"])
-        )
-        assert info["database"]["connected"] is True
-        assert info["database"]["version"] is None
-        json.loads(capsys.readouterr().out)
 
 
 class TestStatusRichDisplay:

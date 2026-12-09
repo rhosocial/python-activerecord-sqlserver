@@ -8,20 +8,21 @@ stdin / none), the sync/async split, result-shape branches and error exits
 with a fake backend; no live server is required.
 """
 import argparse
+import io
 import json
 import sys
 from types import SimpleNamespace
 
 import pytest
 
+from rhosocial.activerecord.backend.cli import info as info_cli
+from rhosocial.activerecord.backend.cli import partition as partition_cli
+from rhosocial.activerecord.backend.dialect.capabilities import suggestion_protocols
 from rhosocial.activerecord.backend.errors import ConnectionError, QueryError
-from rhosocial.activerecord.backend.dialect.protocols import ExplainSupport
-from rhosocial.activerecord.backend.impl.sqlserver import backend as backend_pkg
 from rhosocial.activerecord.backend.impl.sqlserver.backend import async_backend as async_backend_mod
 from rhosocial.activerecord.backend.impl.sqlserver.cli import info as info_mod
 from rhosocial.activerecord.backend.impl.sqlserver.cli import query as query_mod
 from rhosocial.activerecord.backend.impl.sqlserver.dialect import SQLServerDialect
-from rhosocial.activerecord.backend.impl.sqlserver.protocols.json import SQLServerJSONSupport
 from support.rich_env import no_rich
 
 pytestmark = no_rich
@@ -48,150 +49,229 @@ def make_args(create_parser, argv):
 # ---------------------------------------------------------------------------
 
 
+def _info_parser():
+    root = argparse.ArgumentParser()
+    sub = root.add_subparsers(dest="command")
+    info_mod.create_parser(sub)
+    return root
+
+
+def _run_info(argv):
+    args = _info_parser().parse_args(["info", *argv])
+    out = io.StringIO()
+    code = info_cli.run(args, info_mod.ADAPTER, out=out)
+    return code, out.getvalue()
+
+
+def _json_info(argv):
+    code, output = _run_info([*argv, "-o", "json"])
+    assert code == info_cli.EXIT_ACTION
+    return json.loads(output)
+
+
 class TestInfoParserContract:
+    def test_defaults(self):
+        args = _info_parser().parse_args(["info"])
+        assert args.format == "table"
+        assert args.verbose == 0
+        assert args.version is None
+        assert args.port == 1433
+        assert args.sections == []
+        assert args.all_sections is False
+
     def test_output_choices_table_json(self):
-        assert make_args(info_mod.create_parser, ["info"]).output == "table"
-        assert make_args(info_mod.create_parser, ["info", "-o", "json"]).output == "json"
+        assert _info_parser().parse_args(["info", "-o", "json"]).format == "json"
+        assert _info_parser().parse_args(["info", "--format", "table"]).format == "table"
         with pytest.raises(SystemExit):
-            make_args(info_mod.create_parser, ["info", "-o", "csv"])
+            _info_parser().parse_args(["info", "-o", "csv"])
 
     def test_version_arg_and_verbose(self):
-        args = make_args(info_mod.create_parser, ["info", "--version", "14.0.0", "-vv"])
+        args = _info_parser().parse_args(["info", "--version", "14.0.0", "-vv"])
         assert args.version == "14.0.0"
         assert args.verbose == 2
 
-    def test_port_defaults_to_1433(self):
-        assert make_args(info_mod.create_parser, ["info"]).port == 1433
+    @pytest.mark.parametrize("argv", (["bogus"], ["--bogus"]))
+    def test_unknown_section_or_flag_exits_two(self, argv):
+        with pytest.raises(SystemExit) as excinfo:
+            _info_parser().parse_args(["info", *argv])
+        assert excinfo.value.code == 2
 
 
-class TestInfoOffline:
-    def test_default_version_is_2022(self, capsys):
-        info = info_mod.handle(make_args(info_mod.create_parser, ["info"]))
-        assert info["database"]["version"] == "16.0.0"
-        assert info["database"]["version_tuple"] == [16, 0, 0]
-        assert info["database"]["connected"] is False
-        payload = json.loads(capsys.readouterr().out)
-        assert payload["database"] == info["database"]
+class TestInfoIdentityCard:
+    def test_card_is_short_and_identifies_the_backend(self):
+        code, output = _run_info([])
+        assert code == info_cli.EXIT_ACTION
+        lines = [line for line in output.splitlines() if line.strip()]
+        assert len(lines) <= 10
+        for label in (
+            "backend:",
+            "dialect:",
+            "version:",
+            "connection:",
+            "protocol families:",
+            "capability groups:",
+            "partition:",
+        ):
+            assert label in output
 
-    def test_explicit_version_flag(self, capsys):
-        info = info_mod.handle(
-            make_args(info_mod.create_parser, ["info", "--version", "14.0.7"])
-        )
-        assert info["database"]["version"] == "14.0.7"
-        assert info["database"]["connected"] is False
-
-    def test_json_contains_all_protocol_groups(self, capsys):
-        info_mod.handle(make_args(info_mod.create_parser, ["info", "-o", "json"]))
-        payload = json.loads(capsys.readouterr().out)
-        expected_groups = {
-            "Query Features", "JOIN Support", "Data Types", "DML Features",
-            "Transaction & Locking", "Query Analysis",
-            "Introspection - Structure", "Introspection - Operational Stats",
-            "Introspection - Data Profile", "Introspection - DDL Extraction",
-            "DDL - Table", "DDL - View",
-            "DDL - Schema & Index", "DDL - Sequence & Trigger", "String Matching",
-            "SQL Server Native",
+    def test_card_reports_the_simulated_default(self):
+        card = _json_info([])
+        assert set(card) == {"backend", "dialect", "version", "connection", "counts", "partition"}
+        assert card["backend"] == "SQL Server"
+        assert card["version"] == {
+            "version": "16.0.0",
+            "tuple": [16, 0, 0],
+            "source": "simulated",
         }
-        assert set(payload["protocols"]) == expected_groups
+        assert card["connection"]["target"] == "localhost:1433/master"
+        assert card["connection"]["connected"] is False
 
-    def test_verbose_two_includes_method_details(self, capsys):
-        info_mod.handle(make_args(info_mod.create_parser, ["info", "-vv", "-o", "json"]))
-        payload = json.loads(capsys.readouterr().out)
-        native = payload["protocols"]["SQL Server Native"]
-        stats = next(iter(native.values()))
-        assert "methods" in stats
-
-    def test_verbose_one_omits_method_details(self, capsys):
-        info_mod.handle(make_args(info_mod.create_parser, ["info", "-v", "-o", "json"]))
-        payload = json.loads(capsys.readouterr().out)
-        entry = payload["protocols"]["Query Features"]["WindowFunctionSupport"]
-        assert set(entry) == {"supported", "total", "percentage", "origin"}
-
-    def test_version_bits_differ_between_versions(self):
-        old = info_mod.handle(
-            make_args(info_mod.create_parser, ["info", "--version", "11.0.0", "-o", "json"])
+    def test_card_counts_match_the_adapter(self):
+        card = _json_info([])
+        families = len(info_mod.ADAPTER.protocol_families()) + (
+            1 if info_mod.ADAPTER.vendor_protocols() else 0
         )
-        new = info_mod.handle(
-            make_args(info_mod.create_parser, ["info", "--version", "13.0.0", "-o", "json"])
-        )
-        old_json_support = old["protocols"]["Data Types"]["JSONSupport"]
-        new_json_support = new["protocols"]["Data Types"]["JSONSupport"]
-        assert old_json_support["supported"] < new_json_support["supported"]
-
-    def test_json_has_shared_helper_sections(self, capsys):
-        info_mod.handle(make_args(info_mod.create_parser, ["info", "-o", "json"]))
-        payload = json.loads(capsys.readouterr().out)
-        assert {"database", "server", "capabilities", "suggestions", "protocols"} <= set(payload)
-        assert payload["capabilities"] == payload["protocols"]
-        assert set(payload["server"]) == {"version", "variables", "source", "connected"}
-        assert payload["server"]["connected"] is False
-        assert payload["server"]["variables"] == {}
-        assert all(
-            entry["origin"] in {"reuse", "override", "proprietary"}
-            for group in payload["capabilities"].values()
-            for entry in group.values()
-        )
-        assert all(
-            isinstance(entry["supported"], bool)
-            for entry in payload["suggestions"].values()
+        assert card["counts"]["protocol_families"] == families
+        partition = _json_info(["partition"])["partition"]
+        assert card["partition"]["operations"] == len(partition["operations"])
+        assert card["partition"]["implemented"] == sum(
+            1 for row in partition["operations"] if row["implemented"]
         )
 
-    def test_parse_version_variants(self):
-        assert info_mod.parse_version("16") == (16, 0, 0)
-        assert info_mod.parse_version("15.2") == (15, 2, 0)
-        assert info_mod.parse_version("16.0.4104") == (16, 0, 4104)
+
+class TestInfoSections:
+    @pytest.mark.parametrize("section", info_cli.SECTIONS)
+    def test_each_section_prints_something(self, section):
+        code, output = _run_info([section])
+        assert code == info_cli.EXIT_ACTION
+        assert output.strip()
+
+    def test_version_section_reports_tuple_and_source(self):
+        section = _json_info(["version"])["version"]
+        assert section["source"] == "simulated"
+        assert len(section["tuple"]) == 3
+        assert section["version"] == ".".join(str(part) for part in section["tuple"])
+
+    def test_version_flag_simulates_a_server_version(self):
+        section = _json_info(["version", "--version", "14.0.7"])["version"]
+        assert section == {"version": "14.0.7", "tuple": [14, 0, 7], "source": "simulated"}
+
+    def test_version_flag_changes_dialect_capabilities(self):
+        old = _json_info(["protocols", "--family", "Data Types", "--version", "11.0.0"])
+        new = _json_info(["protocols", "--family", "Data Types", "--version", "13.0.0"])
+        old_json = old["protocols"]["families"]["Data Types"]["JSONSupport"]
+        new_json = new["protocols"]["families"]["Data Types"]["JSONSupport"]
+        assert old_json["supported"] < new_json["supported"]
+
+    def test_connection_section_reports_the_target_without_secrets(self):
+        connection = _json_info(["connection", "--password", "Password123!"])["connection"]
+        assert connection["target"] == "localhost:1433/master"
+        assert connection["connected"] is False
+        assert "password" not in connection
+        assert "password123" not in json.dumps(connection).lower()
+
+    def test_json_envelope_holds_only_the_requested_sections(self):
+        payload = _json_info(["connection", "version"])
+        assert list(payload) == ["version", "connection"]
+
+    @pytest.mark.parametrize("argv", (["all"], ["--all"]))
+    def test_all_expands_to_every_section(self, argv):
+        assert list(_json_info(argv)) == list(info_cli.SECTIONS)
 
 
-class TestInfoProtocolHelpers:
-    @pytest.fixture
-    def dialect(self):
-        return SQLServerDialect((16, 0, 0))
+class TestInfoCapabilities:
+    def test_a_group_can_be_selected(self):
+        full = _json_info(["capabilities"])["capabilities"]
+        group = next(iter(full["groups"]))
+        selected = _json_info(["capabilities", "--group", group])["capabilities"]
+        assert list(selected["groups"]) == [group]
+        assert selected["missing_groups"] == []
+        assert selected["totals"]["groups"] == 1
 
-    def test_get_protocol_support_methods_sorted(self):
-        methods = info_mod.get_protocol_support_methods(ExplainSupport)
-        assert methods == sorted(methods)
-        assert "supports_explain_format_text" in methods
-        assert "supports_explain_format" not in methods
+    def test_an_unknown_group_is_reported_not_dropped(self):
+        code, output = _run_info(["capabilities", "--group", "generic:not-a-group"])
+        assert code == info_cli.EXIT_ACTION
+        assert "not supported by this backend: group generic:not-a-group" in output
 
-    def test_check_protocol_support_boolean_values(self, dialect):
-        results = info_mod.check_protocol_support(dialect, ExplainSupport)
-        assert results["supports_explain_analyze"] is True
-        assert results["supports_explain_format_text"] is True
-        assert results["supports_explain_format_xml"] is True
-        assert results["supports_explain_format_json"] is False
-        assert all(isinstance(value, bool) for value in results.values())
+    def test_member_detail_needs_double_verbose(self):
+        plain = _json_info(["capabilities"])["capabilities"]
+        detailed = _json_info(["capabilities", "-vv"])["capabilities"]
+        assert all("member_detail" not in stats for stats in plain["groups"].values())
+        assert any("member_detail" in stats for stats in detailed["groups"].values())
 
-    def test_check_protocol_support_dict_for_name_lookup(self, dialect):
-        results = info_mod.check_protocol_support(dialect, SQLServerJSONSupport)
-        lookup = results["is_json_function_available"]
-        assert lookup["total"] == len(
-            info_mod.SUPPORT_METHOD_ALL_ARGS["is_json_function_available"]
-        )
-        assert lookup["args"]["JSON_VALUE"] is True
-        assert lookup["args"]["JSON_TABLE"] is False
 
-    def test_calculate_protocol_stats_mixed_values(self):
-        supported, total = info_mod._calculate_protocol_stats({"a": True, "b": False})
-        assert (supported, total) == (1, 2)
-        supported, total = info_mod._calculate_protocol_stats(
-            {"fmt": {"supported": 3, "total": 5}}
-        )
-        assert (supported, total) == (3, 5)
+class TestInfoProtocols:
+    def test_a_family_can_be_selected(self):
+        full = _json_info(["protocols"])["protocols"]
+        family = next(iter(full["families"]))
+        selected = _json_info(["protocols", "--family", family])["protocols"]
+        assert list(selected["families"]) == [family]
+        assert selected["missing_families"] == []
 
-    def test_status_style_boundaries(self):
-        assert info_mod._get_status_style(100) == ("green", "[OK]")
-        assert info_mod._get_status_style(50)[0] == "yellow"
-        assert info_mod._get_status_style(10) == ("red", "[~]")
-        assert info_mod._get_status_style(0) == ("red", "[X]")
+    def test_an_unknown_family_is_reported_not_dropped(self):
+        code, output = _run_info(["protocols", "--family", "No Such Family"])
+        assert code == info_cli.EXIT_ACTION
+        assert "not supported by this backend: family No Such Family" in output
+
+    def test_vendor_protocols_get_their_own_family(self):
+        section = _json_info(["protocols"])["protocols"]
+        assert "SQL Server-specific" in section["families"]
+        assert section["families"]["SQL Server-specific"]
+        assert "SQL Server Native" not in section["families"]
+
+    def test_member_detail_is_hidden_by_default(self):
+        plain = _json_info(["protocols"])["protocols"]
+        detailed = _json_info(["protocols", "-v"])["protocols"]
+        plain_entries = [
+            entry for family in plain["families"].values() for entry in family.values()
+        ]
+        detailed_entries = [
+            entry for family in detailed["families"].values() for entry in family.values()
+        ]
+        assert all("methods" not in entry for entry in plain_entries)
+        assert any("methods" in entry for entry in detailed_entries)
+
+
+class TestInfoPartitionAndSuggestions:
+    def test_partition_equals_the_partition_cli_payload(self):
+        expected = partition_cli._status_payload(SQLServerDialect((16, 0, 0)))
+        assert _json_info(["partition"])["partition"] == expected
+
+    def test_suggestions_are_grouped_and_explained(self):
+        payload = _json_info(["suggestions"])["suggestions"]
+        assert payload
+        for category, entries in payload.items():
+            assert category in info_cli.SUGGESTION_CATEGORY_ORDER
+            assert entries
+            for entry in entries:
+                assert entry["explanation"]
+                assert "\n" not in entry["explanation"]
+
+        code, text = _run_info(["suggestions"])
+        assert code == info_cli.EXIT_ACTION
+        for category in payload:
+            assert category + ":" in text
+
+    def test_suggestions_list_only_implemented_protocols(self):
+        dialect = SQLServerDialect((16, 0, 0))
+        implemented = {
+            protocol.__name__
+            for protocol in suggestion_protocols()
+            if isinstance(dialect, protocol)
+        }
+        payload = _json_info(["suggestions"])["suggestions"]
+        listed = {entry["protocol"] for entries in payload.values() for entry in entries}
+        assert listed == implemented
 
 
 class TestInfoConnectionBranches:
-    def test_successful_connection_reports_server_version(self, monkeypatch, capsys):
+    def test_connected_backend_reports_the_live_version(self, monkeypatch):
         class ConnectedBackend:
             instances = []
 
             def __init__(self, connection_config=None):
-                self.connection_config = connection_config
+                self.config = connection_config
+                self._connection = object()
                 self.disconnected = False
                 type(self).instances.append(self)
 
@@ -211,15 +291,14 @@ class TestInfoConnectionBranches:
             def dialect(self):
                 return SQLServerDialect((15, 0, 4202))
 
-        monkeypatch.setattr(backend_pkg, "SQLServerBackend", ConnectedBackend)
-        info = info_mod.handle(
-            make_args(info_mod.create_parser, ["info", "--host", "srv1", "--database", "db"])
-        )
-        assert info["database"]["connected"] is True
-        assert info["database"]["version"] == "15.0.4202"
+        monkeypatch.setattr(info_mod, "SQLServerBackend", ConnectedBackend)
+        payload = _json_info(["version", "connection", "--host", "srv1", "--database", "db"])
+        assert payload["version"]["source"] == "adapted"
+        assert payload["version"]["version"] == "15.0.4202"
+        assert payload["connection"]["connected"] is True
         assert ConnectedBackend.instances[-1].disconnected is True
 
-    def test_connection_failure_falls_back_to_default_dialect(self, monkeypatch):
+    def test_connection_failure_falls_back_to_the_simulated_dialect(self, monkeypatch):
         class RefusedBackend:
             def __init__(self, connection_config=None):
                 pass
@@ -227,12 +306,22 @@ class TestInfoConnectionBranches:
             def connect(self):
                 raise ConnectionError("refused")
 
-        monkeypatch.setattr(backend_pkg, "SQLServerBackend", RefusedBackend)
-        info = info_mod.handle(
-            make_args(info_mod.create_parser, ["info", "--database", "db"])
-        )
-        assert info["database"]["connected"] is False
-        assert info["database"]["version"] == "16.0.0"  # default fallback
+        monkeypatch.setattr(info_mod, "SQLServerBackend", RefusedBackend)
+        payload = _json_info(["version", "connection", "--database", "db"])
+        assert payload["version"] == {
+            "version": "16.0.0",
+            "tuple": [16, 0, 0],
+            "source": "simulated",
+        }
+        assert payload["connection"]["connected"] is False
+
+    def test_offline_backend_never_connects(self):
+        args = _info_parser().parse_args(["info"])
+        backend = info_mod.ADAPTER.open_backend(args)
+        assert isinstance(backend, info_mod._OfflineBackend)
+        assert backend._connection is None
+        backend.introspect_and_adapt()
+        assert backend.get_server_version() == ()
 
 
 # ---------------------------------------------------------------------------
