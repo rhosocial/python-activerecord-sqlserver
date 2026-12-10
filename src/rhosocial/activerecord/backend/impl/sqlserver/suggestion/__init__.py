@@ -43,6 +43,7 @@ from .partition_retention_suggestion import SQLServerPartitionRetentionSuggestio
 from .partition_split_suggestion import SQLServerPartitionSplitSuggestionMixin
 from .create_table_suggestion import SQLServerCreateTableSuggestionMixin
 from .drop_table_suggestion import SQLServerDropTableSuggestionMixin
+from .alter_table_suggestion import SQLServerAlterTableSuggestionMixin
 from .partition_remove_partitioning_suggestion import (
     SQLServerPartitionRemovePartitioningSuggestionMixin,
 )
@@ -78,6 +79,7 @@ __all__ = [
     "SQLServerPartitionSplitSuggestionMixin",
     "SQLServerCreateTableSuggestionMixin",
     "SQLServerDropTableSuggestionMixin",
+    "SQLServerAlterTableSuggestionMixin",
     "SQLServerPartitionRemovePartitioningSuggestionMixin",
     "SQLServerPartitionTableDropSuggestionMixin",
     "SQLServerDMLReturningSuggestionMixin",
