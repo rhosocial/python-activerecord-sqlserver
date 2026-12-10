@@ -261,7 +261,11 @@ class TestInfoPartitionAndSuggestions:
             if isinstance(dialect, protocol)
         }
         payload = _json_info(["suggestions"])["suggestions"]
-        listed = {entry["protocol"] for entries in payload.values() for entry in entries}
+        listed = {
+            entry["protocol"]
+            for entries in payload["families"].values()
+            for entry in entries
+        }
         assert listed == implemented
 
 

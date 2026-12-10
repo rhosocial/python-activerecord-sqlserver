@@ -11,6 +11,9 @@ from rhosocial.activerecord.backend.expression.statements import (
 if TYPE_CHECKING:  # pragma: no cover
     from rhosocial.activerecord.backend.dialect import SQLDialectBase
     from rhosocial.activerecord.backend.expression.bases.bases import BaseExpression
+    from rhosocial.activerecord.backend.expression.query_parts.partition_selection import (
+        PartitionSelection,
+    )
 
 
 class SQLServerMergeExpression(MergeStatement):
@@ -33,6 +36,7 @@ class SQLServerMergeExpression(MergeStatement):
         when_not_matched=None,
         when_not_matched_by_source=None,
         *,
+        partition: Optional["PartitionSelection"] = None,
         output: Optional[List] = None,
         output_action: bool = False,
         holdlock: bool = False,
@@ -45,6 +49,7 @@ class SQLServerMergeExpression(MergeStatement):
             when_matched=when_matched,
             when_not_matched=when_not_matched,
             when_not_matched_by_source=when_not_matched_by_source,
+            partition=partition,
         )
         self.output = output
         self.output_action = output_action
