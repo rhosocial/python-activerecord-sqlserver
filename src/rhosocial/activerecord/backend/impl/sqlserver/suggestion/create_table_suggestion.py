@@ -59,22 +59,18 @@ class SQLServerCreateTableSuggestionMixin:
         generated_key = None
         if supported and has_plan_facts(request):
             layout = self.suggest_create_table_layout()
-            generated_key_request = getattr(request, "generated_key", None)
-            if (
-                generated_key_request is not None
-                and isinstance(self, GeneratedKeySuggestionSupport)
+            generated_key_request = request.generated_key
+            if generated_key_request is not None and isinstance(
+                self, GeneratedKeySuggestionSupport
             ):
                 generated_key = self.suggest_generated_key(generated_key_request)
-            comments = getattr(request, "comments", None)
-            indexes = tuple(getattr(request, "indexes", ()) or ())
+            comments = request.comments
+            indexes = request.indexes
             steps = create_table_steps(
                 inline_index=layout.inline_index,
                 inline_comment=layout.inline_comment,
                 index_count=len(indexes),
-                comment_count=(
-                    (1 if getattr(comments, "table", False) else 0)
-                    + len(getattr(comments, "columns", ()))
-                ),
+                comment_count=((1 if comments.table else 0) + len(comments.columns)),
                 generated_key_object=generated_key_object(self, generated_key),
                 index_statements=create_index_statements(self, table, indexes),
                 comment_statements=comment_statements(self, table, comments),
@@ -83,9 +79,7 @@ class SQLServerCreateTableSuggestionMixin:
         single_table_step = len(steps) == 1 and steps[0].role is TableStepRole.TABLE
         return CreateTableSuggestion(
             status=(
-                SuggestionAnswerStatus.SATISFIED
-                if supported
-                else SuggestionAnswerStatus.REFUSED
+                SuggestionAnswerStatus.SATISFIED if supported else SuggestionAnswerStatus.REFUSED
             ),
             state=SuggestionValueState.ABSORBED if supported else SuggestionValueState.ABSENT,
             inline=supported and (not steps or single_table_step),
@@ -96,5 +90,5 @@ class SQLServerCreateTableSuggestionMixin:
             advisories=chain_advisories(transactional, step_count),
             layout=layout,
             generated_key=generated_key,
-            partition=getattr(request, "partition", None),
+            partition=request.partition,
         )
