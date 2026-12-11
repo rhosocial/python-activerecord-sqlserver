@@ -4,7 +4,7 @@ Create an index on an existing table.
 
 
 def main():
-    from rhosocial.activerecord.base.derivation import integer_auto_increment_parts  # noqa: E402
+    from rhosocial.activerecord.migration.manager import TableMigrationManager  # noqa: E402
     from rhosocial.activerecord.backend.expression.types import IntegerType  # noqa: E402
 
     import os
@@ -48,12 +48,12 @@ def main():
         dialect=dialect,
         table=Table(dialect, 'users'),
         columns=[
-            ColumnDefinition('id', integer_auto_increment_parts(dialect, IntegerType())[0], constraints=[
+            ColumnDefinition('id', TableMigrationManager.integer_auto_increment_parts(dialect, IntegerType())[0], constraints=[
                 ColumnConstraint(
                     dialect,
                     branch=ColumnPrimaryKeyConstraint(dialect),
                 ),
-            ], attributes=integer_auto_increment_parts(dialect, IntegerType())[1]),
+            ], attributes=TableMigrationManager.integer_auto_increment_parts(dialect, IntegerType())[1]),
             ColumnDefinition('email', 'NVARCHAR(200)', constraints=[
                 ColumnConstraint(dialect, branch=ColumnNotNullConstraint(dialect)),
             ]),

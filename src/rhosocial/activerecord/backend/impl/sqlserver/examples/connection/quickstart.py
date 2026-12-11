@@ -10,7 +10,7 @@ This example demonstrates:
 
 
 def main():
-    from rhosocial.activerecord.base.derivation import integer_auto_increment_parts  # noqa: E402
+    from rhosocial.activerecord.migration.manager import TableMigrationManager  # noqa: E402
     from rhosocial.activerecord.backend.expression.types import IntegerType  # noqa: E402
 
     import os
@@ -76,14 +76,14 @@ def main():
         columns=[
             ColumnDefinition(
                 'id',
-                integer_auto_increment_parts(dialect, IntegerType())[0],
+                TableMigrationManager.integer_auto_increment_parts(dialect, IntegerType())[0],
                 constraints=[
                     ColumnConstraint(
                         dialect,
                         branch=ColumnPrimaryKeyConstraint(dialect),
                     ),
                 ],
-             attributes=integer_auto_increment_parts(dialect, IntegerType())[1]),
+             attributes=TableMigrationManager.integer_auto_increment_parts(dialect, IntegerType())[1]),
             ColumnDefinition(
                 'name',
                 'NVARCHAR(100)',
@@ -101,14 +101,14 @@ def main():
         columns=[
             ColumnDefinition(
                 'id',
-                integer_auto_increment_parts(dialect, IntegerType())[0],
+                TableMigrationManager.integer_auto_increment_parts(dialect, IntegerType())[0],
                 constraints=[
                     ColumnConstraint(
                         dialect,
                         branch=ColumnPrimaryKeyConstraint(dialect),
                     ),
                 ],
-             attributes=integer_auto_increment_parts(dialect, IntegerType())[1]),
+             attributes=TableMigrationManager.integer_auto_increment_parts(dialect, IntegerType())[1]),
             ColumnDefinition(
                 'message',
                 'NVARCHAR(255)',
