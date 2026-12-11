@@ -246,6 +246,17 @@ _SQLSERVER_LANGUAGES = frozenset({
 })
 
 
+def _plan_result_set(column_names) -> bool:
+    """Whether a STATISTICS result set is the plan rather than the query rows.
+
+    ``STATISTICS PROFILE`` names its first column ``StmtText``; the XML
+    variant returns a column whose name contains ``Showplan``. The actual
+    result rows come first, so the CLI must skip them.
+    """
+    lowered = [str(name).lower() for name in column_names]
+    return "stmttext" in lowered or any("showplan" in name for name in lowered)
+
+
 class SQLServerBackendMixin(
     SQLServerDataAdapterSuggestionMixin,
     SQLServerSpecificDataAdapterSuggestionMixin,

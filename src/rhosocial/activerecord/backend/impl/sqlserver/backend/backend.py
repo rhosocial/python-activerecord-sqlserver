@@ -476,6 +476,54 @@ class SQLServerBackend(
         finally:
             self._execution_noscan.reset(token)
 
+    def _execute_explain_actual(
+        self,
+        statement_sql: str,
+        params: Optional[Tuple] = None,
+        *,
+        xml: bool = False,
+    ) -> QueryResult:
+        """Execute a statement with STATISTICS on and return only the plan.
+
+        ``SET STATISTICS PROFILE/XML`` returns the statement's own result set
+        first and the plan afterwards. The CLI wants the plan, so every set is
+        consumed and the one that looks like a plan is returned.
+        """
+        from rhosocial.activerecord.backend.impl.sqlserver.mixins.backend_mixin import (
+            _plan_result_set,
+        )
+
+        switch = "STATISTICS XML" if xml else "STATISTICS PROFILE"
+        self._execute_control_sql(f"SET {switch} ON")
+        cursor = self._get_cursor()
+        start = time.perf_counter()
+        try:
+            params = unwrap_sensitive(params)
+            if params:
+                cursor.execute(statement_sql, params)
+            else:
+                cursor.execute(statement_sql)
+            collected = []
+            while True:
+                if cursor.description is not None:
+                    columns = [column[0] for column in cursor.description]
+                    collected.append((columns, cursor.fetchall()))
+                if not cursor.nextset():
+                    break
+            duration = time.perf_counter() - start
+            plan = None
+            for columns, rows in collected:
+                if _plan_result_set(columns):
+                    plan = (columns, rows)
+            if plan is None and collected:
+                plan = collected[-1]
+            columns, rows = plan if plan is not None else ([], [])
+            data = [dict(zip(columns, row)) for row in rows]
+            return self._build_query_result(cursor, data, duration)
+        finally:
+            self._close_cursor_quietly(cursor)
+            self._execute_control_sql_quietly(f"SET {switch} OFF")
+
     def _execute_query(self, cursor: Any, sql: str, params: Optional[Tuple]) -> Any:
         noscan = self._execution_noscan.get()
         if noscan is None:

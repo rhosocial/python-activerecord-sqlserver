@@ -687,6 +687,53 @@ class AsyncSQLServerBackend(
             await self._handle_error(e)
             raise DatabaseError(str(e)) from e
     
+    async def _execute_explain_actual(
+        self,
+        statement_sql: str,
+        params: Optional[Tuple] = None,
+        *,
+        xml: bool = False,
+    ) -> QueryResult:
+        """Execute a statement with STATISTICS on and return only the plan.
+
+        The statement's own result set comes first and the plan afterwards;
+        every set is consumed and the one that looks like a plan is returned.
+        """
+        from rhosocial.activerecord.backend.impl.sqlserver.mixins.backend_mixin import (
+            _plan_result_set,
+        )
+
+        switch = "STATISTICS XML" if xml else "STATISTICS PROFILE"
+        await self._execute_control_sql_async(f"SET {switch} ON")
+        cursor = await self._get_cursor()
+        start = time.perf_counter()
+        try:
+            params = unwrap_sensitive(params)
+            if params:
+                await cursor.execute(statement_sql, params)
+            else:
+                await cursor.execute(statement_sql)
+            collected = []
+            while True:
+                if cursor.description is not None:
+                    columns = [column[0] for column in cursor.description]
+                    collected.append((columns, await cursor.fetchall()))
+                if not await cursor.nextset():
+                    break
+            duration = time.perf_counter() - start
+            plan = None
+            for columns, rows in collected:
+                if _plan_result_set(columns):
+                    plan = (columns, rows)
+            if plan is None and collected:
+                plan = collected[-1]
+            columns, rows = plan if plan is not None else ([], [])
+            data = [dict(zip(columns, row)) for row in rows]
+            return self._build_query_result(cursor, data, duration)
+        finally:
+            await self._close_cursor_quietly_async(cursor)
+            await self._execute_control_sql_async_quietly(f"SET {switch} OFF")
+
     async def execute_many(
         self,
         sql: str,
