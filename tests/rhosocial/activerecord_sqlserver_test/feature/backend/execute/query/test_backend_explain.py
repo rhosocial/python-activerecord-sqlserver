@@ -19,11 +19,12 @@ class TestExplainProtocol:
 
 
 class TestSyncExplainResultParsing:
-    """Test _parse_explain_result directly without executing explain().
+    """Test _parse_explain_result directly, without depending on a plan run.
 
     SQL Server requires SET SHOWPLAN_TEXT ON to be the only statement in a
-    batch, which the current generic explain() flow cannot guarantee.
-    We therefore test the result-parsing hook in isolation.
+    batch; the backend splits and brackets it. This class still pins the
+    result-parsing hook against both already-typed rows and PROFILE-shaped
+    rows.
     """
 
     def test_parse_result_returns_sqlserver_explain_result(self, sqlserver_backend_single):

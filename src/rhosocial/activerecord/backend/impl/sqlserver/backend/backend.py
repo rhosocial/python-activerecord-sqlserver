@@ -861,24 +861,32 @@ class SQLServerBackend(
             SQLServerExplainResult instance
         """
         from ..explain import SQLServerExplainResult, SQLServerExplainRow
+        from dataclasses import fields
 
         rows = []
         for raw in raw_rows:
-            if "StmtText" not in raw and "TextData" not in raw:
-                continue
-            rows.append(
-                SQLServerExplainRow(
-                    execute_count=int(raw.get("Executes") or 0),
-                    rows=int(raw.get("Rows") or 0),
-                    stmt_text=str(raw.get("StmtText") or raw.get("TextData") or ""),
-                    estimate_rows=float(raw.get("EstimateRows") or 0.0),
-                    estimate_io=float(raw.get("EstimateIO") or 0.0),
-                    estimate_cpu=float(raw.get("EstimateCPU") or 0.0),
-                    total_subtree_cost=float(raw.get("TotalSubtreeCost") or 0.0),
-                    avg_row_size=int(raw.get("AvgRowSize") or 0),
-                    warnings=raw.get("Warnings"),
+            if "StmtText" in raw or "TextData" in raw:
+                rows.append(
+                    SQLServerExplainRow(
+                        execute_count=int(raw.get("Executes") or 0),
+                        rows=int(raw.get("Rows") or 0),
+                        stmt_text=str(raw.get("StmtText") or raw.get("TextData") or ""),
+                        estimate_rows=float(raw.get("EstimateRows") or 0.0),
+                        estimate_io=float(raw.get("EstimateIO") or 0.0),
+                        estimate_cpu=float(raw.get("EstimateCPU") or 0.0),
+                        total_subtree_cost=float(raw.get("TotalSubtreeCost") or 0.0),
+                        avg_row_size=int(raw.get("AvgRowSize") or 0),
+                        warnings=raw.get("Warnings"),
+                    )
                 )
-            )
+            elif "stmt_text" in raw:
+                # Already-typed rows (the local result-parsing contract).
+                allowed = {field.name for field in fields(SQLServerExplainRow)}
+                rows.append(
+                    SQLServerExplainRow(
+                        **{key: value for key, value in raw.items() if key in allowed}
+                    )
+                )
         xml_plan = None
         for raw in raw_rows:
             for key, value in raw.items():
