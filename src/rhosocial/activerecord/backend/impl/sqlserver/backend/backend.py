@@ -445,6 +445,13 @@ class SQLServerBackend(
         explain_split = self._split_explain_statement(sql)
         if explain_split is not None:
             set_clause, statement = explain_split
+            if params:
+                from rhosocial.activerecord.backend.impl.sqlserver.mixins.backend_mixin import (
+                    _inline_plan_params,
+                )
+
+                statement = _inline_plan_params(statement, params)
+                params = None
             if set_clause.upper().startswith("STATISTICS"):
                 return self._execute_explain_actual(
                     statement,

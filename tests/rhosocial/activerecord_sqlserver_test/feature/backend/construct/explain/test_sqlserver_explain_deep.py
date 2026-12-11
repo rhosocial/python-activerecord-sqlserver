@@ -4,10 +4,11 @@
 The shared testsuite contracts only assert that EXPLAIN *can* execute. Deep
 semantic interpretation cannot be generalised across backends, and SQL Server
 is a special case: ``SET SHOWPLAN_*`` / ``SET STATISTICS *`` must be the only
-statement in an exclusive batch, which the generic ``explain()`` execution
-flow cannot guarantee. Real-DB EXPLAIN execution is therefore deliberately
-avoided here (see ``feature/backend/execute/query/test_backend_explain.py``,
-which tests only the result-parsing hook for the same reason).
+statement in an exclusive batch. The backend splits and brackets those batches,
+and the actual-plan path consumes the statement result set before returning the
+plan. This file still pins the construction-level surface: capability gates,
+the exact SQL for each option/format, and delegation through
+``ExplainStatement.to_sql()``.
 
 What this file pins down instead is everything that is *observable without a
 connection*:

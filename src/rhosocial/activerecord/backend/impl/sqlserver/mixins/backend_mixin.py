@@ -246,6 +246,79 @@ _SQLSERVER_LANGUAGES = frozenset({
 })
 
 
+def _sqlserver_literal(value) -> str:
+    """Render one value as a SQL Server literal for plan-only execution."""
+    import datetime
+    import decimal
+
+    if value is None:
+        return "NULL"
+    if isinstance(value, bool):
+        return "1" if value else "0"
+    if isinstance(value, (int, float, decimal.Decimal)):
+        return str(value)
+    if isinstance(value, (datetime.datetime, datetime.date, datetime.time)):
+        return "N'%s'" % str(value.isoformat()).replace("'", "''")
+    if isinstance(value, bytes):
+        return "0x" + value.hex()
+    return "N'%s'" % str(value).replace("'", "''")
+
+
+def _inline_plan_params(sql: str, params) -> str:
+    """Replace ``?`` placeholders outside literals/comments with values.
+
+    SQL Server's SHOWPLAN/STATISTICS settings do not produce a plan when the
+    statement is sent through pyodbc's prepared-statement path. A plan is
+    read-only, so the parameter values are rendered as literals before the
+    EXPLAIN batch runs.
+    """
+    if not params:
+        return sql
+    values = iter(params)
+    chars = []
+    index = 0
+    length = len(sql)
+    while index < length:
+        char = sql[index]
+        if char in "'\"[":
+            closer = "]" if char == "[" else char
+            chars.append(char)
+            index += 1
+            while index < length:
+                chars.append(sql[index])
+                if sql[index] == closer:
+                    if closer != "]" and index + 1 < length and sql[index + 1] == closer:
+                        chars.append(sql[index + 1])
+                        index += 2
+                        continue
+                    index += 1
+                    break
+                index += 1
+            continue
+        if char == "-" and sql.startswith("--", index):
+            newline = sql.find("\n", index)
+            end = length if newline == -1 else newline
+            chars.append(sql[index:end])
+            index = end
+            continue
+        if char == "/" and sql.startswith("/*", index):
+            end = sql.find("*/", index + 2)
+            end = length if end == -1 else end + 2
+            chars.append(sql[index:end])
+            index = end
+            continue
+        if char == "?":
+            try:
+                chars.append(_sqlserver_literal(next(values)))
+            except StopIteration:
+                chars.append("?")
+            index += 1
+            continue
+        chars.append(char)
+        index += 1
+    return "".join(chars)
+
+
 def _plan_result_set(column_names) -> bool:
     """Whether a STATISTICS result set is the plan rather than the query rows.
 
