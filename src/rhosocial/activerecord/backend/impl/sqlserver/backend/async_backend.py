@@ -561,6 +561,12 @@ class AsyncSQLServerBackend(
         explain_split = self._split_explain_statement(sql)
         if explain_split is not None:
             set_clause, statement = explain_split
+            if set_clause.upper().startswith("STATISTICS"):
+                return await self._execute_explain_actual(
+                    statement,
+                    params,
+                    xml=set_clause.upper().endswith("XML"),
+                )
             await self._execute_control_sql_async(f"SET {set_clause} ON")
             try:
                 return await self._execute_statement(statement, params, options)

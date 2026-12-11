@@ -445,6 +445,12 @@ class SQLServerBackend(
         explain_split = self._split_explain_statement(sql)
         if explain_split is not None:
             set_clause, statement = explain_split
+            if set_clause.upper().startswith("STATISTICS"):
+                return self._execute_explain_actual(
+                    statement,
+                    params,
+                    xml=set_clause.upper().endswith("XML"),
+                )
             self._execute_control_sql(f"SET {set_clause} ON")
             try:
                 return self._execute_with_options(statement, params, options)
@@ -848,5 +854,36 @@ class SQLServerBackend(
             SQLServerExplainResult instance
         """
         from ..explain import SQLServerExplainResult, SQLServerExplainRow
-        rows = [SQLServerExplainRow(**r) for r in raw_rows]
-        return SQLServerExplainResult(raw_rows=raw_rows, sql=sql, duration=duration, rows=rows)
+
+        rows = []
+        for raw in raw_rows:
+            if "StmtText" not in raw and "TextData" not in raw:
+                continue
+            rows.append(
+                SQLServerExplainRow(
+                    execute_count=int(raw.get("Executes") or 0),
+                    rows=int(raw.get("Rows") or 0),
+                    stmt_text=str(raw.get("StmtText") or raw.get("TextData") or ""),
+                    estimate_rows=float(raw.get("EstimateRows") or 0.0),
+                    estimate_io=float(raw.get("EstimateIO") or 0.0),
+                    estimate_cpu=float(raw.get("EstimateCPU") or 0.0),
+                    total_subtree_cost=float(raw.get("TotalSubtreeCost") or 0.0),
+                    avg_row_size=int(raw.get("AvgRowSize") or 0),
+                    warnings=raw.get("Warnings"),
+                )
+            )
+        xml_plan = None
+        for raw in raw_rows:
+            for key, value in raw.items():
+                if "showplan" in str(key).lower():
+                    xml_plan = value
+                    break
+            if xml_plan is not None:
+                break
+        return SQLServerExplainResult(
+            raw_rows=raw_rows,
+            sql=sql,
+            duration=duration,
+            rows=rows,
+            xml_plan=xml_plan,
+        )
