@@ -27,6 +27,10 @@ from rhosocial.activerecord.backend.errors import (  # noqa: E402
     QueryError,
     TransactionError,
 )
+from rhosocial.activerecord.backend.options import (  # noqa: E402
+    ExecutionOptions,
+    StatementType,
+)
 from rhosocial.activerecord.backend.impl.sqlserver.backend.async_backend import (  # noqa: E402
     AsyncSQLServerBackend,
 )
@@ -306,6 +310,52 @@ def _install_async(backend, handler):
     backend._connection = object()
     backend._get_cursor = make_cursor
     return statements
+
+
+class _OutputCursor(_AsyncScriptedCursor):
+    """An async cursor that reports one row from a DML OUTPUT clause."""
+
+    description = [("id",)]
+
+    async def fetchall(self):
+        return [(1,)]
+
+
+def _install_async_output(backend, handler):
+    """Route ``_get_cursor`` to a cursor whose statement produced a result set."""
+    statements = []
+
+    async def make_cursor():
+        return _OutputCursor(handler, statements)
+
+    backend._connection = object()
+    backend._get_cursor = make_cursor
+    return statements
+
+
+class TestAsyncResultSetDetection:
+    @pytest.mark.asyncio
+    async def test_dml_output_is_processed_by_default(self, offline_async_backend):
+        _install_async_output(offline_async_backend, lambda sql, params=None: None)
+
+        result = await offline_async_backend.execute(
+            "UPDATE t SET v = 1 OUTPUT inserted.id"
+        )
+
+        assert result.data == [{"id": 1}]
+
+    @pytest.mark.asyncio
+    async def test_explicit_false_suppresses_dml_output(self, offline_async_backend):
+        _install_async_output(offline_async_backend, lambda sql, params=None: None)
+
+        result = await offline_async_backend.execute(
+            "UPDATE t SET v = 1 OUTPUT inserted.id",
+            options=ExecutionOptions(
+                stmt_type=StatementType.DML, process_result_set=False
+            ),
+        )
+
+        assert result.data is None
 
 
 class TestAsyncExplainSessionFlag:

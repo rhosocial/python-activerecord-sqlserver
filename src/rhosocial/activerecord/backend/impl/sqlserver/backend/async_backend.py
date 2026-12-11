@@ -645,8 +645,10 @@ class AsyncSQLServerBackend(
                         adapted_row = self.adapt_row_types(row_dict, adapters)
                         final_row = self.remap_row_columns(adapted_row, mapping)
                         data.append(final_row)
-                elif cursor.description:
-                    # Also process result when cursor has data (e.g. OUTPUT clause)
+                elif options.process_result_set is not False and cursor.description:
+                    # Auto-detect a produced result set (e.g. an OUTPUT clause) so
+                    # DML returning rows is not dropped, while an explicit False
+                    # still suppresses processing just like the synchronous path.
                     try:
                         rows = await cursor.fetchall()
                         column_names = [desc[0].strip('"') for desc in cursor.description]
