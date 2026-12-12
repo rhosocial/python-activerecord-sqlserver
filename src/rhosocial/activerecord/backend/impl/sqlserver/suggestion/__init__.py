@@ -7,8 +7,9 @@ this package holds the backend's own answers to the suggestion protocols.
 There is one module per partition-lifecycle point, mirroring the SQLite
 suggestion package, plus one module for each of the four migration change-point
 protocols (column reorder, table constraint change, table index change and
-partition scheme change). Shared plan-reading helpers and their common base
-live in ``_common.py``; the change-point projection readers live in
+partition scheme change) and one for the table-reshape family (reshape, swap and
+data copy). Shared plan-reading helpers and their common base live in
+``_common.py``; the change-point projection readers live in
 ``_change_common.py``.
 """
 
@@ -44,6 +45,7 @@ from .partition_split_suggestion import SQLServerPartitionSplitSuggestionMixin
 from .create_table_suggestion import SQLServerCreateTableSuggestionMixin
 from .drop_table_suggestion import SQLServerDropTableSuggestionMixin
 from .alter_table_suggestion import SQLServerAlterTableSuggestionMixin
+from .table_reshape_suggestion import SQLServerTableReshapeSuggestionMixin
 from .partition_remove_partitioning_suggestion import (
     SQLServerPartitionRemovePartitioningSuggestionMixin,
 )
@@ -80,6 +82,7 @@ __all__ = [
     "SQLServerCreateTableSuggestionMixin",
     "SQLServerDropTableSuggestionMixin",
     "SQLServerAlterTableSuggestionMixin",
+    "SQLServerTableReshapeSuggestionMixin",
     "SQLServerPartitionRemovePartitioningSuggestionMixin",
     "SQLServerPartitionTableDropSuggestionMixin",
     "SQLServerDMLReturningSuggestionMixin",

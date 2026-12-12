@@ -100,6 +100,7 @@ from .suggestion.partition_split_suggestion import SQLServerPartitionSplitSugges
 from .suggestion.create_table_suggestion import SQLServerCreateTableSuggestionMixin
 from .suggestion.drop_table_suggestion import SQLServerDropTableSuggestionMixin
 from .suggestion.alter_table_suggestion import SQLServerAlterTableSuggestionMixin
+from .suggestion.table_reshape_suggestion import SQLServerTableReshapeSuggestionMixin
 from .suggestion.partition_remove_partitioning_suggestion import (
     SQLServerPartitionRemovePartitioningSuggestionMixin,
 )
@@ -257,6 +258,7 @@ class SQLServerDialect(
     SQLServerCreateTableSuggestionMixin,
     SQLServerDropTableSuggestionMixin,
     SQLServerAlterTableSuggestionMixin,
+    SQLServerTableReshapeSuggestionMixin,
     SQLServerPartitionRemovePartitioningSuggestionMixin,
     SQLServerPartitionTableDropSuggestionMixin,
     # The four migration change-point answers, ahead of every core mixin for
