@@ -56,6 +56,8 @@ class SQLServerAlterTableSuggestionMixin:
     """Answer SQL Server's in-place ALTER chain, or the route it needs instead."""
 
     def suggest_alter_table(self, request: "AlterTableRequest") -> AlterTableSuggestion:
+        no_default = object()
+
         def refused(alternatives: tuple, reason: str) -> AlterTableSuggestion:
             """A statement-less refusal: it names the route the caller can take."""
             return AlterTableSuggestion(
@@ -113,16 +115,16 @@ class SQLServerAlterTableSuggestionMixin:
                 return (type(value).__name__, tuple(sorted(slot_state)))
             return ("repr", repr(value))
 
-        def is_nullable(declaration) -> bool:
-            """Whether *declaration* allows NULL; SQL's default is nullable."""
-            for constraint in getattr(declaration, "constraints", ()) or ():
-                branch = getattr(constraint, "branch", None)
+        def nullability(declaration) -> str:
+            """The column's nullability spelling: ``"NULL"`` or ``"NOT NULL"``."""
+            for constraint in declaration.constraints or ():
+                branch = constraint.branch
                 name = type(branch).__name__
                 if name == "ColumnNullableConstraint":
-                    return True
+                    return "NULL"
                 if name == "ColumnNotNullConstraint":
-                    return False
-            return True
+                    return "NOT NULL"
+            return "NULL"
 
         def remainder(declaration) -> tuple:
             """The declaration facts neither type nor nullability covers.
@@ -156,12 +158,12 @@ class SQLServerAlterTableSuggestionMixin:
             )
 
         def default_value(declaration):
-            """The default value a declaration states, if any."""
-            for constraint in getattr(declaration, "constraints", ()) or ():
-                branch = getattr(constraint, "branch", None)
+            """The default value a declaration states, or the local no-default sentinel."""
+            for constraint in declaration.constraints or ():
+                branch = constraint.branch
                 if type(branch).__name__ == "ColumnDefaultConstraint":
-                    return freeze(getattr(branch, "value", None))
-            return None
+                    return branch.value
+            return no_default
 
         def alter_facts(old, new):
             """Classify one ``ALTER`` column change.
@@ -180,7 +182,7 @@ class SQLServerAlterTableSuggestionMixin:
                     False,
                     True,
                 )
-            nullable = is_nullable(new)
+            nullable = nullability(new) == "NULL"
             if remainder(old) != remainder(new):
                 if default_value(old) != default_value(new):
                     return (
@@ -202,7 +204,7 @@ class SQLServerAlterTableSuggestionMixin:
             return (
                 None,
                 old.data_type != new.data_type,
-                is_nullable(old) != nullable,
+                nullability(old) != nullability(new),
                 nullable,
             )
 
