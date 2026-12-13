@@ -560,9 +560,12 @@ class TestTheAsyncPath:
 
 class TestTheTypeSurfaceExtension:
     def test_each_new_family_has_a_switch_the_dialect_declares(self):
-        for type_, switch in NEW_FAMILIES.items():
-            assert introspect_cli._TYPE_CAPABILITIES[type_] == switch
-            assert hasattr(SQLServerDialect, switch)
+        dialect = SQLServerDialect(version=SQL_2022)
+        for type_ in NEW_FAMILIES:
+            # The probe resolves against the real dialect: a family wired to a
+            # switch that does not exist raises here instead of answering.
+            expected = type_ != "table-stats"
+            assert introspect_cli._TYPE_CAPABILITIES[type_](dialect) is expected, type_
 
 
 class TestTheVersionFloors:

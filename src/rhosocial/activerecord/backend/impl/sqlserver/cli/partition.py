@@ -21,7 +21,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from typing import Any, Callable, Dict, Iterable, List, TextIO
+from typing import Any, Callable, Dict, Iterable, List, Sequence, TextIO
 
 from rhosocial.activerecord.backend.cli import partition as shared
 from rhosocial.activerecord.backend.expression.objects import Table
@@ -452,7 +452,10 @@ def run(args: argparse.Namespace, out: TextIO = sys.stdout) -> int:
     if args.is_async:
         print("partition does not support --async", file=out)
         return shared.EXIT_USAGE
-    if args.subpartition:
+    # ``--subpartition`` is declared on plan/apply alone; the vendor verbs and
+    # the listings never carry it, so the refusal is scoped to the verbs that
+    # can actually be given one.
+    if args.partition_command in ("plan", "apply") and args.subpartition:
         print(
             "SQL Server has no subpartitioning; --subpartition is not supported",
             file=out,

@@ -18,6 +18,7 @@ import pytest
 from rhosocial.activerecord.backend.errors import ConnectionError, QueryError
 from rhosocial.activerecord.backend.impl.sqlserver.backend import async_backend as async_backend_mod
 from rhosocial.activerecord.backend.impl.sqlserver.cli import introspect as introspect_mod
+from rhosocial.activerecord.backend.impl.sqlserver.dialect import SQLServerDialect
 from rhosocial.activerecord.backend.impl.sqlserver.introspection import (
     AsyncSQLServerIntrospector,
     SQLServerIntrospector,
@@ -299,11 +300,26 @@ class FakeAsyncIntrospector(FakeIntrospector):
         )
 
 
+class _DispatchDialect(SQLServerDialect):
+    """The dialect the dispatch fakes answer with.
+
+    The dispatch tests drive the branch, not the engine's answer: the real
+    dialect offers ``table-stats`` and refuses it, while the branch behind it
+    is still asserted here -- so the stub answers yes for it.
+    """
+
+    def supports_table_stats(self) -> bool:
+        return True
+
+
 class FakeBackendBase:
     created = []
     instances = []
     connect_error = None
     introspector_class = FakeIntrospector
+    #: The capability gate reads the backend's adapted dialect; a stub without
+    #: one is not a backend the command can meet, so the fake carries a real one.
+    dialect = _DispatchDialect(version=(16, 0, 0))
 
     def __init__(self, connection_config=None):
         self.connection_config = connection_config
@@ -886,15 +902,11 @@ class TestDeclaredVocabulary:
         assert "table" not in introspect_mod.INTROSPECT_TYPES
         assert "table" not in introspect_mod._TYPE_CAPABILITIES
 
-    @pytest.mark.parametrize(
-        ("kind", "switch"), sorted(introspect_mod._TYPE_CAPABILITIES.items())
-    )
-    def test_every_switch_is_declared_by_the_dialect(self, kind, switch):
-        from rhosocial.activerecord.backend.impl.sqlserver.dialect import SQLServerDialect
-
+    @pytest.mark.parametrize("kind", sorted(introspect_mod._TYPE_CAPABILITIES))
+    def test_every_switch_is_declared_by_the_dialect(self, kind):
         dialect = SQLServerDialect(version=(16, 0, 0))
-        answer = getattr(dialect, switch, None)
-        assert callable(answer), f"{kind} names {switch}, which the dialect lacks"
+        answer = introspect_mod._TYPE_CAPABILITIES[kind](dialect)
+        assert isinstance(answer, bool), f"{kind} names a probe the dialect cannot answer"
 
     #: The family SQL Server does not answer but still offers. The CLI offers
     #: it -- a type the engine refuses is refused at the capability question
@@ -905,12 +917,9 @@ class TestDeclaredVocabulary:
     }
 
     def test_the_unanswered_family_is_refused_by_the_dialect(self):
-        from rhosocial.activerecord.backend.impl.sqlserver.dialect import SQLServerDialect
-
         dialect = SQLServerDialect(version=(16, 0, 0))
-        for kind, switch in self.UNANSWERED_SWITCHES.items():
-            assert introspect_mod._TYPE_CAPABILITIES[kind] == switch
-            assert getattr(dialect, switch)() is False, kind
+        for kind in self.UNANSWERED_SWITCHES:
+            assert introspect_mod._TYPE_CAPABILITIES[kind](dialect) is False, kind
 
     def test_ddl_capability_stays_false_and_is_not_advertised(self):
         """The backend keeps its DDL answer; the CLI simply does not offer it."""
@@ -931,13 +940,11 @@ class TestDeclaredVocabulary:
         it, so a gate that refused here would be a gate set one release too
         high.
         """
-        from rhosocial.activerecord.backend.impl.sqlserver.dialect import SQLServerDialect
-
         dialect = SQLServerDialect(version=(16, 0, 0))
-        for kind, switch in introspect_mod._TYPE_CAPABILITIES.items():
+        for kind in introspect_mod._TYPE_CAPABILITIES:
             if kind in self.UNANSWERED_SWITCHES:
                 continue
-            assert getattr(dialect, switch)() is True, kind
+            assert introspect_mod._TYPE_CAPABILITIES[kind](dialect) is True, kind
 
     def test_help_lists_every_declared_type(self, capsys):
         parser = argparse.ArgumentParser()
@@ -979,13 +986,11 @@ class TestSupportedScopes:
     def test_every_declared_switch_answers_true(self):
         """Kept for the families the engine answers; the two it does not are
         asserted False in :class:`TestDeclaredVocabulary` instead."""
-        from rhosocial.activerecord.backend.impl.sqlserver.dialect import SQLServerDialect
-
         dialect = SQLServerDialect(version=(16, 0, 0))
-        for kind, switch in introspect_mod._TYPE_CAPABILITIES.items():
+        for kind in introspect_mod._TYPE_CAPABILITIES:
             if kind in TestDeclaredVocabulary.UNANSWERED_SWITCHES:
                 continue
-            assert getattr(dialect, switch)() is True, switch
+            assert introspect_mod._TYPE_CAPABILITIES[kind](dialect) is True, kind
 
 
 class TestCoverageFamiliesDispatch:
@@ -1043,18 +1048,9 @@ class TestCoverageFamiliesDispatch:
         assert "Type 'missing' not found" in capsys.readouterr().err
 
     def test_the_three_types_name_their_switches(self):
-        assert (
-            introspect_mod._TYPE_CAPABILITIES["partitions"]
-            == "supports_partition_metadata_introspection"
-        )
-        assert (
-            introspect_mod._TYPE_CAPABILITIES["types"]
-            == "supports_type_introspection"
-        )
-        assert (
-            introspect_mod._TYPE_CAPABILITIES["constraints"]
-            == "supports_constraint_introspection"
-        )
+        dialect = SQLServerDialect(version=(16, 0, 0))
+        for kind in ("partitions", "types", "constraints"):
+            assert introspect_mod._TYPE_CAPABILITIES[kind](dialect) is True, kind
 
 
 class TestCapabilityGate:
@@ -1077,8 +1073,8 @@ class TestCapabilityGate:
         assert cls.instances[-1].adaptations == 1
         assert cls.instances[-1].introspector.calls == [], "refused before the question"
 
-    def test_a_stub_without_a_dialect_is_not_refused(self):
-        """The offline fakes have no dialect; the gate must not invent one."""
+    def test_a_stub_with_a_permissive_dialect_is_not_refused(self):
+        """The gate reads the dialect the backend carries, and this one answers yes."""
         introspect_mod.handle(make_args(["introspect", "tables", "--database", "db"]))
         assert FakeIntrospector.instances[-1].calls != []
 
