@@ -6,6 +6,7 @@ from __future__ import annotations
 from ....expression.objects import Sequence, Table
 from ....expression.statements import DropSequenceStatement, DropTableStatement
 from ....suggestion import (
+    DropTableFallback,
     DropTableRequest,
     DropTableSuggestion,
     PartitionProperty,
@@ -110,6 +111,19 @@ class SQLServerDropTableSuggestionMixin:
                 else SuggestionAnswerStatus.REFUSED
             ),
             state=SuggestionValueState.VALUED if supported else SuggestionValueState.ABSENT,
+            alternatives=(
+                ()
+                if supported
+                else (
+                    DropTableFallback.CASCADE,
+                    DropTableFallback.DROP_DEPENDENTS_FIRST,
+                )
+            ),
+            reason=(
+                ""
+                if supported
+                else "DROP TABLE needs an expression Table reference this backend can drop"
+            ),
             statements=statements,
             inline=supported and (not steps or single_table_step),
             transactional_ddl=transactional,
