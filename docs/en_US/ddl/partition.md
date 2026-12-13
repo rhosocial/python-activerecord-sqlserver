@@ -124,22 +124,28 @@ filegroup marked `NEXT USED`, the server refuses the split, so the suggested
 ## Suggestions and introspection
 
 SQL Server does not ship a partition-maintenance executor. Partition DDL is
-offered through the dialect's eight **partition-suggestion** methods, and the
-catalogue side through the engine's own **partition introspection** family.
-Together they are the single source for how this backend handles partitions.
+offered through the dialect's **partition-suggestion** protocols -- one per
+operation -- and the catalogue side through the engine's own **partition
+introspection** family. Together they are the single source for how this
+backend handles partitions.
 
 `SQLServerPartitionPlan` remains the owner-agnostic layout description: a
 function, its boundaries and direction, and an optional scheme with its
 filegroups. It carries no table name and no retention rule. A caller wraps
-that plan in a single `PartitionRequest`, whose `for_build` / `for_add` /
-`for_drop` / `for_retention` constructors name the layout slot and lifecycle
-value each verb reads:
+that plan in the request class of the operation it asks about; each request
+declares only the fields its operation reads:
 
 ```python
-from rhosocial.activerecord.backend.expression import Column
-from rhosocial.activerecord.backend.expression.statements import PartitionByRangeClause
+from datetime import date
+
 from rhosocial.activerecord.backend.impl.sqlserver.partition import SQLServerPartitionPlan
-from rhosocial.activerecord.backend.suggestion import PartitionRequest
+from rhosocial.activerecord.backend.suggestion import (
+    PartitionAddRequest,
+    PartitionBuildRequest,
+    PartitionDropRequest,
+    PartitionRetentionRequest,
+    PartitionStrategy,
+)
 
 plan = SQLServerPartitionPlan(
     function="pf_logs",
@@ -148,32 +154,34 @@ plan = SQLServerPartitionPlan(
     scheme="ps_logs",
     all_filegroup="PRIMARY",
 )
-
-# The strategy is an expression clause carrying the RANGE word and its keys.
-strategy = PartitionByRangeClause(dialect, [Column(dialect, "created_at")])
+strategy = PartitionStrategy.RANGE
 
 build = dialect.suggest_partition_build(
-    PartitionRequest.for_build(strategy, keys=("created_at",), definitions=(plan,))
+    PartitionBuildRequest(strategy=strategy, keys=("created_at",), definitions=(plan,))
 )
 add = dialect.suggest_partition_add(
-    PartitionRequest.for_add(
-        strategy, definitions=({**plan.__dict__, "boundary": date(2026, 3, 15)},)
+    PartitionAddRequest(
+        strategy=strategy, definitions=({**plan.__dict__, "boundary": date(2026, 3, 15)},)
     )
 )
 drop = dialect.suggest_partition_drop(
-    PartitionRequest.for_drop(strategy, table=plan, names=(date(2026, 1, 1),))
+    PartitionDropRequest(strategy=strategy, table=plan, names=(date(2026, 1, 1),))
 )
 retention = dialect.suggest_partition_retention(
-    PartitionRequest.for_retention(strategy, table=plan, cutoff=date(2026, 2, 1))
+    PartitionRetentionRequest(strategy=strategy, table=plan, cutoff=date(2026, 2, 1))
 )
 ```
 
-Each suggestion is a frozen value whose `operations` is one of three things:
-a tuple of real SQL Server expression nodes the dialect can render and the
-caller can execute in order, `False` when SQL Server has no such mechanism for
-the strategy/plan, or `None` when nothing needs doing. The eight methods cover
-`build`, `table_drop`, `table_alter`, `add`, `drop`, `split`, `merge` and
-`retention`.
+Each suggestion is one operation's frozen value. `status` is `satisfied` or
+`refused`; `state` is `valued` (a tuple of real SQL Server expression nodes the
+dialect can render and the caller can execute in order), `absorbed` or
+`absent` (no statement chain). A refusal is always `absent` with non-empty
+`alternatives`, a tuple of `PartitionOperation` members naming what to ask
+instead; `property_reports` says which requested properties were honoured and
+why not. The dialect implements nine of the twenty-six operations: `build`,
+`add`, `drop`, `exchange`, `merge`, `remove_partitioning`, `retention`, `split`
+and `table_drop`. Every other operation has no protocol on this backend, which
+is a structural skip (`implemented=False`), not an `absent` value.
 
 What the answers mean in SQL Server terms:
 
@@ -182,26 +190,29 @@ What the answers mean in SQL Server terms:
   clause `ON <scheme> (<keys>)` when the plan supplies `keys`. A composite key
   is refused, because the partitioning column is one column (see
   [One partitioning column](#one-partitioning-column)).
-- **`table_drop`** returns `DROP PARTITION SCHEME` followed by
-  `DROP PARTITION FUNCTION`, in dependency order. Dropping the function while
-  a scheme maps it is refused by the server.
-- **`table_alter`** is always `False`: there is no in-place way to change a
-  partitioned table's scheme. Doing so moves every row and is the caller's
-  decision.
+- **`table_drop`** returns `DROP TABLE` for the partitioned table; the
+  partition scheme and function are separate objects with their own drop
+  statements. `PartitionTableDropRequest` takes an expression `Table`
+  reference, not a bare name.
 - **`add`** and **`split`** return `NEXT USED` (when a scheme is present)
-  followed by `ALTER PARTITION FUNCTION ... SPLIT RANGE`. Splitting moves rows.
+  followed by `ALTER PARTITION FUNCTION ... SPLIT RANGE`. SQL Server has no
+  `ADD PARTITION`, so a split is how a partition is added. Splitting moves
+  rows.
 - **`drop`** and **`merge`** return `ALTER PARTITION FUNCTION ... MERGE RANGE`:
   SQL Server has **no** `DROP PARTITION`. Merging removes one boundary and
   folds its rows into the partition on the left, so it is data-affecting.
+- **`exchange`** returns `ALTER TABLE ... SWITCH PARTITION ... TO ...`.
 - **`retention`** returns one `MERGE RANGE` per boundary at or before the
   plan's `cutoff`. SQL Server's boundary is the upper bound of the partition to
   its left in both RANGE directions, so `<= cutoff` means the partition ends on
-  or before the cutoff. No candidate means `None`; a non-RANGE strategy or a
-  missing cutoff means `False`.
+  or before the cutoff. No candidate means a satisfied no-action; a non-RANGE
+  strategy or a missing cutoff is refused.
+- **`remove_partitioning`** is refused with `rebuild` as the alternative:
+  there is no in-place way to change a partitioned table's scheme.
 
 The capability probes on the dialect gate every mutating chain, so a dialect
-that withdraws a feature answers `False` rather than emitting SQL the server
-would reject.
+that withdraws a feature (a pre-2008 version, or a non-Enterprise edition)
+refuses rather than emitting SQL the server would reject.
 
 The catalogue side is answered by introspection:
 

@@ -11,9 +11,9 @@ numbers in the plan (or ``names`` for the source).
 from __future__ import annotations
 
 from ....suggestion import (
+    PartitionExchangeRequest,
     PartitionExchangeSuggestion,
     PartitionProperty,
-    PartitionRequest,
 )
 from ..expression.query_parts.partition import SQLServerSwitchPartitionExpression
 from ._common import SQLServerPartitionSuggestionBase, _refused, _valued
@@ -25,7 +25,7 @@ class SQLServerPartitionExchangeSuggestionMixin(SQLServerPartitionSuggestionBase
     """Suggest ``ALTER TABLE ... SWITCH PARTITION`` for a partition exchange."""
 
     def suggest_partition_exchange(
-        self, request: PartitionRequest
+        self, request: PartitionExchangeRequest
     ) -> PartitionExchangeSuggestion:
         plan = self._suggestion_switch(request)
         table = plan["table"]

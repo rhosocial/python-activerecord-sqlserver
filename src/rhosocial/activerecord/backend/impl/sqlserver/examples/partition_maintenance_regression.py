@@ -47,9 +47,16 @@ from rhosocial.activerecord.backend.suggestion import (
     GeneratedKeyPreference,
     GeneratedKeyRequest,
     IndexShape,
+    PartitionAddRequest,
+    PartitionBuildRequest,
+    PartitionDropRequest,
+    PartitionMergeRequest,
     PartitionProperty,
-    PartitionRequest,
+    PartitionRemovePartitioningRequest,
+    PartitionRetentionRequest,
+    PartitionSplitRequest,
     PartitionStrategy,
+    PartitionTableDropRequest,
     PrimaryKeyShape,
     SuggestionAnswerStatus,
     SuggestionValueState,
@@ -160,8 +167,8 @@ def _steps(dialect, table: Table, names: Sequence[str]) -> List[Step]:
     boundary-based verbs take boundary values, which are named explicitly below.
     """
     requests = {
-        "build": PartitionRequest.for_build(
-            STRATEGY,
+        "build": PartitionBuildRequest(
+            strategy=STRATEGY,
             keys=("created_at",),
             definitions=[_plan(boundaries=[date(2026, 2, 1)])],
             requested=(
@@ -170,29 +177,31 @@ def _steps(dialect, table: Table, names: Sequence[str]) -> List[Step]:
                 PartitionProperty.DEFINITIONS,
             ),
         ),
-        "add": PartitionRequest.for_add(
-            STRATEGY,
+        "add": PartitionAddRequest(
+            strategy=STRATEGY,
             table=table,
             definitions=[_plan(boundaries=[date(2026, 3, 1)])],
         ),
-        "split": PartitionRequest.for_split(
-            STRATEGY, table=_plan(table=SCRATCH_TABLE), source=date(2026, 3, 1)
+        "split": PartitionSplitRequest(
+            strategy=STRATEGY, table=_plan(table=SCRATCH_TABLE), source=date(2026, 3, 1)
         ),
-        "merge": PartitionRequest.for_merge(
-            STRATEGY, table=_plan(table=SCRATCH_TABLE), source=date(2026, 2, 1)
+        "merge": PartitionMergeRequest(
+            strategy=STRATEGY, table=_plan(table=SCRATCH_TABLE), source=date(2026, 2, 1)
         ),
-        "retention": PartitionRequest.for_retention(
-            STRATEGY,
+        "retention": PartitionRetentionRequest(
+            strategy=STRATEGY,
             table=_plan(table=SCRATCH_TABLE, boundaries=[date(2026, 3, 1)]),
             cutoff=date(2026, 4, 1),
         ),
         # SQL Server has no DROP PARTITION: the intent is carried out as a
         # MERGE RANGE, so the name is the boundary value to merge away.
-        "drop": PartitionRequest.for_drop(
-            STRATEGY, table=_plan(table=SCRATCH_TABLE), names=("2026-03-01",)
+        "drop": PartitionDropRequest(
+            strategy=STRATEGY, table=_plan(table=SCRATCH_TABLE), names=("2026-03-01",)
         ),
-        "remove_partitioning": PartitionRequest.for_remove_partitioning(STRATEGY, table=table),
-        "table_drop": PartitionRequest.for_table_drop(STRATEGY, table=table),
+        "remove_partitioning": PartitionRemovePartitioningRequest(
+            strategy=STRATEGY, table=table
+        ),
+        "table_drop": PartitionTableDropRequest(strategy=STRATEGY, table=table),
     }
     return [
         Step(
@@ -401,7 +410,7 @@ def _run_table_lifecycle(backend, dialect, apply: bool) -> None:
                 ),
             ),
             comments=CommentShape(table=True, columns=("payload",)),
-            partition=PartitionRequest.for_build(STRATEGY, keys=(PARTITION_COLUMN,)),
+            partition=PartitionBuildRequest(strategy=STRATEGY, keys=(PARTITION_COLUMN,)),
             generated_key=GeneratedKeyRequest(
                 default_type=IntegerType(dialect),
                 preference=GeneratedKeyPreference.IDENTITY,

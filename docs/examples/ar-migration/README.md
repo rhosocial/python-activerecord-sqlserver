@@ -21,36 +21,41 @@ SQL Server has a **three-tier** partition model and only one strategy — `RANGE
 | add / split | `ALTER PARTITION SCHEME ... NEXT USED`, then `ALTER PARTITION FUNCTION ... SPLIT RANGE` | **yes** — splitting a populated range moves rows |
 | drop / merge | `ALTER PARTITION FUNCTION ... MERGE RANGE` | **yes** — removing a boundary folds rows into the neighbour; there is no `DROP PARTITION` |
 | retention | one `MERGE RANGE` per boundary at or before the cutoff | **yes** |
-| table drop | `DROP PARTITION SCHEME`, then `DROP PARTITION FUNCTION` (dependency order; no `DROP TABLE`) | no |
-| table alter | `False` — no in-place mechanism; changing the function moves every row | n/a |
+| table drop | `DROP TABLE` for the partitioned table; the scheme and function are separate objects | no |
+| remove partitioning | refused, with `rebuild` as the alternative — no in-place mechanism | n/a |
 
 Other consequences:
 
 - **One partitioning column**: a partition function takes exactly one column, so
-  `keys` is a single key. A composite key is refused (`operations is False`)
-  rather than rendered; script 01 shows the refusal and its reason.
-- **Tri-state result**: `operations` is a tuple of expression nodes when a real
-  chain exists, `False` when SQL Server has no such mechanism for the
-  strategy/plan, and `None` when nothing needs doing.
+  `keys` is a single key. A composite key is refused rather than rendered;
+  script 01 shows the refusal and its property report.
+- **One value per operation**: each answer is a frozen `Partition<Op>Suggestion`
+  whose `status` is `satisfied` or `refused` and whose `state` is `valued`,
+  `absorbed` or `absent`. A refusal is `absent` and names `alternatives` as
+  `PartitionOperation` members; `property_reports` explains what was honoured.
 - **Version gate**: partitioning requires SQL Server 10.0+. These examples use
   `SQLServerDialect((16, 0, 0))`. A `SQLServerDialect((9, 0, 0))` withdraws every
   mutating chain — `suggest_partition_add/drop/split/merge/retention` (and build)
-  all return `operations is False`. Script 02 demonstrates this.
+  all answer `refused / absent`. Script 02 demonstrates this.
+- **Request classes**: each operation has its own request class
+  (`PartitionBuildRequest`, `PartitionAddRequest`, `PartitionDropRequest`,
+  `PartitionSplitRequest`, `PartitionMergeRequest`,
+  `PartitionRetentionRequest`, `PartitionTableDropRequest`, ...) carrying only
+  the fields that operation reads.
 - **Plan contract**: a `SQLServerPartitionPlan` (or a mapping/dict with the same
   fields) describes the function, not the table: `function`, `data_type`,
   `boundaries`, optional `range_direction` (`"RIGHT"` default / `"LEFT"`),
   `scheme`, plus either `all_filegroup` or one `filegroups` entry per partition
-  (`N` boundaries ⇒ `N + 1` filegroups). The example scripts wrap it in a single
-  `PartitionRequest`; optional `keys` adds the table's `ON` clause, optional
-  `boundary` targets a single add/drop/split/merge, and optional `cutoff`
-  drives retention.
+  (`N` boundaries ⇒ `N + 1` filegroups). The example scripts pass it in
+  `definitions` (build/add) or `table` (drop/split/merge/retention); optional
+  `keys` adds the table's `ON` clause and optional `cutoff` drives retention.
 
 ## Scripts
 
 | Script | Scenarios shown |
 |--------|-----------------|
-| [`01_partition_build.py`](01_partition_build.py) | (1) RANGE RIGHT `DATE` function + scheme; (2) three-tier build with the table's `ON ... ([created_at])` key; (3) RANGE LEFT `INT` with explicit filegroups; (4) declined requests (LIST strategy / empty plan → `False`); (5) composite key refused — a partition function takes one column. |
-| [`02_partition_lifecycle.py`](02_partition_lifecycle.py) | (1) ADD → `NEXT USED` + `SPLIT RANGE`; (2) SPLIT of an existing range (mid-boundary, rows move); (3) DROP → `MERGE RANGE` (no `DROP PARTITION`); (4) MERGE of an explicit boundary; (5) RETENTION → `MERGE RANGE` chain (DATE, numeric-with-text-cutoff, DATETIME2); (6) TABLE DROP → drop scheme then function; (7) TABLE ALTER → `False`; (8) version gate — `(9, 0, 0)` declines every mutating chain. |
+| [`01_partition_build.py`](01_partition_build.py) | (1) RANGE RIGHT `DATE` function + scheme; (2) three-tier build with the table's `ON ... ([created_at])` key; (3) RANGE LEFT `INT` with explicit filegroups; (4) declined requests (LIST strategy / empty plan → refused); (5) composite key refused — a partition function takes one column. |
+| [`02_partition_lifecycle.py`](02_partition_lifecycle.py) | (1) ADD → `NEXT USED` + `SPLIT RANGE`; (2) SPLIT of an existing range (mid-boundary, rows move); (3) DROP → `MERGE RANGE` (no `DROP PARTITION`); (4) MERGE of an explicit boundary; (5) RETENTION → `MERGE RANGE` chain (DATE, numeric-with-text-cutoff, DATETIME2); (6) TABLE DROP → `DROP TABLE`; (7) REMOVE PARTITIONING → refused, alternative `rebuild`; (8) version gate — `(9, 0, 0)` declines every mutating chain. |
 
 ## Running
 
@@ -77,7 +82,7 @@ Both scripts are syntax-checked and run offline with exit code 0.
   ALTER PARTITION FUNCTION [pf_logs] () MERGE RANGE ('2026-01-01')
   ALTER PARTITION FUNCTION [pf_logs] () MERGE RANGE ('2026-02-01')
 == 8. version gate: SQLServerDialect((9, 0, 0)) declines ==
-  build: operations is False
-  add: operations is False
+  build: refused / absent
+  add: refused / absent
   ...
 ```

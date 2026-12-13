@@ -6,8 +6,8 @@ from __future__ import annotations
 from ....suggestion import (
     PartitionOperation,
     PartitionProperty,
+    PartitionRemovePartitioningRequest,
     PartitionRemovePartitioningSuggestion,
-    PartitionRequest,
 )
 
 from ._common import SQLServerPartitionSuggestionBase, _refused
@@ -19,7 +19,7 @@ class SQLServerPartitionRemovePartitioningSuggestionMixin(SQLServerPartitionSugg
     """Refuse in-place scheme removal; the scaffolding must be rebuilt."""
 
     def suggest_partition_remove_partitioning(
-        self, request: PartitionRequest
+        self, request: PartitionRemovePartitioningRequest
     ) -> PartitionRemovePartitioningSuggestion:
         return _refused(
             request,

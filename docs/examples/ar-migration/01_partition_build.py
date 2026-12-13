@@ -15,33 +15,31 @@ Run from the repository root:
 
 from datetime import date
 
-from rhosocial.activerecord.backend.expression import Column
-from rhosocial.activerecord.backend.expression.statements import (
-    PartitionByListClause,
-    PartitionByRangeClause,
-)
 from rhosocial.activerecord.backend.impl.sqlserver.dialect import SQLServerDialect
-from rhosocial.activerecord.backend.suggestion import PartitionProperty, PartitionRequest
+from rhosocial.activerecord.backend.suggestion import (
+    PartitionBuildRequest,
+    PartitionProperty,
+    PartitionStrategy,
+)
 
 # A modern server: the (10, 0, 0) partitioning gate is open. See script 02 and
 # the README for what a (9, 0, 0) dialect does instead.
 DIALECT = SQLServerDialect((16, 0, 0))
 
-# A strategy is now a clause expression rather than an enum member.
-RANGE = PartitionByRangeClause(DIALECT, [Column(DIALECT, "created_at")])
-LIST = PartitionByListClause(DIALECT, [Column(DIALECT, "created_at")])
+RANGE = PartitionStrategy.RANGE
+LIST = PartitionStrategy.LIST
 
 
 def render(suggestion):
     """Print one suggestion's chain. SQL text is read only from ``to_sql()``."""
-    operations = suggestion.operations
-    if operations is False:
-        print("  operations is False (SQL Server has no such chain for this request)")
-    elif operations is None:
-        print("  operations is None (nothing to do)")
-    else:
-        for expr in operations:
+    if suggestion.operations:
+        for expr in suggestion.operations:
             print(f"  {expr.to_sql()[0]}")
+    elif suggestion.alternatives:
+        alternatives = ", ".join(item.value for item in suggestion.alternatives)
+        print(f"  refused (alternatives: {alternatives})")
+    else:
+        print("  no action (nothing to do)")
 
 
 def scenario_function_and_scheme():
@@ -54,7 +52,9 @@ def scenario_function_and_scheme():
         "scheme": "ps_logs",
         "all_filegroup": "PRIMARY",
     }
-    render(DIALECT.suggest_partition_build(PartitionRequest.for_build(RANGE, definitions=(plan,))))
+    render(
+        DIALECT.suggest_partition_build(PartitionBuildRequest(strategy=RANGE, definitions=(plan,)))
+    )
 
 
 def scenario_with_partition_key():
@@ -70,7 +70,7 @@ def scenario_with_partition_key():
     }
     render(
         DIALECT.suggest_partition_build(
-            PartitionRequest.for_build(RANGE, keys=plan["keys"], definitions=(plan,))
+            PartitionBuildRequest(strategy=RANGE, keys=plan["keys"], definitions=(plan,))
         )
     )
 
@@ -86,11 +86,13 @@ def scenario_range_left_with_filegroups():
         "scheme": "ps_amount",
         "filegroups": ("FG_A", "FG_B", "FG_C"),
     }
-    render(DIALECT.suggest_partition_build(PartitionRequest.for_build(RANGE, definitions=(plan,))))
+    render(
+        DIALECT.suggest_partition_build(PartitionBuildRequest(strategy=RANGE, definitions=(plan,)))
+    )
 
 
 def scenario_declines():
-    """Tri-state: ``False`` for a non-RANGE strategy or an incomplete plan."""
+    """A non-RANGE strategy or an incomplete plan is refused, not rendered."""
     print("== 4. declined requests (no chain, printed as a status not SQL) ==")
     plan = {
         "function": "pf_logs",
@@ -100,9 +102,11 @@ def scenario_declines():
         "all_filegroup": "PRIMARY",
     }
     print("  -- LIST strategy:")
-    render(DIALECT.suggest_partition_build(PartitionRequest.for_build(LIST, definitions=(plan,))))
+    render(
+        DIALECT.suggest_partition_build(PartitionBuildRequest(strategy=LIST, definitions=(plan,)))
+    )
     print("  -- empty plan:")
-    render(DIALECT.suggest_partition_build(PartitionRequest.for_build(RANGE)))
+    render(DIALECT.suggest_partition_build(PartitionBuildRequest(strategy=RANGE)))
 
 
 def scenario_composite_key():
@@ -116,10 +120,9 @@ def scenario_composite_key():
         "all_filegroup": "PRIMARY",
     }
     suggestion = DIALECT.suggest_partition_build(
-        PartitionRequest.for_build(RANGE, keys=("created_at", "region"), definitions=(plan,))
+        PartitionBuildRequest(strategy=RANGE, keys=("created_at", "region"), definitions=(plan,))
     )
     render(suggestion)
-    print(f"  reason: {suggestion.reason}")
     reports = {report.name: report for report in suggestion.property_reports}
     print(
         f"  keys honoured: {reports[PartitionProperty.KEYS].honoured} "

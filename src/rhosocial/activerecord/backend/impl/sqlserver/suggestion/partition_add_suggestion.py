@@ -11,7 +11,7 @@ from __future__ import annotations
 from typing import List
 
 from ....expression.bases import BaseExpression
-from ....suggestion import PartitionAddSuggestion, PartitionProperty, PartitionRequest
+from ....suggestion import PartitionAddRequest, PartitionAddSuggestion, PartitionProperty
 from ..expression.query_parts.partition import SQLServerPartitionFunctionSplitExpression
 from ._common import SQLServerPartitionSuggestionBase, _is_range, _refused, _valued
 
@@ -21,7 +21,7 @@ __all__ = ["SQLServerPartitionAddSuggestionMixin"]
 class SQLServerPartitionAddSuggestionMixin(SQLServerPartitionSuggestionBase):
     """Suggest NEXT USED + SPLIT RANGE as SQL Server's way to add a partition."""
 
-    def suggest_partition_add(self, request: PartitionRequest) -> PartitionAddSuggestion:
+    def suggest_partition_add(self, request: PartitionAddRequest) -> PartitionAddSuggestion:
         # SQL Server's layout travels as the request's single definition.
         plan = request.definitions[0] if request.definitions else None
         function = self._suggestion_function(plan)

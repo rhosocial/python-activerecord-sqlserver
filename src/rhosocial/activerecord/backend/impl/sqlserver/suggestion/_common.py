@@ -24,7 +24,9 @@ from enum import Enum
 from typing import Any, Optional
 
 from ....suggestion import (
+    PartitionExchangeRequest,
     PartitionOperation,
+    PartitionRequestBase,
     SuggestionAnswerStatus,
     SuggestionValueState,
     partition_property_reports,
@@ -137,7 +139,7 @@ def _coerce_boundary(data_type: Any, value: Any) -> Any:
     return str(value)
 
 
-def _valued(request, suggestion_class, operations, honoured=()):
+def _valued(request: PartitionRequestBase, suggestion_class, operations, honoured=()):
     """Build one operation's satisfied, valued answer."""
     return suggestion_class(
         status=SuggestionAnswerStatus.SATISFIED,
@@ -147,7 +149,7 @@ def _valued(request, suggestion_class, operations, honoured=()):
     )
 
 
-def _no_action(request, suggestion_class, honoured=(), reasons=None):
+def _no_action(request: PartitionRequestBase, suggestion_class, honoured=(), reasons=None):
     """Build a satisfied answer for which no statement is necessary."""
     return suggestion_class(
         status=SuggestionAnswerStatus.SATISFIED,
@@ -156,7 +158,9 @@ def _no_action(request, suggestion_class, honoured=(), reasons=None):
     )
 
 
-def _refused(request, suggestion_class, alternatives=None, honoured=(), reasons=None):
+def _refused(
+    request: PartitionRequestBase, suggestion_class, alternatives=None, honoured=(), reasons=None
+):
     """Build an absent refusal whose alternatives are partition operations.
 
     Omitting ``alternatives`` means "ask for this operation again with the
@@ -267,7 +271,7 @@ class SQLServerPartitionSuggestionBase:
             return schema if isinstance(schema, str) and schema.strip() else None
         return None
 
-    def _suggestion_switch(self, request) -> dict:
+    def _suggestion_switch(self, request: PartitionExchangeRequest) -> dict:
         """Collect the names and partition numbers a SWITCH statement needs.
 
         SQL Server's layout travels in ``request.table`` as an opaque plan; the

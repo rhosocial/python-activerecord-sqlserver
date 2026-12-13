@@ -11,7 +11,11 @@ from __future__ import annotations
 from typing import List
 
 from ....expression.bases import BaseExpression
-from ....suggestion import PartitionProperty, PartitionRequest, PartitionSplitSuggestion
+from ....suggestion import (
+    PartitionProperty,
+    PartitionSplitRequest,
+    PartitionSplitSuggestion,
+)
 from ..expression.query_parts.partition import SQLServerPartitionFunctionSplitExpression
 from ._common import (
     SQLServerPartitionSuggestionBase,
@@ -26,7 +30,7 @@ __all__ = ["SQLServerPartitionSplitSuggestionMixin"]
 class SQLServerPartitionSplitSuggestionMixin(SQLServerPartitionSuggestionBase):
     """Suggest NEXT USED + SPLIT RANGE for SQL Server."""
 
-    def suggest_partition_split(self, request: PartitionRequest) -> PartitionSplitSuggestion:
+    def suggest_partition_split(self, request: PartitionSplitRequest) -> PartitionSplitSuggestion:
         """Suggest NEXT USED + SPLIT RANGE (a data-affecting operation)."""
         # SQL Server's layout travels in ``table`` (it carries no table name);
         # the boundary being split arrives as the requested source.

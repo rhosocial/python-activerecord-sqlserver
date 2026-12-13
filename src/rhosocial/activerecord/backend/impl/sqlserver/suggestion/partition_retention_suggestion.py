@@ -11,7 +11,11 @@ from __future__ import annotations
 
 from typing import Any, List, Sequence
 
-from ....suggestion import PartitionProperty, PartitionRequest, PartitionRetentionSuggestion
+from ....suggestion import (
+    PartitionProperty,
+    PartitionRetentionRequest,
+    PartitionRetentionSuggestion,
+)
 from ..expression.query_parts.partition import SQLServerPartitionFunctionMergeExpression
 from ._common import (
     SQLServerPartitionSuggestionBase,
@@ -30,7 +34,7 @@ class SQLServerPartitionRetentionSuggestionMixin(SQLServerPartitionSuggestionBas
     """Suggest one MERGE RANGE per boundary at or before the cutoff."""
 
     def suggest_partition_retention(
-        self, request: PartitionRequest
+        self, request: PartitionRetentionRequest
     ) -> PartitionRetentionSuggestion:
         """Suggest one MERGE RANGE per boundary at or before the cutoff.
 

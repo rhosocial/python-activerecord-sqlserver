@@ -9,7 +9,7 @@ is nothing to remove.
 
 from __future__ import annotations
 
-from ....suggestion import PartitionDropSuggestion, PartitionProperty, PartitionRequest
+from ....suggestion import PartitionDropRequest, PartitionDropSuggestion, PartitionProperty
 from ..expression.query_parts.partition import SQLServerPartitionFunctionMergeExpression
 from ._common import SQLServerPartitionSuggestionBase, _is_range, _no_action, _refused, _valued
 
@@ -19,7 +19,7 @@ __all__ = ["SQLServerPartitionDropSuggestionMixin"]
 class SQLServerPartitionDropSuggestionMixin(SQLServerPartitionSuggestionBase):
     """Suggest MERGE RANGE, since SQL Server has no DROP PARTITION."""
 
-    def suggest_partition_drop(self, request: PartitionRequest) -> PartitionDropSuggestion:
+    def suggest_partition_drop(self, request: PartitionDropRequest) -> PartitionDropSuggestion:
         # SQL Server's layout travels in ``table`` (it carries no table name);
         # the boundary being merged arrives as the requested partition name.
         plan = request.table

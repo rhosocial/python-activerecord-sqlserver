@@ -20,7 +20,7 @@ from rhosocial.activerecord.backend.suggestion import (
     GeneratedKeyRequest,
     GeneratedMechanism,
     IndexShape,
-    PartitionRequest,
+    PartitionBuildRequest,
     PartitionStrategy,
     SequenceDisposition,
     TableStepRole,
@@ -97,8 +97,8 @@ class TestCreatePlan:
 
     def test_partition_scheme_is_part_of_the_table(self):
         dialect = _dialect()
-        partition = PartitionRequest.for_build(
-            PartitionStrategy.RANGE, keys=("created_at",)
+        partition = PartitionBuildRequest(
+            strategy=PartitionStrategy.RANGE, keys=("created_at",)
         )
         answer = dialect.suggest_create_table(
             CreateTableRequest(

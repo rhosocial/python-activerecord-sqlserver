@@ -37,7 +37,7 @@ class SQLServerDropTableSuggestionMixin:
 
     def suggest_drop_table(self, request) -> DropTableSuggestion:
         # The partition table-drop adapter reuses this method with a
-        # PartitionRequest, which carries no DROP TABLE options.
+        # PartitionTableDropRequest, which carries no DROP TABLE options.
         table = request.table
         if isinstance(request, DropTableRequest):
             if_exists = request.if_exists

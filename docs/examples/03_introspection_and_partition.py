@@ -9,10 +9,16 @@ database (see docs/examples/README.md).
 import os
 from datetime import date
 
-from rhosocial.activerecord.backend.expression import Column
-from rhosocial.activerecord.backend.expression.statements import PartitionByRangeClause
+from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.impl.sqlserver.backend import SQLServerBackend
-from rhosocial.activerecord.backend.suggestion import PartitionRequest
+from rhosocial.activerecord.backend.suggestion import (
+    PartitionAddRequest,
+    PartitionBuildRequest,
+    PartitionDropRequest,
+    PartitionRetentionRequest,
+    PartitionStrategy,
+    PartitionTableDropRequest,
+)
 from rhosocial.activerecord.backend.impl.sqlserver.config import SQLServerConnectionConfig
 from rhosocial.activerecord.backend.impl.sqlserver.partition import (
     SQLServerPartitionPlan,
@@ -64,36 +70,32 @@ def show_partition_plan(backend: SQLServerBackend) -> None:
         all_filegroup="PRIMARY",
     )
     fields = plan.__dict__
-    strategy = PartitionByRangeClause(dialect, [Column(dialect, "created_at")])
+    strategy = PartitionStrategy.RANGE
     preview = {
         "build": dialect.suggest_partition_build(
-            PartitionRequest.for_build(strategy, keys=("created_at",), definitions=(plan,))
+            PartitionBuildRequest(strategy=strategy, keys=("created_at",), definitions=(plan,))
         ),
         "table_drop": dialect.suggest_partition_table_drop(
-            PartitionRequest.for_table_drop(strategy, table=plan)
+            PartitionTableDropRequest(
+                strategy=strategy, table=Table(dialect, "example_logs", schema_name="dbo")
+            )
         ),
         "add": dialect.suggest_partition_add(
-            PartitionRequest.for_add(
-                strategy, definitions=({**fields, "boundary": date(2026, 3, 15)},)
+            PartitionAddRequest(
+                strategy=strategy, definitions=({**fields, "boundary": date(2026, 3, 15)},)
             )
         ),
         "drop": dialect.suggest_partition_drop(
-            PartitionRequest.for_drop(strategy, table=plan, names=(date(2026, 1, 1),))
+            PartitionDropRequest(strategy=strategy, table=plan, names=(date(2026, 1, 1),))
         ),
         "retention": dialect.suggest_partition_retention(
-            PartitionRequest.for_retention(strategy, table=plan, cutoff=date(2026, 2, 1))
+            PartitionRetentionRequest(strategy=strategy, table=plan, cutoff=date(2026, 2, 1))
         ),
     }
     for name, suggestion in preview.items():
-        operations = suggestion.operations
-        if operations is False:
-            print(f"{name}: not supported by SQL Server")
-        elif operations is None:
-            print(f"{name}: no action needed")
-        else:
-            print(f"{name}:")
-            for operation in operations:
-                print("  ", operation.to_sql()[0])
+        print(f"{name}: {suggestion.status.value} / {suggestion.state.value}")
+        for operation in suggestion.operations:
+            print("  ", operation.to_sql()[0])
 
 
 def main() -> None:

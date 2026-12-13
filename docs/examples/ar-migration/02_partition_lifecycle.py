@@ -16,27 +16,35 @@ Run from the repository root:
 from datetime import date, datetime
 from decimal import Decimal
 
-from rhosocial.activerecord.backend.expression import Column
-from rhosocial.activerecord.backend.expression.statements import PartitionByRangeClause
+from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.impl.sqlserver.dialect import SQLServerDialect
-from rhosocial.activerecord.backend.suggestion import PartitionRequest
+from rhosocial.activerecord.backend.suggestion import (
+    PartitionAddRequest,
+    PartitionBuildRequest,
+    PartitionDropRequest,
+    PartitionMergeRequest,
+    PartitionRemovePartitioningRequest,
+    PartitionRetentionRequest,
+    PartitionSplitRequest,
+    PartitionStrategy,
+    PartitionTableDropRequest,
+)
 
 DIALECT = SQLServerDialect((16, 0, 0))
 
-# A strategy is now a clause expression rather than an enum member.
-RANGE = PartitionByRangeClause(DIALECT, [Column(DIALECT, "created_at")])
+RANGE = PartitionStrategy.RANGE
 
 
 def render(suggestion):
     """Print one suggestion's chain. SQL text is read only from ``to_sql()``."""
-    operations = suggestion.operations
-    if operations is False:
-        print("  operations is False (SQL Server has no such chain for this request)")
-    elif operations is None:
-        print("  operations is None (nothing to do)")
-    else:
-        for expr in operations:
+    if suggestion.operations:
+        for expr in suggestion.operations:
             print(f"  {expr.to_sql()[0]}")
+    elif suggestion.alternatives:
+        alternatives = ", ".join(item.value for item in suggestion.alternatives)
+        print(f"  refused (alternatives: {alternatives})")
+    else:
+        print("  no action (nothing to do)")
 
 
 def base_plan(**overrides):
@@ -56,28 +64,28 @@ def scenario_add():
     """ADD a new boundary: NEXT USED on the scheme, then SPLIT RANGE (moves rows)."""
     print("== 1. ADD a boundary = NEXT USED + SPLIT RANGE (data-affecting) ==")
     plan = base_plan(boundary=date(2026, 3, 1))
-    render(DIALECT.suggest_partition_add(PartitionRequest.for_add(RANGE, definitions=(plan,))))
+    render(DIALECT.suggest_partition_add(PartitionAddRequest(strategy=RANGE, definitions=(plan,))))
 
 
 def scenario_split():
     """SPLIT an existing populated range at a mid-point: rows move to a new partition."""
     print("== 2. SPLIT an existing range = NEXT USED + SPLIT RANGE (data-affecting) ==")
     plan = base_plan(boundary=date(2026, 1, 15))
-    render(DIALECT.suggest_partition_split(PartitionRequest.for_split(RANGE, table=plan)))
+    render(DIALECT.suggest_partition_split(PartitionSplitRequest(strategy=RANGE, table=plan)))
 
 
 def scenario_drop():
     """DROP a partition: MERGE RANGE, never DROP PARTITION (rows move out)."""
     print("== 3. DROP a partition = MERGE RANGE, not DROP PARTITION (data-affecting) ==")
-    # With no explicit ``boundary``, DROP acts on the oldest boundary.
-    render(DIALECT.suggest_partition_drop(PartitionRequest.for_drop(RANGE, table=base_plan())))
+    # With no explicit ``names``, DROP acts on the oldest boundary.
+    render(DIALECT.suggest_partition_drop(PartitionDropRequest(strategy=RANGE, table=base_plan())))
 
 
 def scenario_merge():
     """MERGE with an explicit boundary: the boundary itself is removed."""
     print("== 4. MERGE an explicit boundary = MERGE RANGE (data-affecting) ==")
     plan = base_plan(boundary=date(2026, 1, 1))
-    render(DIALECT.suggest_partition_merge(PartitionRequest.for_merge(RANGE, table=plan)))
+    render(DIALECT.suggest_partition_merge(PartitionMergeRequest(strategy=RANGE, table=plan)))
 
 
 def scenario_retention():
@@ -89,7 +97,7 @@ def scenario_retention():
     )
     render(
         DIALECT.suggest_partition_retention(
-            PartitionRequest.for_retention(RANGE, table=plan, cutoff=plan["cutoff"])
+            PartitionRetentionRequest(strategy=RANGE, table=plan, cutoff=plan["cutoff"])
         )
     )
 
@@ -102,7 +110,7 @@ def scenario_retention():
     }
     render(
         DIALECT.suggest_partition_retention(
-            PartitionRequest.for_retention(RANGE, table=numeric, cutoff=numeric["cutoff"])
+            PartitionRetentionRequest(strategy=RANGE, table=numeric, cutoff=numeric["cutoff"])
         )
     )
 
@@ -115,24 +123,26 @@ def scenario_retention():
     }
     render(
         DIALECT.suggest_partition_retention(
-            PartitionRequest.for_retention(RANGE, table=stamps, cutoff=stamps["cutoff"])
+            PartitionRetentionRequest(strategy=RANGE, table=stamps, cutoff=stamps["cutoff"])
         )
     )
 
 
 def scenario_scaffolding():
-    """Scaffolding teardown has a fixed order; in-place ALTER has no chain."""
-    print("== 6. TABLE DROP = drop scheme, then function (no DROP TABLE) ==")
+    """Scaffolding teardown has a fixed order; in-place removal must be rebuilt."""
+    print("== 6. TABLE DROP = DROP TABLE (scheme and function are separate) ==")
     render(
         DIALECT.suggest_partition_table_drop(
-            PartitionRequest.for_table_drop(RANGE, table=base_plan())
+            PartitionTableDropRequest(
+                strategy=RANGE, table=Table(DIALECT, "ar_logs", schema_name="dbo")
+            )
         )
     )
 
-    print("== 7. TABLE ALTER = False (no in-place mechanism) ==")
+    print("== 7. REMOVE PARTITIONING = refused; rebuild the table instead ==")
     render(
-        DIALECT.suggest_partition_table_alter(
-            PartitionRequest.for_table_alter(RANGE, table=base_plan())
+        DIALECT.suggest_partition_remove_partitioning(
+            PartitionRemovePartitioningRequest(strategy=RANGE)
         )
     )
 
@@ -143,17 +153,40 @@ def scenario_version_gate():
     old = SQLServerDialect((9, 0, 0))
     plan = base_plan(boundary=date(2026, 3, 1), cutoff=date(2026, 2, 1))
     requests = {
-        "build": PartitionRequest.for_build(RANGE, definitions=(plan,), keys=("created_at",)),
-        "add": PartitionRequest.for_add(RANGE, definitions=(plan,)),
-        "drop": PartitionRequest.for_drop(RANGE, table=plan, names=(plan["boundary"],)),
-        "split": PartitionRequest.for_split(RANGE, table=plan, source=plan["boundary"]),
-        "merge": PartitionRequest.for_merge(RANGE, table=plan, source=plan["boundary"]),
-        "retention": PartitionRequest.for_retention(RANGE, table=plan, cutoff=plan["cutoff"]),
-        "table_drop": PartitionRequest.for_table_drop(RANGE, table=plan),
+        "build": (
+            old.suggest_partition_build,
+            PartitionBuildRequest(strategy=RANGE, definitions=(plan,), keys=("created_at",)),
+        ),
+        "add": (
+            old.suggest_partition_add,
+            PartitionAddRequest(strategy=RANGE, definitions=(plan,)),
+        ),
+        "drop": (
+            old.suggest_partition_drop,
+            PartitionDropRequest(strategy=RANGE, table=plan, names=(plan["boundary"],)),
+        ),
+        "split": (
+            old.suggest_partition_split,
+            PartitionSplitRequest(strategy=RANGE, table=plan, source=plan["boundary"]),
+        ),
+        "merge": (
+            old.suggest_partition_merge,
+            PartitionMergeRequest(strategy=RANGE, table=plan, source=plan["boundary"]),
+        ),
+        "retention": (
+            old.suggest_partition_retention,
+            PartitionRetentionRequest(strategy=RANGE, table=plan, cutoff=plan["cutoff"]),
+        ),
+        "table_drop": (
+            old.suggest_partition_table_drop,
+            PartitionTableDropRequest(
+                strategy=RANGE, table=Table(old, "ar_logs", schema_name="dbo")
+            ),
+        ),
     }
-    for name, request in requests.items():
-        suggestion = getattr(old, f"suggest_partition_{name}")(request)
-        print(f"  {name}: operations is {suggestion.operations}")
+    for name, (method, request) in requests.items():
+        suggestion = method(request)
+        print(f"  {name}: {suggestion.status.value} / {suggestion.state.value}")
 
 
 def main():

@@ -9,9 +9,9 @@ other strategies and a real expression chain for a known RANGE boundary.
 from __future__ import annotations
 
 from ....suggestion import (
+    PartitionMergeRequest,
     PartitionMergeSuggestion,
     PartitionProperty,
-    PartitionRequest,
 )
 from ..expression.query_parts.partition import SQLServerPartitionFunctionMergeExpression
 from ._common import SQLServerPartitionSuggestionBase, _is_range, _refused, _valued
@@ -22,7 +22,7 @@ __all__ = ["SQLServerPartitionMergeSuggestionMixin"]
 class SQLServerPartitionMergeSuggestionMixin(SQLServerPartitionSuggestionBase):
     """Suggest MERGE RANGE for SQL Server."""
 
-    def suggest_partition_merge(self, request: PartitionRequest) -> PartitionMergeSuggestion:
+    def suggest_partition_merge(self, request: PartitionMergeRequest) -> PartitionMergeSuggestion:
         """Suggest MERGE RANGE (a data-affecting operation)."""
         # SQL Server's layout travels in ``table`` (it carries no table name);
         # the boundary being merged arrives as the requested source.

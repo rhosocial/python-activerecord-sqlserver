@@ -15,7 +15,7 @@ from typing import List
 
 from ....expression import Column
 from ....expression.bases import BaseExpression
-from ....suggestion import PartitionBuildSuggestion, PartitionProperty, PartitionRequest
+from ....suggestion import PartitionBuildRequest, PartitionBuildSuggestion, PartitionProperty
 from ..expression.query_parts.partition import (
     SQLServerPartitionByRangeClause,
     SQLServerPartitionFunctionExpression,
@@ -28,7 +28,7 @@ __all__ = ["SQLServerPartitionBuildSuggestionMixin"]
 class SQLServerPartitionBuildSuggestionMixin(SQLServerPartitionSuggestionBase):
     """Suggest the function -> scheme -> ON chain for SQL Server CREATE TABLE."""
 
-    def suggest_partition_build(self, request: PartitionRequest) -> PartitionBuildSuggestion:
+    def suggest_partition_build(self, request: PartitionBuildRequest) -> PartitionBuildSuggestion:
         # SQL Server's layout (function, type, boundaries, scheme) is not
         # expressible in the generic scalar fields, so it travels as the
         # request's single definition; ``keys`` have their own field.
