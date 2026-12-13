@@ -14,6 +14,7 @@ import argparse
 
 from rhosocial.activerecord.backend.impl.sqlserver.cli import introspect as introspect_mod
 from rhosocial.activerecord.backend.impl.sqlserver.cli import status as status_mod
+from rhosocial.activerecord.backend.impl.sqlserver.dialect import SQLServerDialect
 from rhosocial.activerecord.backend.impl.sqlserver.introspection import (
     status_introspector as status_introspector_mod,
 )
@@ -35,6 +36,7 @@ class _StubBackend:
     """The lifecycle the handlers use, with the connection object truthy."""
 
     instances = []
+    dialect = SQLServerDialect((16, 0, 0))
 
     def __init__(self, connection_config=None):
         self.connection_config = connection_config

@@ -10,9 +10,11 @@ edit cannot quietly turn a documented refusal into an invented action.
 import dataclasses
 import importlib
 import re
+from enum import Enum
 
 import pytest
 
+from rhosocial.activerecord.backend.expression import BaseExpression
 from rhosocial.activerecord.backend.expression import Column as ExprColumn
 from rhosocial.activerecord.backend.expression import Parameter
 from rhosocial.activerecord.backend.expression.objects import Table as TableObject
@@ -64,7 +66,22 @@ from rhosocial.activerecord.backend.suggestion.protocols import (
     TableConstraintChangeSuggestionSupport,
     TableIndexChangeSuggestionSupport,
 )
-from rhosocial.activerecord.migration.schema_change import _freeze
+
+
+def _freeze(value):
+    """Comparable form of a declaration value, without rendering SQL."""
+    if value is None or isinstance(value, (str, int, float, bool, bytes, tuple)):
+        return value
+    if isinstance(value, Enum):
+        return ("enum", type(value).__name__, value.name)
+    if isinstance(value, BaseExpression):
+        return ("params", _freeze(value.get_params()))
+    if isinstance(value, (list, set, frozenset)):
+        return tuple(_freeze(item) for item in value)
+    if isinstance(value, dict):
+        return tuple(sorted((str(key), _freeze(item)) for key, item in value.items()))
+    return ("repr", repr(value))
+
 
 _SUGGESTION_PACKAGE = "rhosocial.activerecord.backend.impl.sqlserver.suggestion"
 

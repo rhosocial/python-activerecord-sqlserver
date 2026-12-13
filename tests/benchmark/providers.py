@@ -19,6 +19,7 @@ from pydantic import EmailStr, Field
 
 from rhosocial.activerecord.backend.options import ExecutionOptions
 from rhosocial.activerecord.backend.schema import StatementType
+from rhosocial.activerecord.base.derivation import _TableDeriver
 from rhosocial.activerecord.base.field_proxy import FieldProxy
 from rhosocial.activerecord.field import DefaultTimestampMixin, IntegerPKMixin
 from rhosocial.activerecord.model import ActiveRecord, AsyncActiveRecord
@@ -102,7 +103,10 @@ class CrudBenchmarkImpl(BenchmarkImplementation):
         sc, cfg = _config_for_scenario(scenario_name, self.tag)
         BenchUser.configure(cfg, sc.backend_class)
         backend = BenchUser.backend()
-        backend.execute(*BenchUser.migrator(backend=backend).create_statement().to_sql(), options=DDL)
+        backend.execute(
+            *_TableDeriver(BenchUser, backend.dialect).create_statement().to_sql(),
+            options=DDL,
+        )
         self._backends.append(backend)
         payloads = make_user_payloads(payload_count_for_size(size))
         ids = []
@@ -122,7 +126,10 @@ class CrudBenchmarkImpl(BenchmarkImplementation):
         sc, cfg = _config_for_scenario(scenario_name, self.tag)
         await AsyncBenchUser.configure(cfg, sc.async_backend_class)
         backend = AsyncBenchUser.backend()
-        await backend.execute(*AsyncBenchUser.migrator(backend=backend).create_statement().to_sql(), options=DDL)
+        await backend.execute(
+            *_TableDeriver(AsyncBenchUser, backend.dialect).create_statement().to_sql(),
+            options=DDL,
+        )
         self._backends.append(backend)
         payloads = make_user_payloads(payload_count_for_size(size))
         ids = await _seed_async(AsyncBenchUser, payloads)

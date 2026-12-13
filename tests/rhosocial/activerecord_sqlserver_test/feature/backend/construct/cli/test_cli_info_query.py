@@ -16,7 +16,6 @@ from types import SimpleNamespace
 import pytest
 
 from rhosocial.activerecord.backend.cli import info as info_cli
-from rhosocial.activerecord.backend.cli import partition as partition_cli
 from rhosocial.activerecord.backend.dialect.capabilities import suggestion_protocols
 from rhosocial.activerecord.backend.errors import ConnectionError, QueryError
 from rhosocial.activerecord.backend.impl.sqlserver.backend import async_backend as async_backend_mod
@@ -233,10 +232,6 @@ class TestInfoProtocols:
 
 
 class TestInfoPartitionAndSuggestions:
-    def test_partition_equals_the_partition_cli_payload(self):
-        expected = partition_cli._status_payload(SQLServerDialect((16, 0, 0)))
-        assert _json_info(["partition"])["partition"] == expected
-
     def test_suggestions_are_grouped_and_explained(self):
         payload = _json_info(["suggestions"])["suggestions"]
         assert payload

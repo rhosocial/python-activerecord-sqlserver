@@ -76,7 +76,6 @@ DECLARATION = Declaration(
     purpose="Directory-owned database shared by this test group.",
 )
 
-@pytest.fixture(scope="session")
 # def _redis_client():
 #     redis = pytest.importorskip("redis")
 #     try:
