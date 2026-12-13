@@ -1,7 +1,8 @@
 # src/rhosocial/activerecord/backend/impl/sqlserver/mixins/backend_mixin.py
 import logging
-from typing import Any, Dict, List, Optional, Set, Tuple, TYPE_CHECKING
+from typing import Any, Dict, List, Optional, Protocol, Set, Tuple, TYPE_CHECKING, runtime_checkable
 
+from ..config import SQLServerConnectionConfig
 from ..suggestion.data_adapter_suggestion import SQLServerDataAdapterSuggestionMixin
 from ..suggestion.specific_data_adapter_suggestion import (
     SQLServerSpecificDataAdapterSuggestionMixin,
@@ -35,6 +36,13 @@ from ..query_nodes import (
 if TYPE_CHECKING:
     from ..dialect import SQLServerDialect
     from rhosocial.activerecord.backend.type_adapter import SQLTypeAdapter
+
+
+@runtime_checkable
+class _LastRowIdCursor(Protocol):
+    """A cursor that exposes the driver's last-insert id."""
+
+    lastrowid: Any
 
 
 _CLAUSE_KEYWORDS = (
@@ -337,6 +345,9 @@ class SQLServerBackendMixin(
     _dialect: "SQLServerDialect"
     _connection: Optional[object]
     _identity_columns_cache: Dict[str, Set[str]] = {}
+    #: Deployment target label; the concrete backend sets the effective value
+    #: at construction, ``None`` until then.
+    deployment_target: Optional[str] = None
 
     def _prepare_sql_and_params(self, sql: str, params: Optional[Tuple]) -> Tuple[str, Optional[Tuple]]:
         """Prepare SQL Server-specific SQL before execution.
@@ -629,7 +640,7 @@ class SQLServerBackendMixin(
             affected_rows = len(data) if data else 0
         else:
             affected_rows = cursor.rowcount
-        last_insert_id = getattr(cursor, "lastrowid", None)
+        last_insert_id = cursor.lastrowid if isinstance(cursor, _LastRowIdCursor) else None
         return QueryResult(data=data, affected_rows=affected_rows, last_insert_id=last_insert_id, duration=duration)
 
     @property
@@ -637,12 +648,12 @@ class SQLServerBackendMixin(
         from ..dialect import SQLServerDialect
 
         if self._dialect is None:
-            deployment_target = getattr(self, "deployment_target", None)
+            deployment_target = self.deployment_target
             if deployment_target is None:
-                deployment_target = getattr(
-                    getattr(self, "config", None),
-                    "deployment_target",
-                    "sqlserver",
+                deployment_target = (
+                    self.config.deployment_target
+                    if isinstance(self.config, SQLServerConnectionConfig)
+                    else "sqlserver"
                 )
             self._dialect = SQLServerDialect(
                 self._version,
@@ -659,12 +670,17 @@ class SQLServerBackendMixin(
         return 2
 
     def requires_manual_commit(self) -> bool:
-        return not getattr(self.config, "autocommit", True)
+        autocommit = (
+            self.config.autocommit
+            if isinstance(self.config, SQLServerConnectionConfig)
+            else True
+        )
+        return not autocommit
 
     CONNECTION_ERROR_CODES = {"08001", "08004", "08S01", "HYT00"}
 
     def _is_connection_error(self, error: Exception) -> bool:
-        if hasattr(error, "args") and error.args:
+        if error.args:
             code = str(error.args[0])
             if code in self.CONNECTION_ERROR_CODES:
                 return True

@@ -158,7 +158,7 @@ class SQLServerTableIndexChangeSuggestionMixin:
         where = None
         if projection_param(projection_value, "partial_condition") is not None:
             node = projection_node(projection_value)
-            where = getattr(node, "partial_condition", None) if node is not None else None
+            where = node.partial_condition if isinstance(node, IndexDefinition) else None
             if not isinstance(where, BaseExpression):
                 # A frozen partial condition is an opaque repr; guessing a
                 # predicate node would be inventing SQL.

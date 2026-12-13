@@ -11,8 +11,18 @@ import logging
 import time
 import weakref
 from contextlib import asynccontextmanager
-from typing import Any, AsyncIterator, List, Optional, Set, Tuple
+from typing import (
+    Any,
+    AsyncIterator,
+    List,
+    Optional,
+    Protocol,
+    Set,
+    Tuple,
+    runtime_checkable,
+)
 
+import pyodbc
 from pyodbc import Error as PyODBCError, OperationalError as PyODBCOperationalError
 
 from rhosocial.activerecord.backend.base import AsyncStorageBackend, ensure_reconnect_allowed
@@ -35,6 +45,7 @@ from rhosocial.activerecord.backend.introspection.backend_mixin import Introspec
 from ..config import SQLServerConnectionConfig
 from ..dialect import SQLServerDialect
 from ..error_mapping import classify_sqlserver_error
+from ..options import noscan_of
 from ..async_transaction import AsyncSQLServerTransactionManager
 from .backend import SQLServerUnicodeDialect
 from ..mixins import SQLServerBackendMixin
@@ -49,6 +60,35 @@ try:
     import aioodbc
 except ImportError:
     aioodbc = None
+
+
+@runtime_checkable
+class _ClosableConnection(Protocol):
+    """A driver wrapper that reports whether its underlying handle is closed."""
+
+    closed: bool
+
+
+def _connection_closed(connection: Any) -> bool:
+    """Whether the driver wrapper reports its underlying handle closed.
+
+    ``aioodbc.Connection`` sets ``closed`` after it discards a dead pyodbc
+    connection; anything without that declared state (including ``None``
+    before the first connect) is not closed.
+    """
+    if not isinstance(connection, _ClosableConnection):
+        return False
+    return bool(connection.closed)
+
+
+def _read_cursor_noscan(cursor: "pyodbc.Cursor") -> Optional[bool]:
+    """Read the driver's native ``noscan`` flag on the cursor's own thread."""
+    return cursor.noscan
+
+
+def _write_cursor_noscan(cursor: "pyodbc.Cursor", value: Optional[bool]) -> None:
+    """Set the driver's native ``noscan`` flag on the cursor's own thread."""
+    cursor.noscan = value
 
 
 class AsyncSQLServerBackend(
@@ -141,7 +181,11 @@ class AsyncSQLServerBackend(
         
         super().__init__(**kwargs)
         
-        configured_target = getattr(self.config, "deployment_target", None)
+        configured_target = (
+            self.config.deployment_target
+            if isinstance(self.config, SQLServerConnectionConfig)
+            else None
+        )
         if deployment_target is not None:
             configured_target = deployment_target
         self.deployment_target = (
@@ -271,7 +315,7 @@ class AsyncSQLServerBackend(
         the caller's to see; closing it there would pull the handle out from
         under the driver's own worker threads.
         """
-        return bool(getattr(self._connection, "closed", False))
+        return _connection_closed(self._connection)
 
     async def connect(self) -> None:
         """Establish async connection to SQL Server database.
@@ -367,7 +411,7 @@ class AsyncSQLServerBackend(
         is treated as a failed probe instead of failing later with an
         ``AttributeError`` from ``cursor()``.
         """
-        if getattr(self._connection, "closed", False):
+        if _connection_closed(self._connection):
             raise PyODBCOperationalError("08S01", "connection is closed")
         probe, probe_params = health_check_sql(self.dialect)
         probe_cursor = await self._connection.cursor()
@@ -590,12 +634,12 @@ class AsyncSQLServerBackend(
 
         impl = cursor._impl
         run_operation = cursor._run_operation
-        previous = await run_operation(getattr, impl, "noscan")
+        previous = await run_operation(_read_cursor_noscan, impl)
         try:
-            await run_operation(setattr, impl, "noscan", noscan)
+            await run_operation(_write_cursor_noscan, impl, noscan)
             yield
         finally:
-            await run_operation(setattr, impl, "noscan", previous)
+            await run_operation(_write_cursor_noscan, impl, previous)
 
     async def _execute_statement(
         self, sql: str, params: Optional[Tuple], options, start_time: Optional[float] = None
@@ -635,7 +679,7 @@ class AsyncSQLServerBackend(
                 if identity_table is not None:
                     await self.set_identity_insert(identity_table, True)
                 try:
-                    async with self._cursor_noscan(cursor, getattr(options, "noscan", None)):
+                    async with self._cursor_noscan(cursor, noscan_of(options)):
                         await cursor.execute(final_sql, final_params or ())
                 finally:
                     if identity_table is not None:

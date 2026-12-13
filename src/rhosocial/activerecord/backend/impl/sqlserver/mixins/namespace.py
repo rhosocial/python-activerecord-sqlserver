@@ -110,7 +110,7 @@ class SQLServerNamespaceMixin(NamespaceMixin):
         """
         return True
 
-    def validate_catalog_name(self, obj: object) -> bool:
+    def validate_catalog_name(self, obj: SchemaObject) -> bool:
         """Accept or reject the catalog ``obj`` carries.
 
         SQL Server caps every identifier at 128 characters, and a catalog is an
@@ -118,16 +118,16 @@ class SQLServerNamespaceMixin(NamespaceMixin):
         names are fine; nothing about the outer namespace is special, so no
         other rule is applied here.
         """
-        self._validate_identifier_length(getattr(obj, "catalog_name", None), "catalog_name")
+        self._validate_identifier_length(obj.catalog_name, "catalog_name")
         return True
 
-    def validate_schema_name(self, obj: object) -> bool:
+    def validate_schema_name(self, obj: SchemaObject) -> bool:
         """Accept or reject the schema ``obj`` carries.
 
         The same 128-character cap applies; the inner namespace is no more
         exempt than the outer one.
         """
-        self._validate_identifier_length(getattr(obj, "schema_name", None), "schema_name")
+        self._validate_identifier_length(obj.schema_name, "schema_name")
         return True
 
     @staticmethod

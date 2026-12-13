@@ -61,7 +61,7 @@ class AsyncSQLServerTransactionManager(AsyncTransactionManager):
 
         # Resolve isolation level from parameter, base class property, or snapshot flag
         effective_iso = isolation_level
-        if effective_iso is None and isinstance(getattr(self, '_isolation_level', None), IsolationLevel):
+        if effective_iso is None and isinstance(self._isolation_level, IsolationLevel):
             effective_iso = self._isolation_level
 
         if effective_iso is not None:

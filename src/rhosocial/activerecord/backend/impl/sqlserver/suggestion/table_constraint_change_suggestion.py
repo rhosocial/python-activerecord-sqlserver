@@ -69,17 +69,18 @@ def _refuse(point: TableConstraintChangeSuggestion, reason: str) -> TableConstra
     )
 
 
-def _spellable_constraint(dialect: object, constraint: object) -> bool:
+def _spellable_constraint(constraint: TableConstraint) -> bool:
     """Whether ``ALTER TABLE ... ADD CONSTRAINT`` can spell this live node.
 
-    The accepted kinds are the four T-SQL table constraints. ``EXCLUDE`` and
-    any unknown branch have no spelling, so they are refused rather than
+    The accepted kinds are the four T-SQL table constraints, each of which
+    the SQL Server dialect renders through its ``DDLColumnMixin``. ``EXCLUDE``
+    and any unknown branch have no spelling, so they are refused rather than
     rendered into SQL the server rejects. The SQL-standard traits are refused
     by this dialect's renderer (Msg 102/156 on 2019); saying ``False`` here
     keeps the chain renderable, instead of returning actions that fail at
     ``to_sql()`` time.
     """
-    branch = getattr(constraint, "branch", None)
+    branch = constraint.branch
     if not isinstance(
         branch,
         (
@@ -90,19 +91,16 @@ def _spellable_constraint(dialect: object, constraint: object) -> bool:
         ),
     ):
         return False
-    if not hasattr(dialect, branch.format_method):
-        return False
-    for trait in (
-        "deferrable",
-        "not_deferrable",
-        "initially_deferred",
-        "initially_immediate",
-        "enforced",
-        "not_enforced",
+    if (
+        constraint.deferrable
+        or constraint.not_deferrable
+        or constraint.initially_deferred
+        or constraint.initially_immediate
+        or constraint.enforced
+        or constraint.not_enforced
     ):
-        if getattr(constraint, trait, False):
-            return False
-    if getattr(constraint, "validation", None) is ConstraintValidation.NOVALIDATE:
+        return False
+    if constraint.validation is ConstraintValidation.NOVALIDATE:
         return False
     return True
 
@@ -153,7 +151,7 @@ class SQLServerTableConstraintChangeSuggestionMixin:
             if constraint is None and isinstance(new[name], TableConstraint):
                 # A caller may pass the live node directly in new_constraints.
                 constraint = new[name]
-            if constraint is None or not _spellable_constraint(self, constraint):
+            if constraint is None or not _spellable_constraint(constraint):
                 return _refuse(
                     point,
                     "SQL Server can add only a named UNIQUE / PRIMARY KEY / "

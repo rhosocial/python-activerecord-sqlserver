@@ -3,7 +3,17 @@
 
 from __future__ import annotations
 
-from typing import Any, List, Optional, Tuple, Type as TypingType, Union, TYPE_CHECKING
+from typing import (
+    Any,
+    List,
+    Optional,
+    Protocol,
+    Tuple,
+    Type as TypingType,
+    Union,
+    TYPE_CHECKING,
+    runtime_checkable,
+)
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.dialect.mixins.user_defined_type import UserDefinedTypeMixin
@@ -46,6 +56,13 @@ from ..expression.statements.ddl.type import (
 )
 
 
+@runtime_checkable
+class _Valued(Protocol):
+    """A value that carries its spelling in ``value`` (an enum-like)."""
+
+    value: Any
+
+
 class SQLServerTypeDDLMixin(UserDefinedTypeMixin):
     """SQL Server user-defined TYPE DDL support."""
 
@@ -85,14 +102,15 @@ class SQLServerTypeDDLMixin(UserDefinedTypeMixin):
     )
 
     def _version_at_least(self, minimum: Tuple[int, int, int]) -> bool:
-        version = getattr(self, "_version", None)
+        version = self.version_or_none
         return version is not None and tuple(version) >= minimum
 
     def _is_sqlserver_deployment_target(self) -> bool:
-        target = getattr(self, "deployment_target", "sqlserver")
+        target = self.deployment_target
         if target is None:
             return False
-        target = getattr(target, "value", target)
+        if isinstance(target, _Valued):
+            target = target.value
         normalized = "_".join(str(target).strip().lower().replace("-", " ").split())
         return normalized in {
             "sqlserver",
@@ -242,7 +260,11 @@ class SQLServerTypeDDLMixin(UserDefinedTypeMixin):
                 "TYPE table computed column",
                 "Use a SQL Server-specific computed-column expression for table TYPEs.",
             )
-        if getattr(column, "sparse", None) or getattr(column, "rowguidcol", None):
+        from ..expression.column_types.column import SQLServerColumnDefinition
+
+        if isinstance(column, SQLServerColumnDefinition) and (
+            column.sparse or column.rowguidcol
+        ):
             raise UnsupportedFeatureError(
                 self.name,
                 "TYPE table column storage attribute",
@@ -397,8 +419,11 @@ class SQLServerTypeDDLMixin(UserDefinedTypeMixin):
                     self.name,
                     f"TYPE table index option {field_name}",
                 )
-        hash_index = bool(getattr(index, "hash_index", False))
-        bucket_count = getattr(index, "bucket_count", None)
+        from ..expression.objects.index import SQLServerIndexDefinition
+
+        sqlserver_index = index if isinstance(index, SQLServerIndexDefinition) else None
+        hash_index = bool(sqlserver_index and sqlserver_index.hash_index)
+        bucket_count = sqlserver_index.bucket_count if sqlserver_index is not None else None
         if bucket_count is not None:
             if isinstance(bucket_count, bool) or not isinstance(bucket_count, int):
                 raise TypeError("bucket_count must be an integer")

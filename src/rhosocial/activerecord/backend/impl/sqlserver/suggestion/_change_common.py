@@ -39,13 +39,10 @@ __all__ = [
 def _params_of(value: Any) -> Optional[Dict[str, Any]]:
     """Read a projection's named fields, or ``None`` when it carries none."""
     if isinstance(value, BaseExpression):
-        getter = getattr(value, "get_params", None)
-        if callable(getter):
-            try:
-                return dict(getter())
-            except (TypeError, ValueError):  # pragma: no cover - defensive
-                return {}
-        return {}
+        try:
+            return dict(value.get_params())
+        except (TypeError, ValueError):  # pragma: no cover - defensive
+            return {}
     if isinstance(value, Mapping):
         return dict(value)
     if isinstance(value, tuple) and len(value) == 2 and value[0] == "params":
@@ -78,7 +75,7 @@ class ChangeProjection:
         if self._params is not None and name in self._params:
             return self._params[name]
         if self._node is not None:
-            return getattr(self._node, name, default)
+            return self._node.get_params().get(name, default)
         return default
 
     @property
@@ -129,12 +126,16 @@ def projection(value: Any) -> Any:
     """
     if value is None or isinstance(value, (str, int, float, bool, bytes, tuple)):
         return value
-    getter = getattr(value, "get_params", None)
-    if callable(getter):
+    if isinstance(value, BaseExpression):
         try:
             return (
                 "params",
-                tuple(sorted((str(key), projection(item)) for key, item in getter().items())),
+                tuple(
+                    sorted(
+                        (str(key), projection(item))
+                        for key, item in value.get_params().items()
+                    )
+                ),
             )
         except (AttributeError, TypeError, ValueError):  # pragma: no cover - malformed node
             pass
@@ -161,13 +162,13 @@ def named_values(values: Any) -> Optional[Dict[str, Any]]:
     return named
 
 
-def live_by_name(values: Any, cls: type) -> Dict[str, Any]:
+def live_by_name(values: Any, cls: type[BaseExpression]) -> Dict[str, Any]:
     """Live declaration nodes keyed by name, skipping unusable entries."""
     named: Dict[str, Any] = {}
     for value in values or ():
         if not isinstance(value, cls):
             continue
-        name = getattr(value, "name", None)
+        name = value.get_params().get("name")
         if isinstance(name, str) and name.strip():
             named[name] = value
     return named
@@ -184,5 +185,5 @@ def fingerprint(name: str, value: Any, live: Dict[str, Any]) -> Any:
     node = live.get(name)
     if node is None:
         return projection(value)
-    inner = getattr(node, "branch", None)
+    inner = node.get_params().get("branch")
     return ("live", type(inner if inner is not None else node).__name__, projection(node))

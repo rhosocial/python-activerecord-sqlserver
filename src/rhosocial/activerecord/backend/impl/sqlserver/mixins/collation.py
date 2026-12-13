@@ -32,7 +32,7 @@ class SQLServerCollationMixin:
         collation = expr.collation
         if isinstance(collation, Enum):
             collation = collation.value
-        validate_sqlserver_collation_name(collation, getattr(self, "version", None))
+        validate_sqlserver_collation_name(collation, self.version_or_none)
         return True
 
     def format_collation_name(self, expr: "CollateFunction") -> str:
@@ -40,6 +40,4 @@ class SQLServerCollationMixin:
         collation = expr.collation
         if isinstance(collation, Enum):
             collation = collation.value
-        return validate_sqlserver_collation_name(
-            collation, getattr(self, "version", None)
-        )
+        return validate_sqlserver_collation_name(collation, self.version_or_none)

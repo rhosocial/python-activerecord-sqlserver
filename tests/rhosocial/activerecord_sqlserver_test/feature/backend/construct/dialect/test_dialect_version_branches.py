@@ -27,6 +27,7 @@ from rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.option
     SQLServerOptionHintClause,
 )
 from rhosocial.activerecord.backend.expression.query_parts import GroupingClause
+from rhosocial.activerecord.backend.expression.statements import ExplainFormat, ExplainOptions
 
 VERSIONS = {
     "2008": (10, 0, 0),
@@ -385,13 +386,16 @@ class TestRenderingSnapshots:
 
         none_opts = d.format_explain_statement(SimpleNamespace(statement=stmt, options=None))[0]
         xml_opts = d.format_explain_statement(
-            SimpleNamespace(statement=stmt, options=SimpleNamespace(analyze=False, format=SimpleNamespace(name="XML")))
+            SimpleNamespace(statement=stmt, options=ExplainOptions(format=ExplainFormat.XML))
         )[0]
         analyze_profile = d.format_explain_statement(
-            SimpleNamespace(statement=stmt, options=SimpleNamespace(analyze=True, format=None))
+            SimpleNamespace(statement=stmt, options=ExplainOptions(analyze=True))
         )[0]
         analyze_xml = d.format_explain_statement(
-            SimpleNamespace(statement=stmt, options=SimpleNamespace(analyze=True, format=SimpleNamespace(name="XML")))
+            SimpleNamespace(
+                statement=stmt,
+                options=ExplainOptions(analyze=True, format=ExplainFormat.XML),
+            )
         )[0]
         assert none_opts == "SET SHOWPLAN_TEXT ON; SELECT 1"
         assert xml_opts == "SET SHOWPLAN_XML ON; SELECT 1"

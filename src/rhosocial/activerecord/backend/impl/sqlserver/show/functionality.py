@@ -40,7 +40,7 @@ class SQLServerShowFunctionality:
         """
         self._backend = backend
         self._version = version
-        self.dialect = getattr(backend, "dialect", None)
+        self.dialect = backend.dialect
         self._supports_invisible_columns = version >= (8, 0, 0) if version else True
 
     # ========== Parsing Helper Methods ==========

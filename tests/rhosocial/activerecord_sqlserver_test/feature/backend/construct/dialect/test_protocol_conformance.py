@@ -459,9 +459,19 @@ class TestIntrospectionFamilySplit:
             _TYPE_CAPABILITIES,
         )
 
-        assert _TYPE_CAPABILITIES["partitions"] == (
-            "supports_partition_metadata_introspection"
-        )
+        asked = []
+
+        class _RecordingDialect:
+            def supports_partition_metadata_introspection(self):
+                asked.append("metadata")
+                return True
+
+            def supports_table_partitioning(self):
+                asked.append("ddl")
+                return True
+
+        assert _TYPE_CAPABILITIES["partitions"](_RecordingDialect()) is True
+        assert asked == ["metadata"]
         assert isinstance(dialect, dialect_protocols.PartitionSupport)
         assert dialect.supports_partition_metadata_introspection() is True
 

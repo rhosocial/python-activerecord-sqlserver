@@ -35,6 +35,7 @@ from rhosocial.activerecord.backend.explain import SyncExplainBackendMixin
 from ..config import SQLServerConnectionConfig
 from ..dialect import SQLServerDialect
 from ..error_mapping import classify_sqlserver_error
+from ..options import noscan_of
 from ..transaction import SQLServerTransactionManager
 from ..mixins import SQLServerBackendMixin, SQLServerConcurrencyMixin
 from ..query_nodes import health_check_sql, server_property_value_sql
@@ -154,7 +155,11 @@ class SQLServerBackend(
         
         super().__init__(**kwargs)
 
-        configured_target = getattr(self.config, "deployment_target", None)
+        configured_target = (
+            self.config.deployment_target
+            if isinstance(self.config, SQLServerConnectionConfig)
+            else None
+        )
         if deployment_target is not None:
             configured_target = deployment_target
         self.deployment_target = (
@@ -483,7 +488,7 @@ class SQLServerBackend(
     def _execute_with_options(
         self, sql: str, params: Optional[Tuple], options: ExecutionOptions
     ) -> QueryResult:
-        token = self._execution_noscan.set(getattr(options, "noscan", None))
+        token = self._execution_noscan.set(noscan_of(options))
         try:
             return super().execute(sql, params, options=options)
         finally:
@@ -827,7 +832,7 @@ class SQLServerBackend(
         Returns:
             True if the error indicates a connection problem
         """
-        if hasattr(error, 'args') and len(error.args) > 0:
+        if error.args:
             error_code = error.args[0]
             if error_code in self.CONNECTION_ERROR_CODES:
                 return True

@@ -171,8 +171,8 @@ def resolve_connection_config_from_args(args):
     from rhosocial.activerecord.backend.named_connection.cli import parse_params
     from rhosocial.activerecord.backend.named_connection import NamedConnectionResolver
 
-    named_conn = getattr(args, "named_connection", None)
-    conn_params = getattr(args, "connection_params", [])
+    named_conn = args.named_connection
+    conn_params = args.connection_params
 
     if conn_params:
         conn_params = parse_params(conn_params)
@@ -188,7 +188,7 @@ def resolve_connection_config_from_args(args):
     # SSL parameter mapping. Explicit --encrypt/--no-encrypt and
     # --trust-server-certificate/--no-trust-server-certificate flags win over
     # the values derived from --ssl; see the matrix in the module docstring.
-    ssl_param = getattr(args, "ssl", None)
+    ssl_param = args.ssl
     if ssl_param in ("require", "verify-ca", "verify-full"):
         ssl_encrypt = True
         # verify-ca/verify-full require a CA check; require trusts the cert
@@ -198,11 +198,11 @@ def resolve_connection_config_from_args(args):
         ssl_encrypt = False
         ssl_trust_cert = True
 
-    explicit_encrypt = getattr(args, "encrypt", None)
+    explicit_encrypt = args.encrypt
     if explicit_encrypt is not None:
         ssl_encrypt = explicit_encrypt
 
-    explicit_trust = getattr(args, "trust_server_certificate", None)
+    explicit_trust = args.trust_server_certificate
     if explicit_trust is not None:
         ssl_trust_cert = explicit_trust
 
@@ -212,8 +212,8 @@ def resolve_connection_config_from_args(args):
         database=args.database or "master",
         username=args.username,
         password=args.password,
-        trusted_connection=getattr(args, "trusted_connection", False),
-        driver=getattr(args, "driver", "ODBC Driver 18 for SQL Server"),
+        trusted_connection=args.trusted_connection,
+        driver=args.driver,
         encrypt=ssl_encrypt,
         trust_server_certificate=ssl_trust_cert,
     )

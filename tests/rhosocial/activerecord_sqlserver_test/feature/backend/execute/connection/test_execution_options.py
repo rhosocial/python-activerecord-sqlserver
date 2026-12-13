@@ -7,7 +7,11 @@ from rhosocial.activerecord.backend.base import StorageBackend
 from rhosocial.activerecord.backend.errors import DatabaseError
 from rhosocial.activerecord.backend.impl.sqlserver.backend import SQLServerBackend
 from rhosocial.activerecord.backend.impl.sqlserver.options import SQLServerExecutionOptions
-from rhosocial.activerecord.backend.impl.sqlserver.backend.async_backend import AsyncSQLServerBackend
+from rhosocial.activerecord.backend.impl.sqlserver.backend.async_backend import (
+    AsyncSQLServerBackend,
+    _read_cursor_noscan,
+    _write_cursor_noscan,
+)
 from rhosocial.activerecord.backend.impl.sqlserver.config import SQLServerConnectionConfig
 from rhosocial.activerecord.backend.options import ExecutionOptions, StatementType
 
@@ -179,9 +183,9 @@ async def test_async_statement_uses_native_noscan(monkeypatch, options, fails, p
     assert cursor.noscan == "wrapper must not change"
     assert cursor._impl.accesses == expected_accesses(noscan, previous)
     assert cursor.operations == ([] if noscan is None else [
-        (getattr, (cursor._impl, "noscan")),
-        (setattr, (cursor._impl, "noscan", noscan)),
-        (setattr, (cursor._impl, "noscan", previous)),
+        (_read_cursor_noscan, (cursor._impl,)),
+        (_write_cursor_noscan, (cursor._impl, noscan)),
+        (_write_cursor_noscan, (cursor._impl, previous)),
     ])
 
     cursor.error = None

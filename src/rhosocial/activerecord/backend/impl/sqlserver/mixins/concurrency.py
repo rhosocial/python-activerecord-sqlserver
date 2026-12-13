@@ -26,7 +26,7 @@ class SQLServerConcurrencyMixin:
 
             if row:
                 max_threads = int(row[0])
-                pool_size = getattr(self.config, "pool_size", 5) or 5
+                pool_size = self.config.pool_size or 5
                 limit = min(max_threads, pool_size)
                 self._concurrency_hint = ConcurrencyHint(
                     max_concurrency=limit,

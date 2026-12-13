@@ -620,9 +620,9 @@ class SQLServerDialect(
         predicate, preserving its behaviour in WHERE/HAVING contexts.
         """
         subquery_sql, subquery_params = expr.subquery.to_sql()
-        negation = "NOT " if getattr(expr, "is_not", False) else ""
+        negation = "NOT " if expr.is_not else ""
         exists_clause = f"{negation}EXISTS {subquery_sql}"
-        if getattr(expr, "alias", None):
+        if expr.alias:
             exists_clause = f"CASE WHEN {exists_clause} THEN 1 ELSE 0 END"
         return self._with_predicate_alias(exists_clause, expr), subquery_params
 
@@ -821,13 +821,10 @@ class SQLServerDialect(
     def format_column_definition(self, expr: "ColumnDefinition") -> Tuple[str, tuple]:
         """Render a ColumnDefinition node for SQL Server.
 
-        A node that needs the memory-optimized spelling carries it in
-        ``dialect_options["memory_optimized"]``; callers that need to choose
-        explicitly use ``render_column_definition``.
+        The memory-optimized spelling is not a property of the column node:
+        callers that need it use ``render_column_definition`` with the flag.
         """
-        options = getattr(expr, "dialect_options", None) or {}
-        memory_optimized = bool(options.get("memory_optimized", False))
-        return self.render_column_definition(expr, memory_optimized=memory_optimized)
+        return self.render_column_definition(expr)
 
     def render_column_definition(
         self,
@@ -955,13 +952,11 @@ class SQLServerDialect(
     def format_table_constraint(self, expr: "TableConstraint") -> Tuple[str, tuple]:
         """Render a TableConstraint node for SQL Server.
 
-        A node that needs the memory-optimized spelling carries it in
-        ``dialect_options["memory_optimized"]``; callers that need to choose
-        explicitly use ``render_table_constraint``.
+        The memory-optimized spelling is not a property of the constraint
+        node: callers that need it use ``render_table_constraint`` with the
+        flag.
         """
-        options = getattr(expr, "dialect_options", None) or {}
-        memory_optimized = bool(options.get("memory_optimized", False))
-        return self.render_table_constraint(expr, memory_optimized=memory_optimized)
+        return self.render_table_constraint(expr)
 
     def render_table_constraint(
         self,
@@ -1071,13 +1066,16 @@ class SQLServerDialect(
                 col_parts.append(self.format_identifier(str(col)))
         cols_str = ", ".join(col_parts)
 
-        if getattr(expr, "hash_index", False):
+        from .expression.objects.index import SQLServerIndexDefinition
+
+        index = expr if isinstance(expr, SQLServerIndexDefinition) else None
+        if index is not None and index.hash_index:
             self.check_feature_support(
                 "supports_memory_optimized_tables",
                 "NONCLUSTERED HASH index",
                 "requires SQL Server 2014+ (memory-optimized tables).",
             )
-            bucket_count = getattr(expr, "bucket_count", None)
+            bucket_count = index.bucket_count
             if bucket_count is None:
                 raise ValueError("bucket_count is required for a NONCLUSTERED HASH index")
             parts.append(f"NONCLUSTERED HASH ({cols_str}) WITH (BUCKET_COUNT = {bucket_count})")
@@ -1507,7 +1505,8 @@ class SQLServerDialect(
 
         escaped = search_term.replace("'", "''")
         cols = ", ".join(
-            c.to_sql()[0] if hasattr(c, "to_sql") else self.format_identifier(c) for c in columns
+            c.to_sql()[0] if isinstance(c, ToSQLProtocol) else self.format_identifier(c)
+            for c in columns
         )
 
         sql = f"CONTAINS({cols}, '{escaped}'"

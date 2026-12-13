@@ -20,6 +20,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from datetime import date, datetime, time
 from decimal import Decimal
+from enum import Enum
 from typing import Any, Optional
 
 from ....suggestion import (
@@ -28,10 +29,12 @@ from ....suggestion import (
     SuggestionValueState,
     partition_property_reports,
 )
+from ..expression.objects import SchemaObject
 from ..expression.query_parts.partition import (
     SQLServerPartitionSchemeExpression,
     SQLServerPartitionSchemeNextUsedExpression,
 )
+from ..partition.plan import SQLServerPartitionPlan
 
 __all__ = ["SQLServerPartitionSuggestionBase"]
 
@@ -44,26 +47,19 @@ _DATETIME_TYPES = frozenset({"datetime", "datetime2", "smalldatetime", "datetime
 
 
 def _get(plan: Any, name: str, default: Any = None) -> Any:
-    """Read one field from a mapping-shaped or attribute-shaped plan."""
+    """Read one field from a mapping-shaped or declared plan."""
     if plan is None:
         return default
     if isinstance(plan, Mapping):
         return plan.get(name, default)
-    return getattr(plan, name, default)
+    if isinstance(plan, SQLServerPartitionPlan):
+        return vars(plan).get(name, default)
+    return default
 
 
 def _word(strategy: Any) -> str:
-    """Normalise a strategy clause, member or spelling to an upper-case word.
-
-    A strategy now arrives as a ``PartitionByClause`` node whose fixed word is
-    carried in ``.word``/``.method``. The enum and plain-string spellings are
-    still read so callers using the previous form keep working.
-    """
-    value = getattr(strategy, "word", None)
-    if value is None:
-        value = getattr(strategy, "method", None)
-    if value is None:
-        value = getattr(strategy, "value", strategy)
+    """Normalise a strategy member or spelling to an upper-case word."""
+    value = strategy.value if isinstance(strategy, Enum) else strategy
     return str(value).strip().upper()
 
 
@@ -255,10 +251,10 @@ class SQLServerPartitionSuggestionBase:
         """A table name from an opaque plan field or an expression Table."""
         if isinstance(value, str):
             return value if value.strip() else None
-        if value is None:
-            return None
-        name = getattr(value, "name", None)
-        return name if isinstance(name, str) and name.strip() else None
+        if isinstance(value, SchemaObject):
+            name = value.name
+            return name if name.strip() else None
+        return None
 
     @staticmethod
     def _table_schema(value: Any) -> Optional[str]:
@@ -266,8 +262,10 @@ class SQLServerPartitionSuggestionBase:
         if isinstance(value, Mapping):
             schema = value.get("schema")
             return schema if isinstance(schema, str) and schema.strip() else None
-        schema = getattr(value, "schema_name", None)
-        return schema if isinstance(schema, str) and schema.strip() else None
+        if isinstance(value, SchemaObject):
+            schema = value.schema_name
+            return schema if isinstance(schema, str) and schema.strip() else None
+        return None
 
     def _suggestion_switch(self, request) -> dict:
         """Collect the names and partition numbers a SWITCH statement needs.

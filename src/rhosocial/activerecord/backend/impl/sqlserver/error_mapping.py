@@ -232,7 +232,7 @@ def extract_driver_code(error: Exception) -> Optional[int]:
     ``Msg 2627`` forms SQL Server uses. SQLSTATE strings such as ``23000``
     are deliberately not treated as native error numbers.
     """
-    for arg in getattr(error, "args", ()) or ():
+    for arg in error.args or ():
         if isinstance(arg, int) and not isinstance(arg, bool):
             return arg
         if isinstance(arg, str) and arg.isdigit() and len(arg) <= 4:

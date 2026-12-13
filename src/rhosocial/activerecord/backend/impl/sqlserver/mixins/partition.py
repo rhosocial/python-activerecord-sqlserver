@@ -196,7 +196,7 @@ class SQLServerPartitionMixin:
         check_method = method_checks.get(expr.method)
         if check_method is None:
             raise UnsupportedFeatureError(
-                getattr(self, "name", "SQL Server"),
+                self.name,
                 f"{expr.method} partitioning",
                 "SQL Server only supports RANGE partitioning.",
             )

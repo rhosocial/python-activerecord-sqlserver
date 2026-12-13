@@ -6,12 +6,18 @@ the circular import triggered by the eager ``mixins/__init__.py`` chain
 (``mixins/backend_mixin`` -> ``dialect``).
 """
 
-from typing import TYPE_CHECKING, Any, Tuple
-
-if TYPE_CHECKING:
-    from .expression.operators.alter_column import SQLServerAlterColumn
+from typing import Tuple
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
+from rhosocial.activerecord.backend.expression.statements import (
+    AddColumnAction,
+    AlterColumnAction,
+    DropColumnAction,
+    DropTableConstraintAction,
+    operation_spelling,
+)
+
+from .expression.operators.alter_column import SQLServerAlterColumn
 
 
 _SQL_SERVER_SPARSE_COLUMN_VERSION = (10, 0, 0)
@@ -67,8 +73,8 @@ class SQLServerAlterColumnModifierMixin:
         """
         return self.version_at_least(_SQL_SERVER_IF_EXISTS_VERSION)  # type: ignore[attr-defined]
 
-    def format_add_column_action(self, expr: Any) -> Tuple[str, tuple]:
-        if getattr(expr, "if_not_exists", None) is True:
+    def format_add_column_action(self, expr: AddColumnAction) -> Tuple[str, tuple]:
+        if expr.if_not_exists is True:
             raise UnsupportedFeatureError(
                 self.name,
                 "ADD COLUMN IF NOT EXISTS",
@@ -79,9 +85,9 @@ class SQLServerAlterColumnModifierMixin:
         # SQL Server ALTER TABLE ... ADD takes the column without a COLUMN literal.
         return f"ADD {column_sql}", column_params
 
-    def format_drop_column_action(self, expr: Any) -> Tuple[str, tuple]:
+    def format_drop_column_action(self, expr: DropColumnAction) -> Tuple[str, tuple]:
         name = self.format_identifier(expr.column_name)
-        if getattr(expr, "if_exists", None) is True:
+        if expr.if_exists is True:
             if not self.supports_drop_column_if_exists():
                 raise UnsupportedFeatureError(
                     self.name,
@@ -92,7 +98,9 @@ class SQLServerAlterColumnModifierMixin:
             return f"DROP COLUMN IF EXISTS {name}", ()
         return f"DROP COLUMN {name}", ()
 
-    def format_drop_table_constraint_action(self, expr: Any) -> Tuple[str, tuple]:
+    def format_drop_table_constraint_action(
+        self, expr: DropTableConstraintAction
+    ) -> Tuple[str, tuple]:
         """Format ``ALTER TABLE ... DROP CONSTRAINT`` for T-SQL.
 
         T-SQL addresses a constraint by its name -- ``DROP CONSTRAINT
@@ -111,7 +119,7 @@ class SQLServerAlterColumnModifierMixin:
                 f"the action resolved to a {address!r} address."
             )
         name = self.format_identifier(expr.constraint_name)
-        if getattr(expr, "if_exists", None) is True:
+        if expr.if_exists is True:
             if not self.supports_drop_constraint_if_exists():
                 raise UnsupportedFeatureError(
                     self.name,
@@ -122,11 +130,11 @@ class SQLServerAlterColumnModifierMixin:
             result = f"DROP CONSTRAINT IF EXISTS {name}"
         else:
             result = f"DROP CONSTRAINT {name}"
-        if getattr(expr, "cascade", None):
+        if expr.cascade:
             result += " CASCADE"
         return result, ()
 
-    def format_alter_column_action(self, expr: "SQLServerAlterColumn") -> Tuple[str, tuple]:
+    def format_alter_column_action(self, expr: AlterColumnAction) -> Tuple[str, tuple]:
         """Dispatch an ALTER COLUMN action to a SQL Server-specific formatter.
 
         SQL Server re-specifies the full column rather than applying the
@@ -140,14 +148,16 @@ class SQLServerAlterColumnModifierMixin:
           ``format_add_masked_action``.
         - ``DROP MASKED`` renders ``format_drop_masked_action``.
         """
-        operation = expr.operation
-        op_str = operation.value if hasattr(operation, "value") else str(operation)
+        op_str = operation_spelling(expr.operation)
 
-        if op_str == "ADD MASKED" or getattr(expr, "masked_function", None) is not None:
-            return self.format_add_masked_action(expr)
-        if op_str == "DROP MASKED" or getattr(expr, "drop_masked", False):
-            return self.format_drop_masked_action(expr)
-        if op_str == "SET DATA TYPE" or getattr(expr, "data_type", None) is not None:
+        if isinstance(expr, SQLServerAlterColumn):
+            if op_str == "ADD MASKED" or expr.masked_function is not None:
+                return self.format_add_masked_action(expr)
+            if op_str == "DROP MASKED" or expr.drop_masked:
+                return self.format_drop_masked_action(expr)
+            if op_str == "SET DATA TYPE" or expr.data_type is not None:
+                return self.format_alter_column_type_action(expr)
+        elif op_str == "SET DATA TYPE":
             return self.format_alter_column_type_action(expr)
 
         raise UnsupportedFeatureError(
@@ -158,7 +168,7 @@ class SQLServerAlterColumnModifierMixin:
             "NULL/NOT NULL, COLLATE, SPARSE, or MASKED.",
         )
 
-    def format_alter_column_type_action(self, expr: Any) -> Tuple[str, tuple]:
+    def format_alter_column_type_action(self, expr: AlterColumnAction) -> Tuple[str, tuple]:
         """Format a T-SQL ALTER COLUMN type change.
 
         SQL Syntax:
@@ -169,7 +179,18 @@ class SQLServerAlterColumnModifierMixin:
         action's ``new_value``. ``not_null``, ``collate``, and ``sparse``
         are typed fields on ``SQLServerAlterColumn``.
         """
-        data_type = getattr(expr, "data_type", None) or expr.new_value
+        if isinstance(expr, SQLServerAlterColumn):
+            data_type = expr.data_type or expr.new_value
+            collate = expr.collate
+            not_null = expr.not_null
+            nullable = expr.nullable
+            sparse = expr.sparse
+        else:
+            data_type = expr.new_value
+            collate = None
+            not_null = False
+            nullable = False
+            sparse = False
         if data_type is None:
             raise ValueError("data type is required for ALTER COLUMN")
 
@@ -182,16 +203,13 @@ class SQLServerAlterColumnModifierMixin:
             type_sql,
         ]
 
-        collate = getattr(expr, "collate", None)
         if collate:
             parts.append(f"COLLATE {collate}")
 
-        not_null = getattr(expr, "not_null", False)
-        nullable = getattr(expr, "nullable", False)
         if not_null or nullable:
             parts.append("NOT NULL" if not_null else "NULL")
 
-        if getattr(expr, "sparse", False):
+        if sparse:
             if self.version < _SQL_SERVER_SPARSE_COLUMN_VERSION:  # type: ignore[attr-defined]
                 raise UnsupportedFeatureError(
                     self.name,
@@ -202,7 +220,7 @@ class SQLServerAlterColumnModifierMixin:
 
         return " ".join(parts), ()
 
-    def format_add_masked_action(self, expr: Any) -> Tuple[str, tuple]:
+    def format_add_masked_action(self, expr: SQLServerAlterColumn) -> Tuple[str, tuple]:
         """Format ALTER COLUMN ... ADD MASKED (dynamic data masking, 2016+).
 
         SQL Syntax:
@@ -218,7 +236,7 @@ class SQLServerAlterColumnModifierMixin:
                 suggestion="requires SQL Server 2016+.",
             )
 
-        function = getattr(expr, "masked_function", None) or expr.new_value
+        function = expr.masked_function or expr.new_value
         if function is None:
             raise ValueError("masked_function is required for ADD MASKED")
 
@@ -229,7 +247,7 @@ class SQLServerAlterColumnModifierMixin:
             (),
         )
 
-    def format_drop_masked_action(self, expr: Any) -> Tuple[str, tuple]:
+    def format_drop_masked_action(self, expr: SQLServerAlterColumn) -> Tuple[str, tuple]:
         """Format ALTER COLUMN ... DROP MASKED (dynamic data masking, 2016+).
 
         SQL Syntax:

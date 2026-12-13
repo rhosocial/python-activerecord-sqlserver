@@ -24,10 +24,14 @@ T-SQL's own mechanisms decide the spelling:
 
 from __future__ import annotations
 
+from dataclasses import asdict, is_dataclass
 from enum import Enum
 from typing import TYPE_CHECKING
 
-from ....expression.objects import Index, Sequence, Table
+from ....expression.bases import BaseExpression
+from ....expression.objects import Index, SchemaObject, Sequence, Table
+from ....expression.statements import ColumnDefinition
+from ....expression.types import DataType
 from ....suggestion import (
     AlterStep,
     AlterStepRole,
@@ -87,35 +91,26 @@ class SQLServerAlterTableSuggestionMixin:
                 return tuple(sorted((freeze(item) for item in value), key=repr))
             if isinstance(value, dict):
                 return tuple(sorted((str(key), freeze(item)) for key, item in value.items()))
-            identity = getattr(value, "identity", None)
-            if callable(identity):
+            if isinstance(value, (SchemaObject, DataType)):
                 try:
-                    return ("identity", type(value).__name__, freeze(identity()))
+                    return ("identity", type(value).__name__, freeze(value.identity()))
                 except Exception:  # pragma: no cover - partial identity node
                     pass
-            getter = getattr(value, "get_params", None)
-            if callable(getter):
+            if isinstance(value, BaseExpression):
                 try:
-                    return ("params", type(value).__name__, freeze(getter()))
+                    return ("params", type(value).__name__, freeze(value.get_params()))
                 except Exception:  # pragma: no cover - undeclared param
                     pass
-            state = getattr(value, "__dict__", None)
-            if isinstance(state, dict) and state:
-                return (
-                    type(value).__name__,
-                    tuple(sorted((str(key), freeze(item)) for key, item in state.items())),
-                )
-            slots = getattr(type(value), "__slots__", ())
-            if isinstance(slots, str):
-                slots = (slots,)
-            slot_state = tuple(
-                (name, freeze(getattr(value, name))) for name in slots if hasattr(value, name)
-            )
-            if slot_state:
-                return (type(value).__name__, tuple(sorted(slot_state)))
+            if is_dataclass(value) and not isinstance(value, type):
+                state = asdict(value)
+                if state:
+                    return (
+                        type(value).__name__,
+                        tuple(sorted((str(key), freeze(item)) for key, item in state.items())),
+                    )
             return ("repr", repr(value))
 
-        def nullability(declaration) -> str:
+        def nullability(declaration: ColumnDefinition) -> str:
             """The column's nullability spelling: ``"NULL"`` or ``"NOT NULL"``."""
             for constraint in declaration.constraints or ():
                 branch = constraint.branch
@@ -126,7 +121,7 @@ class SQLServerAlterTableSuggestionMixin:
                     return "NOT NULL"
             return "NULL"
 
-        def remainder(declaration) -> tuple:
+        def remainder(declaration: ColumnDefinition) -> tuple:
             """The declaration facts neither type nor nullability covers.
 
             ``comment`` is excluded because a column comment has its own change
@@ -137,27 +132,28 @@ class SQLServerAlterTableSuggestionMixin:
             identity/storage attributes -- must be unchanged, because
             ``ALTER COLUMN`` cannot respell any of them in place.
             """
+            from ..expression.column_types.column import SQLServerColumnDefinition
+
             constraints = tuple(
                 freeze(constraint)
-                for constraint in getattr(declaration, "constraints", ()) or ()
-                if type(getattr(constraint, "branch", None)).__name__
+                for constraint in declaration.constraints or ()
+                if type(constraint.branch).__name__
                 not in (
                     "ColumnNotNullConstraint",
                     "ColumnNullableConstraint",
                     "ColumnPrimaryKeyConstraint",
                 )
             )
+            sqlserver = declaration if isinstance(declaration, SQLServerColumnDefinition) else None
             return (
                 constraints,
-                freeze(getattr(declaration, "generated_expression", None)),
-                tuple(
-                    freeze(attribute) for attribute in getattr(declaration, "attributes", ()) or ()
-                ),
-                freeze(getattr(declaration, "sparse", None)),
-                freeze(getattr(declaration, "rowguidcol", None)),
+                freeze(declaration.generated_expression),
+                tuple(freeze(attribute) for attribute in declaration.attributes or ()),
+                freeze(sqlserver.sparse if sqlserver is not None else None),
+                freeze(sqlserver.rowguidcol if sqlserver is not None else None),
             )
 
-        def default_value(declaration):
+        def default_value(declaration: ColumnDefinition):
             """The default value a declaration states, or the local no-default sentinel."""
             for constraint in declaration.constraints or ():
                 branch = constraint.branch
@@ -173,8 +169,6 @@ class SQLServerAlterTableSuggestionMixin:
             cannot respell in place; the caller then refuses the whole request
             instead of emitting a partial chain.
             """
-            from ....expression.statements import ColumnDefinition
-
             if not isinstance(old, ColumnDefinition) or not isinstance(new, ColumnDefinition):
                 return (
                     "the ALTER column change does not carry a column declaration on " "both sides",

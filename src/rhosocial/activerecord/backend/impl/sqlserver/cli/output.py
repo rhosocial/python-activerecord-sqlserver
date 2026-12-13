@@ -1,11 +1,24 @@
 # src/rhosocial/activerecord/backend/impl/sqlserver/cli/output.py
 """Output provider factory and display helpers."""
 
+from typing import Any, Protocol, runtime_checkable
+
 from rhosocial.activerecord.backend.output import (
     JsonOutputProvider,
     CsvOutputProvider,
     TsvOutputProvider,
 )
+
+
+@runtime_checkable
+class ModelDumpable(Protocol):
+    """A value that serializes itself through ``model_dump``.
+
+    Pydantic models answer this, and so does any adapter that declares the
+    same method; the protocol is the declaration the CLI serializers check.
+    """
+
+    def model_dump(self, **kwargs: Any) -> Any: ...
 
 try:
     from rhosocial.activerecord.backend.output_rich import RichOutputProvider

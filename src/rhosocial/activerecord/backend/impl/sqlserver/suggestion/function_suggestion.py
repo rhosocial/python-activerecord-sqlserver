@@ -35,7 +35,7 @@ class SQLServerFunctionSuggestionMixin:
             if self._is_sqlserver_function_supported(func_name):
                 supported.add(func_name)
 
-        for func_name in getattr(sqlserver_functions, "__all__", []):
+        for func_name in sqlserver_functions.__all__:
             if func_name not in supported and self._is_sqlserver_function_supported(func_name):
                 supported.add(func_name)
 

@@ -228,7 +228,8 @@ class SQLServerIntrospectorMixin(SQLServerNodeBuilderMixin, IntrospectorMixin):
         return self.dialect
 
     def _get_version(self) -> tuple:
-        return getattr(self._backend, '_version', (15, 0, 0))
+        """The version in force, or the pre-2019 default when it is unknown."""
+        return self.dialect.version_or_none or (15, 0, 0)
 
     # ------------------------------------------------------------------
     # Backend-specific statement factories

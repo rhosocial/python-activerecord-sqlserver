@@ -21,7 +21,8 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from typing import Any, Callable, Dict, Iterable, List, TextIO
+from dataclasses import dataclass
+from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, TextIO
 
 from rhosocial.activerecord.backend.cli import partition as shared
 from rhosocial.activerecord.backend.expression.objects import Table
@@ -48,6 +49,32 @@ __all__ = [
     "handle",
     "run",
 ]
+
+@dataclass(frozen=True)
+class _OptionalArgs:
+    """Optional namespace fields; absent from the namespace means not given.
+
+    The shared parser owns most of the vocabulary, so a verb may or may not
+    carry these fields. Reading the namespace once into declared fields keeps
+    the later decisions off a dynamic bag.
+    """
+
+    schema: Optional[str] = None
+    catalog: Optional[str] = None
+    is_async: bool = False
+    subpartition: Optional[str] = None
+
+    @classmethod
+    def of(cls, args: argparse.Namespace) -> "_OptionalArgs":
+        """Map a parsed namespace onto the declared fields."""
+        values = vars(args)
+        return cls(
+            schema=values.get("schema"),
+            catalog=values.get("catalog"),
+            is_async=values.get("is_async", False),
+            subpartition=values.get("subpartition"),
+        )
+
 
 #: Plan fields whose value is a comma-separated list rather than one word.
 _LIST_FIELDS = frozenset({"boundaries", "filegroups"})
@@ -105,11 +132,12 @@ class SQLServerPartitionCliAdapter:
 
     def resolve_table(self, backend: Any, args: argparse.Namespace) -> Table:
         """Resolve ``--table``/``--schema``/``--catalog`` to an expression Table."""
+        optional = _OptionalArgs.of(args)
         return Table(
             backend.dialect,
             args.table,
-            schema_name=getattr(args, "schema", None),
-            catalog_name=getattr(args, "catalog", None),
+            schema_name=optional.schema,
+            catalog_name=optional.catalog,
         )
 
     def make_definition(self, dialect: Any, text: str) -> Any:
@@ -449,10 +477,11 @@ def _run_extra(args: argparse.Namespace, out: TextIO) -> int:
 
 def run(args: argparse.Namespace, out: TextIO = sys.stdout) -> int:
     """Handle one ``partition`` invocation and return its exit code."""
-    if getattr(args, "is_async", False):
+    optional = _OptionalArgs.of(args)
+    if optional.is_async:
         print("partition does not support --async", file=out)
         return shared.EXIT_USAGE
-    if getattr(args, "subpartition", None):
+    if optional.subpartition:
         print(
             "SQL Server has no subpartitioning; --subpartition is not supported",
             file=out,

@@ -10,6 +10,7 @@ the ``format_pivot`` / ``format_unpivot`` formatters used by
 from typing import Tuple, TYPE_CHECKING
 
 from rhosocial.activerecord.backend.dialect.mixins.pivot import PivotMixin
+from rhosocial.activerecord.backend.expression.bases import ToSQLProtocol
 
 if TYPE_CHECKING:
     from ..expression.operators.pivot import (
@@ -45,7 +46,7 @@ class SQLServerPivotMixin(PivotMixin):
         SQL Server's PIVOT values name columns (identifiers), not data literals,
         so a bare value is quoted as an identifier rather than as a string.
         """
-        if hasattr(expr, "to_sql"):
+        if isinstance(expr, ToSQLProtocol):
             sql, params = expr.to_sql()
             return sql, tuple(params)
         return self.format_identifier(str(expr)), ()  # type: ignore[attr-defined]

@@ -120,7 +120,7 @@ def _version_tuple(text: str) -> Tuple[int, ...]:
 
 def _offline_dialect(args: argparse.Namespace) -> SQLServerDialect:
     """The dialect to describe when no server is involved."""
-    requested = getattr(args, "version", None)
+    requested = args.version
     version = _version_tuple(requested) if requested else DEFAULT_VERSION
     return SQLServerDialect(version=version)
 
@@ -176,9 +176,7 @@ class SQLServerInfoCliAdapter:
             logger.warning("Could not resolve the connection configuration: %s", error)
             config = None
 
-        wants_connection = bool(
-            getattr(args, "named_connection", None) or getattr(args, "database", None)
-        )
+        wants_connection = bool(args.named_connection or args.database)
         if wants_connection and config is not None:
             try:
                 backend = SQLServerBackend(connection_config=config)

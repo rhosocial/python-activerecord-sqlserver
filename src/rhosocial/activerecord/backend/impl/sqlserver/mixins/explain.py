@@ -9,12 +9,15 @@ which of those *settings* this dialect can drive, not a format vocabulary the
 engine accepts on a statement.
 """
 
-from typing import Any, Callable, Optional, Tuple, TYPE_CHECKING
+from typing import Callable, Optional, Tuple, TYPE_CHECKING
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 
 if TYPE_CHECKING:  # pragma: no cover
-    from rhosocial.activerecord.backend.expression.statements import ExplainStatement
+    from rhosocial.activerecord.backend.expression.statements import (
+        ExplainOptions,
+        ExplainStatement,
+    )
 
 
 class SQLServerExplainMixin:
@@ -86,44 +89,40 @@ class SQLServerExplainMixin:
             "TRADITIONAL": self.supports_explain_format_traditional,
         }.get(format_name)
 
-    def _reject_unsupported_options(self, options: Any) -> None:
+    def _reject_unsupported_options(self, options: "ExplainOptions") -> None:
         """Raise when an option is requested that no T-SQL setting can honour.
 
         SQL Server drives plans through ``SET`` settings rather than EXPLAIN
         options, so an option this dialect cannot map must fail here instead of
         being silently dropped from the rendered batch.
         """
-        if not getattr(options, "costs", True) and not self.supports_explain_costs():
+        if not options.costs and not self.supports_explain_costs():
             raise UnsupportedFeatureError(
                 self.name,
                 "EXPLAIN COSTS OFF",
                 "SQL Server always includes cost estimates in a showplan.",
             )
-        if getattr(options, "buffers", False) and not self.supports_explain_buffers():
+        if options.buffers and not self.supports_explain_buffers():
             raise UnsupportedFeatureError(
                 self.name,
                 "EXPLAIN BUFFERS",
                 "SQL Server reports I/O with SET STATISTICS IO, not an EXPLAIN option.",
             )
-        if (
-            getattr(options, "timing", False)
-            and getattr(options, "analyze", False)
-            and not self.supports_explain_timing()
-        ):
+        if options.timing and options.analyze and not self.supports_explain_timing():
             raise UnsupportedFeatureError(
                 self.name,
                 "EXPLAIN TIMING",
                 "SQL Server reports timing with SET STATISTICS TIME, not an EXPLAIN option.",
             )
-        if getattr(options, "verbose", False) and not self.supports_explain_verbose():
+        if options.verbose and not self.supports_explain_verbose():
             raise UnsupportedFeatureError(
                 self.name,
                 "EXPLAIN VERBOSE",
                 "Use SET SHOWPLAN_ALL for the detailed plan instead.",
             )
-        if getattr(options, "settings", False) and not self.supports_explain_settings():
+        if options.settings and not self.supports_explain_settings():
             raise UnsupportedFeatureError(self.name, "EXPLAIN SETTINGS")
-        if getattr(options, "wal", False) and not self.supports_explain_wal():
+        if options.wal and not self.supports_explain_wal():
             raise UnsupportedFeatureError(self.name, "EXPLAIN WAL")
 
     def format_explain_statement(self, expr: "ExplainStatement") -> Tuple[str, tuple]:
@@ -146,7 +145,7 @@ class SQLServerExplainMixin:
             return f"SET SHOWPLAN_TEXT ON; {statement_sql}", statement_params
 
         analyze = bool(options.analyze) or (
-            getattr(getattr(options, "type", None), "name", None) == "ANALYZE"
+            options.type is not None and options.type.name == "ANALYZE"
         )
         if analyze and not self.supports_explain_analyze():
             raise UnsupportedFeatureError(self.name, "EXPLAIN ANALYZE")

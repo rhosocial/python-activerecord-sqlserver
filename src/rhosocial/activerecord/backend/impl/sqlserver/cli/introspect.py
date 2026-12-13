@@ -43,14 +43,15 @@ where a real implementation can reuse them.
 import argparse
 import asyncio
 import sys
-from dataclasses import asdict, is_dataclass
+from dataclasses import asdict, dataclass, is_dataclass
 from enum import Enum
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from rhosocial.activerecord.backend.errors import ConnectionError, QueryError
 from rhosocial.activerecord.backend.impl.sqlserver.backend import SQLServerBackend
+from rhosocial.activerecord.backend.introspection import PartitionState
 from .connection import add_connection_args, resolve_connection_config_from_args
-from .output import OUTPUT_CHOICES, create_provider
+from .output import ModelDumpable, OUTPUT_CHOICES, create_provider
 
 #: CLI type -> the dialect support switch that answers for it.
 #:
@@ -60,22 +61,22 @@ from .output import OUTPUT_CHOICES, create_provider
 #: when handled rather than run and answered with an empty list -- "this
 #: server cannot answer that" and "this database holds none" are different
 #: answers.
-_TYPE_CAPABILITIES = {
-    "tables": "supports_table_introspection",
-    "views": "supports_view_introspection",
-    "columns": "supports_column_introspection",
-    "indexes": "supports_index_introspection",
-    "foreign-keys": "supports_foreign_key_introspection",
-    "extended-properties": "supports_extended_property_introspection",
-    "triggers": "supports_trigger_introspection",
-    "database": "supports_database_info",
-    "procedures": "supports_procedure_introspection",
-    "functions": "supports_function_introspection",
-    "sequences": "supports_sequence_introspection",
-    "schemas": "supports_schema_introspection",
-    "partitions": "supports_partition_metadata_introspection",
-    "types": "supports_type_introspection",
-    "constraints": "supports_constraint_introspection",
+_TYPE_CAPABILITIES: Dict[str, Callable[[Any], bool]] = {
+    "tables": lambda dialect: dialect.supports_table_introspection(),
+    "views": lambda dialect: dialect.supports_view_introspection(),
+    "columns": lambda dialect: dialect.supports_column_introspection(),
+    "indexes": lambda dialect: dialect.supports_index_introspection(),
+    "foreign-keys": lambda dialect: dialect.supports_foreign_key_introspection(),
+    "extended-properties": lambda dialect: dialect.supports_extended_property_introspection(),
+    "triggers": lambda dialect: dialect.supports_trigger_introspection(),
+    "database": lambda dialect: dialect.supports_database_info(),
+    "procedures": lambda dialect: dialect.supports_procedure_introspection(),
+    "functions": lambda dialect: dialect.supports_function_introspection(),
+    "sequences": lambda dialect: dialect.supports_sequence_introspection(),
+    "schemas": lambda dialect: dialect.supports_schema_introspection(),
+    "partitions": lambda dialect: dialect.supports_partition_metadata_introspection(),
+    "types": lambda dialect: dialect.supports_type_introspection(),
+    "constraints": lambda dialect: dialect.supports_constraint_introspection(),
     # The eight of the nine families shared with the MySQL and PostgreSQL
     # CLIs that this engine answers. Each names the probe that answers for it
     # here, which is not automatically the same answer it gives there: the
@@ -85,14 +86,14 @@ _TYPE_CAPABILITIES = {
     # per-table usage counters, is offered and refused by the engine's own
     # answer; ``ddl`` is not offered at all because the capability is
     # permanently false.
-    "unused-indexes": "supports_unused_indexes_detection",
-    "table-stats": "supports_table_stats",
-    "runtime": "supports_runtime_stats",
-    "index-stats": "supports_index_stats",
-    "dependencies": "supports_object_dependencies",
-    "column-profiles": "supports_column_data_profile",
-    "value-samples": "supports_column_value_sample",
-    "join-coverage": "supports_join_coverage",
+    "unused-indexes": lambda dialect: dialect.supports_unused_indexes_detection(),
+    "table-stats": lambda dialect: dialect.supports_table_stats(),
+    "runtime": lambda dialect: dialect.supports_runtime_stats(),
+    "index-stats": lambda dialect: dialect.supports_index_stats(),
+    "dependencies": lambda dialect: dialect.supports_object_dependencies(),
+    "column-profiles": lambda dialect: dialect.supports_column_data_profile(),
+    "value-samples": lambda dialect: dialect.supports_column_value_sample(),
+    "join-coverage": lambda dialect: dialect.supports_join_coverage(),
 }
 
 INTROSPECT_TYPES = list(_TYPE_CAPABILITIES)
@@ -170,6 +171,48 @@ _TYPE_OPTION_FLAGS = {
     attribute: flag
     for options in _TYPE_OPTIONS.values()
     for attribute, flag, _required in options
+}
+
+@dataclass(frozen=True)
+class _OptionalFlags:
+    """The type-dependent flags a request may carry.
+
+    ``argparse.Namespace`` is a dynamic bag, and the handlers are also driven
+    with hand-built namespaces that carry only the flags under test. Reading
+    the bag once into this dataclass keeps every later decision on declared
+    fields: a flag absent from the namespace is "not given".
+    """
+
+    column: Optional[str] = None
+    limit: Optional[int] = None
+    left_table: Optional[str] = None
+    left_column: Optional[str] = None
+    right_table: Optional[str] = None
+    right_column: Optional[str] = None
+
+    @classmethod
+    def of(cls, args: argparse.Namespace) -> "_OptionalFlags":
+        """Map a parsed namespace onto the declared flags."""
+        values = vars(args)
+        return cls(
+            column=values.get("column"),
+            limit=values.get("limit"),
+            left_table=values.get("left_table"),
+            left_column=values.get("left_column"),
+            right_table=values.get("right_table"),
+            right_column=values.get("right_column"),
+        )
+
+
+#: How each type-dependent option is read from the declared flags. The table
+#: is closed: every option the CLI declares has a reader naming its field.
+_OPTION_READERS: Dict[str, Callable[[_OptionalFlags], Any]] = {
+    "column": lambda flags: flags.column,
+    "limit": lambda flags: flags.limit,
+    "left_table": lambda flags: flags.left_table,
+    "left_column": lambda flags: flags.left_column,
+    "right_table": lambda flags: flags.right_table,
+    "right_column": lambda flags: flags.right_column,
 }
 
 #: Titles for the one-result types. The table-scoped types build their title
@@ -398,17 +441,18 @@ def _validate_options(args) -> None:
 
     A missing required option is an incomplete invocation (exit 1); an option
     the type has no use for is a request this command declines (exit 2), like
-    a NAME it cannot use. Reading the flags with ``getattr`` keeps the
-    hand-built namespaces the offline tests use working: an absent attribute
-    is "not given", not an error.
+    a NAME it cannot use. Each option is read through ``_OPTION_READERS``,
+    which names the namespace field it reads: the invocation's fields are
+    declared, never resolved from a spelling.
     """
     options = _TYPE_OPTIONS.get(args.type, ())
     accepted = {attribute for attribute, _flag, _required in options}
+    flags = _OptionalFlags.of(args)
 
     missing = [
         flag
         for attribute, flag, required in options
-        if required and not getattr(args, attribute, None)
+        if required and not _OPTION_READERS[attribute](flags)
     ]
     if missing:
         print(
@@ -421,7 +465,7 @@ def _validate_options(args) -> None:
     for attribute, flag in _TYPE_OPTION_FLAGS.items():
         if attribute in accepted:
             continue
-        if getattr(args, attribute, None) not in (None, ""):
+        if _OPTION_READERS[attribute](flags) not in (None, ""):
             print(
                 f"Error: '{args.type}' introspection takes no {flag}",
                 file=sys.stderr,
@@ -438,7 +482,7 @@ def _value_sample_arguments(args) -> Dict[str, int]:
     number the signature already owns -- and a place no test could keep in
     step with it.
     """
-    limit = getattr(args, "limit", None)
+    limit = args.limit
     return {} if limit is None else {"limit": limit}
 
 
@@ -449,16 +493,10 @@ def _require_capability(backend, kind: str) -> None:
     server in front of us rather than for the newest release this backend
     knows.
     """
-    switch = _TYPE_CAPABILITIES.get(kind)
-    if switch is None:
+    probe = _TYPE_CAPABILITIES.get(kind)
+    if probe is None:
         return
-    dialect = getattr(backend, "dialect", None)
-    if dialect is None:
-        # A stub standing in for the backend (the offline CLI tests) has no
-        # dialect to ask; a real one always does.
-        return
-    supported = getattr(dialect, switch, None)
-    if supported is None or supported():
+    if probe(backend.dialect):
         return
     print(
         f"Error: {kind} introspection is not supported by this server",
@@ -471,7 +509,7 @@ def handle(args):
     """Handle the introspect subcommand."""
     provider = create_provider(args.output, ascii_borders=args.rich_ascii)
 
-    named_conn = getattr(args, "named_connection", None)
+    named_conn = args.named_connection
     if not named_conn and not args.database:
         print("Error: --database is required for introspection", file=sys.stderr)
         sys.exit(1)
@@ -614,7 +652,7 @@ def _steps(args) -> List[Tuple[str, Dict[str, Any]]]:
             {"table_name": _name_of(args, kind), "schema": None},
         )]
     if kind == "value-samples":
-        if not getattr(args, "column", None):
+        if not args.column:
             print(
                 "Error: --column is required for 'value-samples' introspection",
                 file=sys.stderr,
@@ -630,10 +668,11 @@ def _steps(args) -> List[Tuple[str, Dict[str, Any]]]:
             },
         )]
     if kind == "join-coverage":
+        flags = _OptionalFlags.of(args)
         missing = [
             flag
             for attribute, flag, required in _TYPE_OPTIONS["join-coverage"]
-            if required and not getattr(args, attribute, None)
+            if required and not _OPTION_READERS[attribute](flags)
         ]
         if missing:
             print(
@@ -659,6 +698,38 @@ def _steps(args) -> List[Tuple[str, Dict[str, Any]]]:
         method,
         {"table_name": _name_of(args, kind), "schema": None},
     )]
+
+
+#: How a step's method name is called on an introspector. The table is the
+#: declaration: ``_steps`` names a key here, and the key resolves to one typed
+#: call -- the method is never looked up by spelling on the object.
+_INTROSPECTOR_CALLS: Dict[str, Callable[[Any, Dict[str, Any]], Any]] = {
+    "get_database_info": lambda introspector, kwargs: introspector.get_database_info(**kwargs),
+    "list_tables": lambda introspector, kwargs: introspector.list_tables(**kwargs),
+    "get_view_info": lambda introspector, kwargs: introspector.get_view_info(**kwargs),
+    "list_views": lambda introspector, kwargs: introspector.list_views(**kwargs),
+    "list_triggers": lambda introspector, kwargs: introspector.list_triggers(**kwargs),
+    "list_procedures": lambda introspector, kwargs: introspector.list_procedures(**kwargs),
+    "list_functions": lambda introspector, kwargs: introspector.list_functions(**kwargs),
+    "list_sequences": lambda introspector, kwargs: introspector.list_sequences(**kwargs),
+    "list_schema_infos": lambda introspector, kwargs: introspector.list_schema_infos(**kwargs),
+    "get_partition_state": lambda introspector, kwargs: introspector.get_partition_state(**kwargs),
+    "get_type_info": lambda introspector, kwargs: introspector.get_type_info(**kwargs),
+    "list_types": lambda introspector, kwargs: introspector.list_types(**kwargs),
+    "list_constraints": lambda introspector, kwargs: introspector.list_constraints(**kwargs),
+    "list_unused_indexes": lambda introspector, kwargs: introspector.list_unused_indexes(**kwargs),
+    "list_table_usage_stats": lambda introspector, kwargs: introspector.list_table_usage_stats(**kwargs),
+    "list_runtime_metrics": lambda introspector, kwargs: introspector.list_runtime_metrics(**kwargs),
+    "list_index_usage_stats": lambda introspector, kwargs: introspector.list_index_usage_stats(**kwargs),
+    "list_object_dependencies": lambda introspector, kwargs: introspector.list_object_dependencies(**kwargs),
+    "list_column_data_profiles": lambda introspector, kwargs: introspector.list_column_data_profiles(**kwargs),
+    "sample_column_values": lambda introspector, kwargs: introspector.sample_column_values(**kwargs),
+    "estimate_join_coverage": lambda introspector, kwargs: introspector.estimate_join_coverage(**kwargs),
+    "list_columns": lambda introspector, kwargs: introspector.list_columns(**kwargs),
+    "list_indexes": lambda introspector, kwargs: introspector.list_indexes(**kwargs),
+    "list_foreign_keys": lambda introspector, kwargs: introspector.list_foreign_keys(**kwargs),
+    "list_extended_properties": lambda introspector, kwargs: introspector.list_extended_properties(**kwargs),
+}
 
 
 def _title_for(method: str, kwargs: Dict[str, Any]) -> str:
@@ -728,7 +799,7 @@ def _missing_from(
     not there. The name is likewise checked by the caller.
     """
     if method == "get_partition_state":
-        if getattr(value, "scheme", None) is not None:
+        if isinstance(value, PartitionState) and value.scheme is not None:
             return None
     elif value or method not in _NAMED_TYPES:
         return None
@@ -863,7 +934,7 @@ def _serialize_for_output(obj: Any) -> Any:
     """Serialize object for JSON output, handling non-serializable types."""
     if obj is None:
         return None
-    if hasattr(obj, 'model_dump'):
+    if isinstance(obj, ModelDumpable):
         try:
             result = obj.model_dump(mode='json')
             return _serialize_for_output(result)
@@ -904,7 +975,7 @@ def _handle_introspect_sync(args, backend: SQLServerBackend, provider):
         introspector = backend.introspector
         sections: List[Tuple[str, Any]] = []
         for method, kwargs in _steps(args):
-            value = getattr(introspector, method)(**kwargs)
+            value = _INTROSPECTOR_CALLS[method](introspector, kwargs)
             _require_found(introspector, method, kwargs, value)
             _require_measured(method, kwargs, value)
             if method == "list_column_data_profiles":
@@ -939,7 +1010,7 @@ async def _handle_introspect_async(args, backend, provider):
         introspector = backend.introspector
         sections: List[Tuple[str, Any]] = []
         for method, kwargs in _steps(args):
-            value = await getattr(introspector, method)(**kwargs)
+            value = await _INTROSPECTOR_CALLS[method](introspector, kwargs)
             await _require_found_async(introspector, method, kwargs, value)
             _require_measured(method, kwargs, value)
             if method == "list_column_data_profiles":

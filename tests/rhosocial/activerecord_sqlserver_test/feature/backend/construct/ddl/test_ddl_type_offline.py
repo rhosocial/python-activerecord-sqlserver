@@ -36,6 +36,9 @@ from rhosocial.activerecord.backend.expression.statements.ddl_type import (
 )
 from rhosocial.activerecord.backend.impl.dummy.expression import _DummyTypeAlterAction
 from rhosocial.activerecord.backend.impl.sqlserver.dialect import SQLServerDialect
+from rhosocial.activerecord.backend.impl.sqlserver.expression.column_types.column import (
+    SQLServerColumnDefinition,
+)
 from rhosocial.activerecord.backend.impl.sqlserver.expression.statements.ddl.type import (
     SQLServerAliasTypeDefinition,
     SQLServerClrTypeDefinition,
@@ -236,8 +239,9 @@ class TestTableTypeColumnValidation:
     @pytest.mark.parametrize("attribute", ["sparse", "rowguidcol"])
     def test_storage_attributes_are_rejected(self, attribute):
         d = dialect()
-        column = ColumnDefinition(d, "id", core_types.IntegerType(d))
-        setattr(column, attribute, True)
+        column = SQLServerColumnDefinition(
+            d, "id", core_types.IntegerType(d), **{attribute: True}
+        )
         with pytest.raises(UnsupportedFeatureError, match="storage attribute"):
             d._format_table_type_column(column, memory_optimized=False)
 

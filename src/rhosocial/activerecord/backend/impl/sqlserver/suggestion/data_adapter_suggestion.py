@@ -8,6 +8,7 @@ cached on the backend, and each call returns a fresh copy of it.
 """
 
 import logging
+from typing import Any, Dict, Optional
 
 from rhosocial.activerecord.backend.adapters.portable import PORTABLE_TYPE_MAPPINGS
 from rhosocial.activerecord.backend.base.type_adaption import (
@@ -20,6 +21,10 @@ from rhosocial.activerecord.backend.suggestion.definitions import (
 
 class SQLServerDataAdapterSuggestionMixin:
     """Provides SQL Server's type-adapter suggestions."""
+
+    #: The merged table, cached across calls; the concrete backend starts it
+    #: empty and this mixin fills it on the first suggestion.
+    _default_suggestions_cache: Optional[Dict[Any, Any]] = None
 
     def suggest_data_adapters(self) -> DataAdapterSuggestion:
         """Provide SQL Server's type-adapter suggestions.
@@ -37,7 +42,7 @@ class SQLServerDataAdapterSuggestionMixin:
         canonical text for ``IPAddress`` -- so each one is merged with a plain
         ``str`` target.  A fresh copy of the table is returned per call.
         """
-        if getattr(self, '_default_suggestions_cache', None) is not None:
+        if self._default_suggestions_cache is not None:
             return DataAdapterSuggestion(table=dict(self._default_suggestions_cache))
 
         from datetime import date, datetime, time

@@ -12,7 +12,7 @@ from typing import Any
 from rhosocial.activerecord.backend.impl.sqlserver.backend import SQLServerBackend
 from rhosocial.activerecord.backend.errors import ConnectionError, QueryError
 from .connection import add_connection_args, resolve_connection_config_from_args
-from .output import OUTPUT_CHOICES, create_provider, RICH_AVAILABLE
+from .output import ModelDumpable, OUTPUT_CHOICES, create_provider, RICH_AVAILABLE
 
 STATUS_TYPES = ["all", "config", "performance", "connections", "storage", "databases", "users"]
 
@@ -72,7 +72,7 @@ def handle(args):
     """Handle the status subcommand."""
     provider = create_provider(args.output, ascii_borders=args.rich_ascii)
 
-    named_conn = getattr(args, "named_connection", None)
+    named_conn = args.named_connection
     if not named_conn and not args.database:
         print("Error: --database is required for status", file=sys.stderr)
         sys.exit(1)
@@ -92,7 +92,7 @@ def _serialize_for_output(obj: Any) -> Any:
     """Serialize object for JSON output."""
     if obj is None:
         return None
-    if hasattr(obj, 'model_dump'):
+    if isinstance(obj, ModelDumpable):
         try:
             return _serialize_for_output(obj.model_dump(mode='json'))
         except TypeError:
@@ -242,7 +242,7 @@ def _display_status_rich(status: Any, verbose: int = 0):
     console.print(f"[bold]Version:[/bold] {status.server_version}")
     console.print(f"[bold]Vendor:[/bold] {status.server_vendor}")
 
-    if hasattr(status, 'session') and status.session:
+    if status.session:
         session = status.session
         console.print()
         console.print("[bold green]Session[/bold green]")
@@ -251,7 +251,7 @@ def _display_status_rich(status: Any, verbose: int = 0):
         if session.database:
             console.print(f"  [bold]Database:[/bold] {session.database}")
 
-    if hasattr(status, 'connections') and status.connections:
+    if status.connections:
         conn = status.connections
         if conn.active_count is not None:
             console.print(f"[bold]Active Connections:[/bold] {conn.active_count}")

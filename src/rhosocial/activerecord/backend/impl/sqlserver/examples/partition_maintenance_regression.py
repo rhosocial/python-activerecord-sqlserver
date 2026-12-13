@@ -28,7 +28,8 @@ import os
 import sys
 from dataclasses import dataclass, field
 from datetime import date
-from typing import Any, Iterable, List, Optional, Sequence, Tuple
+from enum import Enum
+from typing import Any, Callable, Iterable, List, Optional, Sequence, Tuple
 
 from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.expression.statements import IndexDefinition
@@ -42,6 +43,7 @@ from rhosocial.activerecord.backend.suggestion import (
     CreateTableRequest,
     DropTableProperty,
     DropTableRequest,
+    DropTableSuggestion,
     GeneratedKeyPreference,
     GeneratedKeyRequest,
     IndexShape,
@@ -65,20 +67,24 @@ SCHEMA = os.getenv("SQLSERVER_SCHEMA", "dbo")
 
 STRATEGY = PartitionStrategy.RANGE
 
-#: operation -> (suggestion protocol method, capability probe).
-OPERATIONS: Tuple[Tuple[str, str, Optional[str]], ...] = (
-    ("build", "suggest_partition_build", None),
-    ("add", "suggest_partition_add", "supports_add_partition"),
-    ("split", "suggest_partition_split", "supports_split_partition"),
-    ("merge", "suggest_partition_merge", "supports_merge_partition"),
-    ("retention", "suggest_partition_retention", None),
-    ("drop", "suggest_partition_drop", "supports_drop_partition"),
+#: operation -> (suggestion protocol method, capability probe). Each entry
+#: names the declared dialect member it reads, so the walkthrough never
+#: resolves a spelling on the dialect.
+OPERATIONS: Tuple[
+    Tuple[str, Callable[[Any], Any], Optional[Callable[[Any], Any]]], ...
+] = (
+    ("build", lambda dialect: dialect.suggest_partition_build, None),
+    ("add", lambda dialect: dialect.suggest_partition_add, lambda dialect: dialect.supports_add_partition),
+    ("split", lambda dialect: dialect.suggest_partition_split, lambda dialect: dialect.supports_split_partition),
+    ("merge", lambda dialect: dialect.suggest_partition_merge, lambda dialect: dialect.supports_merge_partition),
+    ("retention", lambda dialect: dialect.suggest_partition_retention, None),
+    ("drop", lambda dialect: dialect.suggest_partition_drop, lambda dialect: dialect.supports_drop_partition),
     (
         "remove_partitioning",
-        "suggest_partition_remove_partitioning",
-        "supports_remove_partitioning",
+        lambda dialect: dialect.suggest_partition_remove_partitioning,
+        lambda dialect: dialect.supports_remove_partitioning,
     ),
-    ("table_drop", "suggest_partition_table_drop", None),
+    ("table_drop", lambda dialect: dialect.suggest_partition_table_drop, None),
 )
 
 #: Scratch DDL, kept as readable SQL because it is the fixture, not the subject.
@@ -103,10 +109,15 @@ class Step:
     """One operation asked against the live scratch table."""
 
     operation: str
-    method: str
-    probe: Optional[str]
+    method: Callable[[Any], Any]
+    probe: Optional[Callable[[], bool]]
     request: Any
     executable: bool = True
+
+    @property
+    def method_name(self) -> str:
+        """The declared name of the suggestion method this step calls."""
+        return self.method.__name__
 
 
 @dataclass
@@ -186,8 +197,8 @@ def _steps(dialect, table: Table, names: Sequence[str]) -> List[Step]:
     return [
         Step(
             operation=operation,
-            method=method,
-            probe=probe,
+            method=method(dialect),
+            probe=probe(dialect) if probe is not None else None,
             request=requests[operation],
             executable=operation != "build",
         )
@@ -198,7 +209,7 @@ def _steps(dialect, table: Table, names: Sequence[str]) -> List[Step]:
 def _print_answer(step: Step, answer: Any) -> str:
     """Print one decision and return the state word for the summary."""
     state = answer.state.value
-    print(f"\n[{step.operation}] {step.method} -> {answer.status.value} / {state}")
+    print(f"\n[{step.operation}] {step.method_name} -> {answer.status.value} / {state}")
     if answer.operations:
         for operation in answer.operations:
             sql, params = operation.to_sql()
@@ -229,16 +240,11 @@ def _apply(backend, step: Step, answer: Any, summary: Summary) -> None:
 def _run(backend, dialect, steps: Iterable[Step], apply: bool) -> Summary:
     summary = Summary()
     for step in steps:
-        method = getattr(dialect, step.method, None)
-        if method is None:
-            summary.unimplemented += 1
-            print(f"\n[{step.operation}] {step.method} -> structurally absent")
-            continue
+        method = step.method
         capable = True
         if step.probe is not None:
-            probe = getattr(dialect, step.probe, None)
-            capable = bool(probe()) if probe is not None else False
-            print(f"\n[{step.operation}] probe {step.probe} -> {capable}")
+            capable = bool(step.probe())
+            print(f"\n[{step.operation}] probe {step.probe.__name__} -> {capable}")
         answer = method(step.request)
         state = _print_answer(step, answer)
         if state == SuggestionValueState.VALUED.value:
@@ -290,7 +296,10 @@ def _print_table_plan(label: str, answer: Any) -> None:
         mark = "honoured" if report.honoured else "refused"
         reason = f" -- {report.reason}" if report.reason else ""
         print(f"    property {report.name.value}: {mark}{reason}")
-    alternatives = ", ".join(str(getattr(item, "value", item)) for item in answer.alternatives)
+    alternatives = ", ".join(
+        str(item.value) if isinstance(item, Enum) else str(item)
+        for item in answer.alternatives
+    )
     if alternatives:
         print(f"    alternatives: {alternatives}")
     if answer.reason:
@@ -322,9 +331,9 @@ def _print_generated_key(answer: Any, prelude_note: str) -> None:
     )
 
 
-def _print_sequence_dispositions(answer: Any) -> None:
+def _print_sequence_dispositions(answer: DropTableSuggestion) -> None:
     """Print what happens to each named sequence when the table is dropped."""
-    dispositions = getattr(answer, "sequence_dispositions", ())
+    dispositions = answer.sequence_dispositions
     if not dispositions:
         print("    sequence dispositions: <none>")
         return
@@ -510,7 +519,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     backend.introspect_and_adapt()
     dialect = backend.dialect
     print(f"connected: {config.host}:{config.port} database={config.database}")
-    print(f"dialect: {dialect.name} version={getattr(dialect, 'version', None)}")
+    print(f"dialect: {dialect.name} version={dialect.version_or_none}")
     print(f"mode: {'apply' if args.apply else 'dry run'}")
     print(f"table partitioning: {dialect.supports_table_partitioning()}")
 

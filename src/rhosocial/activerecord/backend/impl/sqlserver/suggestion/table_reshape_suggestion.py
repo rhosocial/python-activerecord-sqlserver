@@ -28,7 +28,7 @@ from collections.abc import Mapping
 from typing import Any, List
 
 from ....expression import BaseExpression
-from ....expression.objects import Table
+from ....expression.objects import SchemaObject, Table
 from ....expression.operators import RawSQL
 from ....expression.statements import (
     ColumnPrimaryKeyConstraint,
@@ -62,6 +62,11 @@ from ..expression.query_parts.partition import SQLServerSwitchPartitionExpressio
 from ..expression.statements.rename import SQLServerRenameObjectStatement
 
 __all__ = ["SQLServerTableReshapeSuggestionMixin"]
+
+
+def _schema_of(value: Any) -> str:
+    """The schema a declared table reference carries, or SQL Server's default."""
+    return (value.schema_name if isinstance(value, SchemaObject) else None) or "dbo"
 
 
 class SQLServerTableReshapeSuggestionMixin:
@@ -130,7 +135,7 @@ class SQLServerTableReshapeSuggestionMixin:
             )
 
         table = request.table
-        schema = getattr(table, "schema_name", None) or "dbo"
+        schema = _schema_of(table)
         if final_name != table.name and table.name in (request.staging_name, request.backup_name):
             return TableSwapSuggestion(
                 status=SuggestionAnswerStatus.REFUSED,
@@ -249,10 +254,15 @@ class SQLServerTableReshapeSuggestionMixin:
                 if target_partition is None:
                     target_partition = request.target_partition.get("partition")
             else:
-                source_partition = getattr(request.target_partition, "source_partition", None)
-                target_partition = getattr(request.target_partition, "target_partition", None)
+                params = (
+                    request.target_partition.get_params()
+                    if isinstance(request.target_partition, BaseExpression)
+                    else {}
+                )
+                source_partition = params.get("source_partition")
+                target_partition = params.get("target_partition")
                 if target_partition is None:
-                    target_partition = getattr(request.target_partition, "partition", None)
+                    target_partition = params.get("partition")
             for label, value in (
                 ("source_partition", source_partition),
                 ("target_partition", target_partition),
@@ -285,8 +295,8 @@ class SQLServerTableReshapeSuggestionMixin:
                 request.target.name,
                 source_partition=source_partition,
                 target_partition=target_partition,
-                schema=getattr(request.source, "schema_name", None) or "dbo",
-                target_schema=getattr(request.target, "schema_name", None) or "dbo",
+                schema=_schema_of(request.source),
+                target_schema=_schema_of(request.target),
             )
             return DataCopySuggestion(
                 status=SuggestionAnswerStatus.SATISFIED,
@@ -319,7 +329,7 @@ class SQLServerTableReshapeSuggestionMixin:
         post_copy_statements = ()
         identity_policy = IdentityPolicy.RESET
         if request.preserve_identity:
-            schema = getattr(request.target, "schema_name", None) or "dbo"
+            schema = _schema_of(request.target)
             target_sql = Table(self, request.target.name, schema_name=schema).to_sql()[0]
             copy_statements = (RawSQL(self, f"SET IDENTITY_INSERT {target_sql} ON"),)
             post_copy_statements = (RawSQL(self, f"SET IDENTITY_INSERT {target_sql} OFF"),)
@@ -492,9 +502,9 @@ class SQLServerTableReshapeSuggestionMixin:
                     property_reports=suggestion_property_reports(requested, ()),
                 )
         if request.mode is not ReshapeMode.MERGE:
-            source_schema = getattr(request.sources[0], "schema_name", None) or "dbo"
+            source_schema = _schema_of(request.sources[0])
             for target in request.targets:
-                if (getattr(target, "schema_name", None) or "dbo") != source_schema:
+                if _schema_of(target) != source_schema:
                     return TableReshapeSuggestion(
                         status=SuggestionAnswerStatus.REFUSED,
                         state=SuggestionValueState.ABSENT,
@@ -531,20 +541,20 @@ class SQLServerTableReshapeSuggestionMixin:
             key: tuple = ()
             has_identity = False
             for column in declaration.columns:
-                for constraint in getattr(column, "constraints", ()) or ():
-                    if isinstance(getattr(constraint, "branch", None), ColumnPrimaryKeyConstraint):
+                for constraint in column.constraints or ():
+                    if isinstance(constraint.branch, ColumnPrimaryKeyConstraint):
                         key = (column.name,)
                         break
                 if key:
                     break
             if not key:
                 for constraint in declaration.table_constraints:
-                    branch = getattr(constraint, "branch", None)
+                    branch = constraint.branch
                     if isinstance(branch, TablePrimaryKeyConstraint):
                         key = tuple(branch.columns)
                         break
             for column in declaration.columns:
-                for attribute in getattr(column, "attributes", ()) or ():
+                for attribute in column.attributes or ():
                     if isinstance(attribute, IdentityClause):
                         has_identity = True
                         break
@@ -580,7 +590,7 @@ class SQLServerTableReshapeSuggestionMixin:
             staging = Table(
                 self,
                 request.staging_names[position],
-                schema_name=getattr(target, "schema_name", None),
+                schema_name=target.schema_name if isinstance(target, SchemaObject) else None,
             )
             staging_tables.append(staging)
             declaration = request.target_declarations[position]
@@ -653,7 +663,7 @@ class SQLServerTableReshapeSuggestionMixin:
         if request.mode is ReshapeMode.MERGE:
             staging = staging_tables[0]
             target = request.targets[0]
-            schema = getattr(target, "schema_name", None) or "dbo"
+            schema = _schema_of(target)
             backup_set = set(request.backup_names)
             source_names = {source.name for source in request.sources}
             if (
@@ -680,7 +690,7 @@ class SQLServerTableReshapeSuggestionMixin:
             for position, source in enumerate(request.sources):
                 rename = SQLServerRenameObjectStatement(
                     self,
-                    f"{getattr(source, 'schema_name', None) or 'dbo'}.{source.name}",
+                    f"{_schema_of(source)}.{source.name}",
                     request.backup_names[position],
                     "OBJECT",
                 )
@@ -714,7 +724,7 @@ class SQLServerTableReshapeSuggestionMixin:
                 merge_rollback.append(
                     SQLServerRenameObjectStatement(
                         self,
-                        f"{getattr(source, 'schema_name', None) or 'dbo'}.{backup}",
+                        f"{_schema_of(source)}.{backup}",
                         source.name,
                         "OBJECT",
                     )
