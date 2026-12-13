@@ -27,6 +27,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any, List
 
+from ....expression import BaseExpression
 from ....expression.objects import Table
 from ....expression.operators import RawSQL
 from ....expression.statements import (
@@ -330,6 +331,11 @@ class SQLServerTableReshapeSuggestionMixin:
             chunk_key=request.chunk_key,
             batch_limit=request.batch_size,
             order_key=request.order_key or request.chunk_key,
+            source_filter=(
+                request.source_filter
+                if isinstance(request.source_filter, BaseExpression)
+                else None
+            ),
             identity_policy=identity_policy,
             copy_statements=copy_statements,
             post_copy_statements=post_copy_statements,
@@ -600,13 +606,19 @@ class SQLServerTableReshapeSuggestionMixin:
         copies: List[DataCopySuggestion] = []
         for target_position in range(len(request.targets)):
             staging = staging_tables[target_position]
-            source_set = (
-                request.sources if request.mode is ReshapeMode.MERGE else (request.sources[0],)
-            )
-            for source in source_set:
+            if request.mode is ReshapeMode.MERGE:
+                source_set = tuple(enumerate(request.sources))
+            else:
+                source_set = ((0, request.sources[0]),)
+            for source_position, source in source_set:
                 columns = (
                     request.column_mappings[target_position] if request.column_mappings else ()
                 )
+                rule = None
+                if request.mode is ReshapeMode.SPLIT and request.split_rules:
+                    rule = request.split_rules[target_position]
+                elif request.mode is ReshapeMode.MERGE and request.merge_rules:
+                    rule = request.merge_rules[source_position]
                 copy = self.suggest_data_copy(
                     DataCopyRequest(
                         source=source,
@@ -614,6 +626,9 @@ class SQLServerTableReshapeSuggestionMixin:
                         columns=columns,
                         chunk_key=chunk_keys[target_position],
                         order_key=chunk_keys[target_position],
+                        source_filter=(
+                            rule if isinstance(rule, BaseExpression) else None
+                        ),
                         target_partition=request.target_partition,
                         preserve_identity=identity_flags[target_position],
                     )
