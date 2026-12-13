@@ -25,7 +25,7 @@ if TYPE_CHECKING:  # pragma: no cover
         BaseExpression,
         SQLPredicate,
     )
-    from rhosocial.activerecord.backend.expression.sources.relation import (
+    from rhosocial.activerecord.backend.expression.sources import (
         NamedRelationRef,
     )
 
@@ -60,9 +60,9 @@ def literal(dialect: "SQLDialectBase", value: Any, inline: bool = False):
     those are part of what the query asks, not data it carries, and the
     callers' parameter tuples are a contract this refactor does not move.
     """
-    from rhosocial.activerecord.backend.expression import Literal
+    from rhosocial.activerecord.backend.expression import Parameter
 
-    return Literal(dialect, value, inline=inline)
+    return Parameter(dialect, value, inline=inline)
 
 
 def relation(
@@ -137,7 +137,7 @@ def row_count(dialect: "SQLDialectBase"):
 
 def cast(dialect: "SQLDialectBase", node, type_name: str):
     """``CAST(node AS type_name)``."""
-    from rhosocial.activerecord.backend.expression.types._base import DataType
+    from rhosocial.activerecord.backend.expression.types import DataType
 
     return node.cast(DataType.parse_data_type_str(dialect, type_name))
 

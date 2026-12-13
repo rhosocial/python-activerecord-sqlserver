@@ -1,0 +1,1 @@
+{"kind":"sqlserver_alter_column","params":{"column_name":"x","operation":"SET DATA TYPE","new_value":null,"cascade":false,"data_type":null,"collate":null,"not_null":false,"nullable":false,"sparse":false,"masked_function":null,"drop_masked":false}}

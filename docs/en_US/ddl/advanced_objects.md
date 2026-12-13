@@ -26,7 +26,7 @@ and 2022 floors narrow what the earlier tested releases can render.
 ## Temporal tables
 
 A system-versioned table keeps a history table and is queried with
-`FOR SYSTEM_TIME`. Expressions live in `expression/temporal.py`; the dialect's
+`FOR SYSTEM_TIME`. Expressions live in `expression/query_parts/temporal.py`; the dialect's
 `supports_system_versioning()` answers from the 2016 floor. Queries are built
 through the mixin in `mixins/temporal.py` rather than raw text.
 
@@ -41,7 +41,7 @@ if backend.dialect.supports_system_versioning():
 Node and edge tables, `$node_id` / `$edge_id` pseudo-columns, `MATCH` pattern
 matching and `SHORTEST_PATH` are available from SQL Server 2017 (2019 for the
 path functions). The protocol surface is in `protocols/graph.py` and
-`mixins/graph.py`, with expressions in `expression/graph.py`:
+`mixins/graph.py`, with expressions in `expression/sources/graph.py`:
 
 - `supports_sql_graph()`, `supports_graph_table_kind()`,
   `supports_graph_pseudo_columns()`
@@ -50,7 +50,7 @@ path functions). The protocol surface is in `protocols/graph.py` and
 
 ## Columnstore and memory-optimized tables
 
-The columnstore expressions (`expression/columnstore.py`) render clustered and
+The columnstore expressions (`expression/statements/columnstore.py`) render clustered and
 nonclustered columnstore indexes, with the `ORDER` clause gated to 2022.
 Memory-optimized tables are gated by `supports_memory_optimized_tables()` and
 belong to the `WITH (MEMORY_OPTIMIZED = ON, ...)` family. These are storage
@@ -74,7 +74,7 @@ objects is described in [Database introspection](../introspection/README.md).
   `mixins/index.py`).
 - **Generated columns** — stored and virtual computed columns
   (`mixins/generated_column.py`).
-- **Triggers and routines** — DDL and introspection under `expression/ddl/`
+- **Triggers and routines** — DDL and introspection under `expression/statements/ddl/`
   and `mixins/trigger.py` / `mixins/routine.py`.
 
 > 💡 *AI prompt: "How does the backend decide whether a feature can be rendered, and why is that decision made at connect time rather than import time?"*

@@ -128,6 +128,17 @@ python -m rhosocial.activerecord.backend.impl.sqlserver.examples.ddl.create_tabl
 python src/rhosocial/activerecord/backend/impl/sqlserver/examples/cli/named_query_demo.py
 ```
 
+## Live regression walkthroughs
+
+- `partition_maintenance_regression.py` -- connects to a scratch database, asks
+  every partition suggestion, and prints the CREATE/DROP TABLE plans (step
+  roles and SQL, failure policy, advisories, generated-key prelude, sequence
+  dispositions). Dry run by default; `--apply` executes the valued chains and
+  drops its scratch objects.
+- `partition_cli_regression.ps1` -- the CLI counterpart: prints each
+  `partition` command before its output and checks every exit code against the
+  expected one. Pass `-Apply` to run the DDL-bearing commands.
+
 ## For LLM Context
 
 When using these examples as reference:

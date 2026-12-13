@@ -1,36 +1,14 @@
 # src/rhosocial/activerecord/backend/impl/sqlserver/mixins/function.py
-from typing import Dict
+from ..suggestion.function_suggestion import SQLServerFunctionSuggestionMixin
 
 
-class SQLServerFunctionMixin:
-    """SQL Server function support detection."""
+class SQLServerFunctionMixin(SQLServerFunctionSuggestionMixin):
+    """SQL Server function support detection.
 
-    def supports_functions(self) -> Dict[str, bool]:
-        """Return supported SQL functions as function_name -> bool mapping.
-
-        Combines the core expression function factories with the SQL Server
-        function factories in ``functions.__all__``.
-        """
-        from rhosocial.activerecord.backend.expression.functions import (
-            __all__ as core_functions,
-        )
-        from rhosocial.activerecord.backend.impl.sqlserver import (
-            functions as sqlserver_functions,
-        )
-
-        result = {}
-        for func_name in core_functions:
-            result[func_name] = self._is_sqlserver_function_supported(func_name)
-
-        for func_name in getattr(sqlserver_functions, "__all__", []):
-            if func_name not in result:
-                result[func_name] = self._is_sqlserver_function_supported(func_name)
-
-        for func_name in self._SQLSERVER_FUNCTION_VERSIONS:
-            if func_name not in result:
-                result[func_name] = self._is_sqlserver_function_supported(func_name)
-
-        return result
+    The catalogue answer lives on
+    :class:`~...suggestion.function_suggestion.SQLServerFunctionSuggestionMixin`;
+    the version predicate it reads stays here.
+    """
 
     def _is_sqlserver_function_supported(self, func_name: str) -> bool:
         """Check if a SQL Server-specific function is supported based on version."""

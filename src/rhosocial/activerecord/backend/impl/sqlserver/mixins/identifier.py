@@ -4,6 +4,9 @@
 class SQLServerIdentifierMixin:
     """SQL Server identifier formatting (square brackets)."""
 
+    #: Identifier quoting is a spelling contract, not a gated capability.
+    __capability_gate__ = False
+
     def format_identifier(self, identifier: str, need_quote: bool = True) -> str:
         """
         Format identifier using SQL Server's brackets.

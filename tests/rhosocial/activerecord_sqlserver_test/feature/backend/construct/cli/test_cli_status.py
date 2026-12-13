@@ -14,6 +14,9 @@ from rhosocial.activerecord.backend.errors import ConnectionError, QueryError
 from rhosocial.activerecord.backend.impl.sqlserver.cli import status as status_mod
 from rhosocial.activerecord.backend.impl.sqlserver import backend as backend_pkg
 from rhosocial.activerecord.backend.impl.sqlserver.backend import async_backend as async_backend_mod
+from support.rich_env import no_rich
+
+pytestmark = no_rich
 
 STATUS_INTROSPECTOR_MODULE = (
     "rhosocial.activerecord.backend.impl.sqlserver.introspection.status_introspector"

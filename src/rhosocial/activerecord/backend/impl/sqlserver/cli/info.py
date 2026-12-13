@@ -1,63 +1,73 @@
 # src/rhosocial/activerecord/backend/impl/sqlserver/cli/info.py
-"""info subcommand - Display SQL Server environment information.
+"""SQL Server's adapter for the shared backend ``info`` command.
 
-info can optionally connect to a database for version introspection,
-falling back to --version flag when no connection is available.
+The section vocabulary, selection, rendering, JSON envelope and exit codes
+live in :mod:`rhosocial.activerecord.backend.cli.info`. This module supplies
+only what SQL Server alone answers: its connection flags, a backend factory
+that stays offline unless a connection was asked for, the capability family
+layout and the SQL Server-specific protocols.
 """
 
-import argparse
-import inspect
-import json
-import sys
-from typing import Any, Dict, List, Optional, Tuple
+from __future__ import annotations
 
+import argparse
+from typing import Any, Dict, List, Tuple
+
+from rhosocial.activerecord.backend.cli import info as info_cli
 from rhosocial.activerecord.backend.dialect.protocols import (
-    WindowFunctionSupport,
-    CTESupport,
-    FilterClauseSupport,
-    ReturningSupport,
-    UpsertSupport,
-    LateralJoinSupport,
-    JoinSupport,
-    JSONSupport,
-    ExplainSupport,
-    GraphSupport,
-    SetOperationSupport,
-    ViewObjectSupport,
-    TableObjectSupport,
-    TruncateSupport,
-    GeneratedColumnSupport,
-    TriggerObjectSupport,
-    RoutineObjectSupport,
     AdvancedGroupingSupport,
     ArraySupport,
+    CTESupport,
+    DataProfileIntrospectionSupport,
+    DdlExtractionIntrospectionSupport,
+    ExplainSupport,
+    FilterClauseSupport,
+    GeneratedColumnSupport,
+    GraphSupport,
     ILIKESupport,
     IndexObjectSupport,
+    JoinSupport,
+    JSONSupport,
+    LateralJoinSupport,
     LockingSupport,
     MergeSupport,
+    NamespaceSupport,
+    OperationalStatsIntrospectionSupport,
     OrderedSetAggregationSupport,
     QualifyClauseSupport,
-    NamespaceSupport,
+    ReturningSupport,
+    RoutineObjectSupport,
     SequenceObjectSupport,
+    SetOperationSupport,
+    StructureIntrospectionSupport,
+    TableObjectSupport,
     TemporalTableSupport,
+    TriggerObjectSupport,
+    TruncateSupport,
+    UpsertSupport,
+    ViewObjectSupport,
+    WindowFunctionSupport,
 )
-
-from rhosocial.activerecord.backend.impl.sqlserver.protocols import (
-    SQLServerIndexedViewSupport,
-    SQLServerIdentitySupport,
-    SQLServerTableHintSupport,
-    SQLServerOutputSupport,
-)
-
-from .connection import add_connection_args, add_version_arg, resolve_connection_config_from_args
-from .output import INFO_OUTPUT_CHOICES, create_provider, RICH_AVAILABLE
 from rhosocial.activerecord.logging.defaults import get_logger
+
+from ..backend import SQLServerBackend
+from ..dialect import SQLServerDialect
+from ..protocols import (
+    SQLServerIdentitySupport,
+    SQLServerIndexedViewSupport,
+    SQLServerOutputSupport,
+    SQLServerTableHintSupport,
+)
+from .connection import add_connection_args, add_version_arg, resolve_connection_config_from_args
 
 logger = get_logger(__name__)
 
-DIALECT_SPECIFIC_GROUPS = {"SQL Server Native"}
+#: The version the offline dialect simulates when ``--version`` is absent
+#: (SQL Server 2022).
+DEFAULT_VERSION: Tuple[int, int, int] = (16, 0, 0)
 
-PROTOCOL_FAMILY_GROUPS: Dict[str, list] = {
+#: Display family name -> capability protocol classes.
+PROTOCOL_FAMILY_GROUPS: Dict[str, List[type]] = {
     "Query Features": [
         WindowFunctionSupport,
         CTESupport,
@@ -75,347 +85,145 @@ PROTOCOL_FAMILY_GROUPS: Dict[str, list] = {
     ],
     "Transaction & Locking": [LockingSupport, TemporalTableSupport],
     "Query Analysis": [ExplainSupport, GraphSupport, QualifyClauseSupport],
+    "Introspection - Structure": [StructureIntrospectionSupport],
+    "Introspection - Operational Stats": [OperationalStatsIntrospectionSupport],
+    "Introspection - Data Profile": [DataProfileIntrospectionSupport],
+    "Introspection - DDL Extraction": [DdlExtractionIntrospectionSupport],
     "DDL - Table": [TableObjectSupport, TruncateSupport, GeneratedColumnSupport],
     "DDL - View": [ViewObjectSupport],
     "DDL - Schema & Index": [NamespaceSupport, IndexObjectSupport],
-    "DDL - Sequence & Trigger": [SequenceObjectSupport, TriggerObjectSupport, RoutineObjectSupport],
-    "String Matching": [ILIKESupport],
-    "SQL Server Native": [
-        SQLServerIndexedViewSupport,
-        SQLServerIdentitySupport,
-        SQLServerTableHintSupport,
-        SQLServerOutputSupport,
+    "DDL - Sequence & Trigger": [
+        SequenceObjectSupport,
+        TriggerObjectSupport,
+        RoutineObjectSupport,
     ],
+    "String Matching": [ILIKESupport],
 }
 
-SUPPORT_METHOD_ALL_ARGS: Dict[str, List[str]] = {
-    "supports_explain_format": ["TEXT", "XML"],
-}
+#: Protocols defined by SQL Server itself. The shared command files them
+#: under ``SQL Server-specific``, beside the core families above.
+VENDOR_PROTOCOLS: List[type] = [
+    SQLServerIndexedViewSupport,
+    SQLServerIdentitySupport,
+    SQLServerTableHintSupport,
+    SQLServerOutputSupport,
+]
 
 
-def create_parser(subparsers):
-    """Create the info subcommand parser."""
-    parser = subparsers.add_parser(
-        'info',
-        help='Display SQL Server environment information',
-        epilog="""Examples:
-  # Show info using default version (16.0.0)
-  %(prog)s
-
-  # Show info for a specific version
-  %(prog)s --version 16.0.0
-
-  # Show info from actual database connection
-  %(prog)s --host localhost --database mydb
-
-  # Output as JSON
-  %(prog)s -o json
-
-  # Detailed protocol support
-  %(prog)s -vv
-""",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-    )
-
-    parser.add_argument(
-        '-o', '--output',
-        choices=INFO_OUTPUT_CHOICES,
-        default='table',
-        help='Output format (default: table)',
-    )
-
-    add_connection_args(parser)
-    add_version_arg(parser)
-
-    parser.add_argument(
-        '-v', '--verbose',
-        action='count',
-        default=0,
-        help='Increase verbosity. -v for families, -vv for details.',
-    )
-
-    parser.add_argument(
-        '--rich-ascii',
-        action='store_true',
-        help='Use ASCII characters for rich table borders.',
-    )
-
-    return parser
+def _version_tuple(text: str) -> Tuple[int, ...]:
+    """Parse ``X.Y.Z`` for the simulated dialect, padding a short version."""
+    parts = [int(part) for part in str(text).split(".")[:3]]
+    while len(parts) < 3:
+        parts.append(0)
+    return tuple(parts)
 
 
-def handle(args):
-    """Handle the info subcommand."""
-    provider = create_provider(args.output, ascii_borders=args.rich_ascii)
+def _offline_dialect(args: argparse.Namespace) -> SQLServerDialect:
+    """The dialect to describe when no server is involved."""
+    requested = getattr(args, "version", None)
+    version = _version_tuple(requested) if requested else DEFAULT_VERSION
+    return SQLServerDialect(version=version)
 
-    is_connected = False
-    dialect = None
-    version_display = None
 
-    named_conn = getattr(args, "named_connection", None)
-    if named_conn or args.database:
+class _OfflineBackend:
+    """A backend-shaped view of the simulated dialect, with no connection.
+
+    ``info`` answers without a server, but the shared command calls
+    ``introspect_and_adapt()`` on whatever ``open_backend`` returns, and a real
+    backend connects there. This stand-in keeps that call a no-op while
+    exposing what the report reads: ``dialect``, ``config`` and an absent
+    ``_connection``.
+    """
+
+    def __init__(self, dialect: Any, config: Any) -> None:
+        self._dialect = dialect
+        self.config = config
+        self._connection = None
+
+    @property
+    def dialect(self) -> Any:
+        return self._dialect
+
+    def introspect_and_adapt(self) -> None:
+        """Nothing to adapt: the dialect was built for the requested version."""
+
+    def get_server_version(self) -> tuple:
+        """No server, so there is no live version to report."""
+        return ()
+
+    def disconnect(self) -> None:
+        """Nothing is connected."""
+
+
+class SQLServerInfoCliAdapter:
+    """The SQL Server half of the shared ``info`` command."""
+
+    def add_connection_args(self, parser: argparse.ArgumentParser) -> None:
+        """Add SQL Server's connection flags to *parser*."""
+        add_connection_args(parser)
+
+    def open_backend(self, args: argparse.Namespace) -> Any:
+        """Return a connected backend, or the offline dialect view.
+
+        A connection is attempted only when ``--database`` or
+        ``--named-connection`` says which server to reach, matching the
+        command's long-standing behaviour; a failed attempt falls back to the
+        simulated dialect with a warning.
+        """
         try:
-            from rhosocial.activerecord.backend.impl.sqlserver.backend import SQLServerBackend
-
             config = resolve_connection_config_from_args(args)
-            backend = SQLServerBackend(connection_config=config)
-            backend.connect()
-            backend.introspect_and_adapt()
+        except Exception as error:  # noqa: BLE001 -- the offline dialect still answers
+            logger.warning("Could not resolve the connection configuration: %s", error)
+            config = None
 
-            dialect = backend.dialect
-            version_tuple = backend.get_server_version()
-            if version_tuple:
-                version_display = f"{version_tuple[0]}.{version_tuple[1]}.{version_tuple[2]}"
-
-            is_connected = True
-            backend.disconnect()
-        except Exception as e:
-            logger.warning("Could not connect to database for introspection: %s", e)
-            logger.warning("Using default values for dialect information.")
-
-    if dialect is None:
-        actual_version = args.version
-        if actual_version:
-            version = parse_version(actual_version)
-        else:
-            version = (16, 0, 0)
-
-        from rhosocial.activerecord.backend.impl.sqlserver.dialect import SQLServerDialect
-        dialect = SQLServerDialect(version=version)
-        version_display = f"{version[0]}.{version[1]}.{version[2]}"
-
-    info = {
-        "database": {
-            "type": "sqlserver",
-            "version": version_display,
-            "version_tuple": list(dialect.version),
-            "connected": is_connected,
-        },
-        "protocols": {},
-    }
-
-    for group_name, protocols in PROTOCOL_FAMILY_GROUPS.items():
-        info["protocols"][group_name] = _build_protocol_info(
-            dialect, group_name, protocols, args.verbose
+        wants_connection = bool(
+            getattr(args, "named_connection", None) or getattr(args, "database", None)
         )
-
-    if args.output == "json" or not RICH_AVAILABLE:
-        print(json.dumps(info, indent=2))
-    else:
-        info_legacy = {
-            "sqlserver": info["database"],
-            "protocols": info["protocols"],
-        }
-        _display_info_rich(info_legacy, args.verbose, version_display, is_connected)
-
-    return info
-
-
-# ---------------------------------------------------------------------------
-# Internal helper functions
-# ---------------------------------------------------------------------------
-
-
-def get_protocol_support_methods(protocol_class: type) -> List[str]:
-    """Get all support check methods from a protocol class."""
-    methods = []
-    for name, member in inspect.getmembers(protocol_class):
-        is_supports = name.startswith("supports_")
-        is_available = name.startswith("is_") and name.endswith("_available")
-        if callable(member) and (is_supports or is_available):
-            methods.append(name)
-    return sorted(methods)
-
-
-def check_protocol_support(dialect, protocol_class: type) -> Dict[str, Any]:
-    """Check all support methods for a protocol against the dialect."""
-    results = {}
-    methods = get_protocol_support_methods(protocol_class)
-
-    for method_name in methods:
-        if hasattr(dialect, method_name):
+        if wants_connection and config is not None:
             try:
-                method = getattr(dialect, method_name)
-                sig = inspect.signature(method)
-                params = [p for p in sig.parameters.values() if p.default == inspect.Parameter.empty]
-                required_params = [p for p in params if p.name != "self"]
+                backend = SQLServerBackend(connection_config=config)
+                backend.connect()
+                return backend
+            except Exception as error:  # noqa: BLE001 -- the offline dialect still answers
+                logger.warning("Could not connect to SQL Server: %s", error)
+                logger.warning("Describing the simulated dialect instead.")
+        return _OfflineBackend(_offline_dialect(args), config)
 
-                if len(required_params) == 0:
-                    result = method()
-                    results[method_name] = bool(result)
-                elif method_name in SUPPORT_METHOD_ALL_ARGS:
-                    all_args = SUPPORT_METHOD_ALL_ARGS[method_name]
-                    arg_results = {}
-                    for arg in all_args:
-                        try:
-                            arg_results[arg] = bool(method(arg))
-                        except Exception:
-                            arg_results[arg] = False
-                    supported_count = sum(1 for v in arg_results.values() if v)
-                    results[method_name] = {
-                        "supported": supported_count,
-                        "total": len(all_args),
-                        "args": arg_results,
-                    }
-                else:
-                    results[method_name] = False
-            except Exception:
-                results[method_name] = False
-        else:
-            results[method_name] = False
+    def protocol_families(self) -> Dict[str, List[type]]:
+        """Return the display family name -> core capability protocols."""
+        return PROTOCOL_FAMILY_GROUPS
 
-    return results
+    def vendor_protocols(self) -> List[type]:
+        """Return the SQL Server-specific capability protocols."""
+        return VENDOR_PROTOCOLS
+
+    def version_arg(self, parser: argparse.ArgumentParser) -> None:
+        """Add the ``--version`` flag (a simulated server version)."""
+        add_version_arg(parser)
 
 
-def parse_version(version_str: str) -> Tuple[int, int, int]:
-    """Parse version string like '16.0.0' to tuple."""
-    parts = version_str.split('.')
-    major = int(parts[0]) if len(parts) > 0 else 0
-    minor = int(parts[1]) if len(parts) > 1 else 0
-    patch = int(parts[2]) if len(parts) > 2 else 0
-    return (major, minor, patch)
+#: One adapter instance serves the parser and every invocation.
+ADAPTER = SQLServerInfoCliAdapter()
 
 
-def _calculate_protocol_stats(support_methods: Dict[str, Any]) -> Tuple[int, int]:
-    """Calculate supported and total counts from support methods."""
-    supported_count = 0
-    total_count = 0
-    for value in support_methods.values():
-        if isinstance(value, dict):
-            supported_count += value["supported"]
-            total_count += value["total"]
-        else:
-            total_count += 1
-            if value:
-                supported_count += 1
-    return supported_count, total_count
+def create_parser(subparsers: Any) -> argparse.ArgumentParser:
+    """Register the ``info`` subcommand on the CLI's *subparsers*."""
+    return info_cli.register(subparsers, ADAPTER)
 
 
-def _build_protocol_info(
-    dialect,
-    group_name: str,
-    protocols: List[type],
-    verbose: int,
-) -> Dict[str, Dict[str, Any]]:
-    """Build protocol support information for a single group."""
-    group_info = {}
-    for protocol in protocols:
-        protocol_name = protocol.__name__
-        support_methods = check_protocol_support(dialect, protocol)
-        supported_count, total_count = _calculate_protocol_stats(support_methods)
-        percentage = round(supported_count / total_count * 100, 1) if total_count > 0 else 0
-
-        if verbose >= 2:
-            group_info[protocol_name] = {
-                "supported": supported_count,
-                "total": total_count,
-                "percentage": percentage,
-                "methods": support_methods,
-            }
-        else:
-            group_info[protocol_name] = {
-                "supported": supported_count,
-                "total": total_count,
-                "percentage": percentage,
-            }
-
-    return group_info
+def handle(args: argparse.Namespace) -> None:
+    """Handle one ``info`` invocation, propagating a non-zero exit code."""
+    code = info_cli.run(args, ADAPTER)
+    if code:
+        raise SystemExit(code)
 
 
-def _get_status_style(pct: float) -> Tuple[str, str]:
-    """Get color and symbol based on percentage."""
-    if pct == 100:
-        return "green", "[OK]"
-    elif pct >= 50:
-        return "yellow", "[~]"
-    elif pct > 0:
-        return "red", "[~]"
-    else:
-        return "red", "[X]"
-
-
-def _format_method_display(method: str) -> str:
-    """Format method name for display."""
-    return (
-        method.replace("supports_", "")
-        .replace("_", " ")
-        .replace("is_", "")
-        .replace("_available", "")
-    )
-
-
-def _display_method_details(console, method: str, value: Any) -> None:
-    """Display detailed method support information."""
-    method_display = _format_method_display(method)
-    if isinstance(value, dict):
-        console.print(f"  [dim]{method_display}:[/dim]")
-        for arg, supported in value.get("args", {}).items():
-            m_status = "[green][OK][/green]" if supported else "[red][X][/red]"
-            console.print(f"    {m_status} {arg}")
-    else:
-        m_status = "[green][OK][/green]" if value else "[red][X][/red]"
-        console.print(f"    {m_status} {method_display}")
-
-
-def _display_protocol_item(
-    console,
-    protocol_name: str,
-    stats: Dict[str, Any],
-    verbose: int,
-) -> None:
-    """Display a single protocol's support information."""
-    pct = stats["percentage"]
-    color, symbol = _get_status_style(pct)
-    bar_len = 20
-    filled = int(pct / 100 * bar_len)
-    progress_bar = "#" * filled + "-" * (bar_len - filled)
-    sup = stats["supported"]
-    tot = stats["total"]
-    console.print(
-        f"  [{color}]{symbol}[/{color}] {protocol_name}: "
-        f"[{color}]{progress_bar}[/{color}] {pct:.0f}% ({sup}/{tot})"
-    )
-    if verbose >= 2 and "methods" in stats:
-        for method, value in stats["methods"].items():
-            _display_method_details(console, method, value)
-
-
-def _display_protocol_group(
-    console,
-    group_name: str,
-    protocols: Dict[str, Any],
-    verbose: int,
-) -> None:
-    """Display a protocol group's support information."""
-    if group_name in DIALECT_SPECIFIC_GROUPS:
-        console.print(f"\n  [bold underline]{group_name}:[/bold underline] [dim](dialect-specific)[/dim]")
-    else:
-        console.print(f"\n  [bold underline]{group_name}:[/bold underline]")
-
-    for protocol_name, stats in protocols.items():
-        _display_protocol_item(console, protocol_name, stats, verbose)
-
-
-def _display_info_rich(
-    info: Dict,
-    verbose: int,
-    version_display: str,
-    is_connected: bool = True,
-):
-    """Display info using rich console."""
-    from rich.console import Console
-
-    console = Console(force_terminal=True)
-    console.print("\n[bold cyan]SQL Server Environment Information[/bold cyan]\n")
-
-    if is_connected:
-        console.print(f"[bold]SQL Server Version:[/bold] {version_display} [dim](from actual connection)[/dim]\n")
-    else:
-        console.print(f"[bold]SQL Server Version:[/bold] {version_display} [yellow](default value - no database connection)[/yellow]\n")
-
-    label = "Detailed" if verbose >= 2 else "Family Overview"
-    console.print(f"[bold green]Protocol Support ({label}):[/bold green]")
-
-    for group_name, protocols in info["protocols"].items():
-        _display_protocol_group(console, group_name, protocols, verbose)
-
-    console.print()
+__all__ = [
+    "ADAPTER",
+    "DEFAULT_VERSION",
+    "PROTOCOL_FAMILY_GROUPS",
+    "SQLServerInfoCliAdapter",
+    "VENDOR_PROTOCOLS",
+    "create_parser",
+    "handle",
+]

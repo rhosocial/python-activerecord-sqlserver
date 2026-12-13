@@ -1,0 +1,1 @@
+{"kind":"sqlserver_create_table_statement","params":{"table":null,"columns":[],"indexes":[],"table_constraints":[],"temporary":false,"if_not_exists":false,"inherits":[],"tablespace":null,"storage_options":null,"partition":null,"table_options":null,"graph_table_kind":null,"edge_constraints":[]}}

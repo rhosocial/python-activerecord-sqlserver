@@ -14,7 +14,7 @@ from typing import Tuple, TYPE_CHECKING
 from rhosocial.activerecord.backend.expression.objects import Index, Table
 
 if TYPE_CHECKING:
-    from ..expression.columnstore import SQLServerColumnstoreIndexStatement
+    from ..expression.statements.columnstore import SQLServerColumnstoreIndexStatement
 
 
 _SQL_SERVER_NONCLUSTERED_COLUMNSTORE_VERSION = (11, 0, 0)
@@ -24,6 +24,9 @@ _SQL_SERVER_COLUMNSTORE_ORDER_VERSION = (16, 0, 0)
 
 class SQLServerColumnstoreIndexMixin:
     """SQL Server columnstore index creation implementation."""
+
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
 
     def supports_nonclustered_columnstore(self) -> bool:
         """NONCLUSTERED columnstore requires SQL Server 2012+."""

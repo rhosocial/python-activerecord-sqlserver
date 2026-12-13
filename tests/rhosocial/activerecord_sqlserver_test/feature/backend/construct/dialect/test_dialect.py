@@ -70,7 +70,7 @@ class TestDialect:
 
     def test_format_limit_offset_none(self, dialect: SQLServerDialect):
         """Test when both limit and offset are None."""
-        sql, params = dialect.format_limit_offset()
+        sql, params = dialect.render_limit_offset()
         assert sql == ""
         assert params == ()
 
@@ -209,4 +209,6 @@ class TestDialectProtocols:
     def test_supports_transaction_isolation(self, dialect: SQLServerDialect):
         """Test that SQL Server supports transaction isolation levels."""
         # SQL Server supports isolation levels but not in BEGIN statement
-        assert dialect.supports_isolation_level_in_begin() is False or dialect.supports_isolation_level() is True
+        assert dialect.supports_isolation_level_in_begin() is False
+        assert dialect.supports_isolation_level_read_committed() is True
+        assert dialect.supports_isolation_level_snapshot() is True

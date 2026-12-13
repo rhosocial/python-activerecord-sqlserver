@@ -11,15 +11,15 @@ from rhosocial.activerecord.backend.expression import (
 )
 from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.expression.statements import (
-    PartitionClause,
-    PartitionStrategy,
+    PartitionByHashClause,
+    PartitionByRangeClause,
     ColumnConstraint,
     ColumnPrimaryKeyConstraint,
 )
 from rhosocial.activerecord.backend.expression.types import DateType, IntegerType, VarCharType
 from rhosocial.activerecord.backend.impl.sqlserver.dialect import SQLServerDialect
 from rhosocial.activerecord.backend.impl.sqlserver.protocols import SQLServerPartitionSupport
-from rhosocial.activerecord.backend.impl.sqlserver.expression.partition import (
+from rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.partition import (
     SQLServerPartitionFunctionExpression,
     SQLServerPartitionSchemeExpression,
     SQLServerPartitionByRangeClause,
@@ -91,13 +91,13 @@ class TestPartitionCapabilities:
 
     def test_switch_split_merge_capabilities(self):
         d = SQLServerDialect(SQL_SERVER_2022)
-        assert d.supports_switch_partition() is True
+        assert d.supports_exchange_partition() is True
         assert d.supports_split_partition() is True
         assert d.supports_merge_partition() is True
 
 
 class TestPartitionClause:
-    """Tests format_partition_clause for core PartitionClause."""
+    """Tests format_partition_clause for strategy clause expressions."""
 
     def test_format_partition_clause_with_scheme(self):
         d = SQLServerDialect(SQL_SERVER_2022)
@@ -118,7 +118,7 @@ class TestPartitionClause:
     def test_format_partition_clause_without_scheme(self):
         d = SQLServerDialect(SQL_SERVER_2022)
         col = Column(d, "id")
-        partition = PartitionClause(d, PartitionStrategy.RANGE, [col])
+        partition = PartitionByRangeClause(d, [col])
         sql, params = d.format_partition_clause(partition)
         # Falls back to placeholder
         assert "partition_scheme_name" in sql
@@ -126,14 +126,14 @@ class TestPartitionClause:
     def test_format_partition_clause_unsupported_method(self):
         d = SQLServerDialect(SQL_SERVER_2022)
         col = Column(d, "id")
-        partition = PartitionClause(d, PartitionStrategy.HASH, [col])
+        partition = PartitionByHashClause(d, [col])
         with pytest.raises(UnsupportedFeatureError):
             d.format_partition_clause(partition)
 
     def test_format_partition_clause_on_old_version(self):
         d = SQLServerDialect(SQL_SERVER_2005)
         col = Column(d, "id")
-        partition = PartitionClause(d, PartitionStrategy.RANGE, [col])
+        partition = PartitionByRangeClause(d, [col])
         with pytest.raises(UnsupportedFeatureError):
             d.format_partition_clause(partition)
 

@@ -1,0 +1,1 @@
+{"kind":"sqlserver_json_contains_expression","params":{"target":"x","candidate":"x","path":null,"alias":null}}

@@ -1,0 +1,1 @@
+{"kind":"sqlserver_create_spatial_index_statement","params":{"index_name":"x","table_name":"x","column":"x","alias":null}}

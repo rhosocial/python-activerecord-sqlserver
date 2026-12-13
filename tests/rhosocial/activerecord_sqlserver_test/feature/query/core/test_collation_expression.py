@@ -4,8 +4,8 @@ Tests for expression-level COLLATE support on SQL Server.
 """
 
 import pytest
-from rhosocial.activerecord.backend.expression import Column, Literal
-from rhosocial.activerecord.backend.expression.collation import collate
+from rhosocial.activerecord.backend.expression import Column, Parameter
+from rhosocial.activerecord.backend.expression.functions.collation import collate
 
 from rhosocial.activerecord.backend.impl.sqlserver.collation import SQLServerCollation
 from rhosocial.activerecord.backend.impl.sqlserver.dialect import SQLServerDialect
@@ -53,7 +53,7 @@ class TestSQLServerCollationExpression:
         # moved collate onto its own node), so the factory is the way in: the
         # operand still reaches the server as a bind parameter, which is the
         # whole point of the case.
-        expr = collate(Literal(dialect, "Alice"), SQLServerCollation.LATIN1_GENERAL_CI_AS)
+        expr = collate(Parameter(dialect, "Alice"), SQLServerCollation.LATIN1_GENERAL_CI_AS)
 
         sql, params = expr.to_sql()
 

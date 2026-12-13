@@ -18,27 +18,27 @@ import pytest
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.impl.sqlserver.dialect import SQLServerDialect
-from rhosocial.activerecord.backend.impl.sqlserver.expression.fulltext import (
+from rhosocial.activerecord.backend.impl.sqlserver.expression.statements.fulltext import (
     SQLServerCreateFullTextCatalogStatement,
 )
-from rhosocial.activerecord.backend.impl.sqlserver.expression.functions import (
+from rhosocial.activerecord.backend.impl.sqlserver.expression.functions.functions import (
     SQLServerContainsPredicate,
     SQLServerFreetextPredicate,
     SQLServerTryCastExpression,
     SQLServerTryConvertExpression,
 )
-from rhosocial.activerecord.backend.impl.sqlserver.expression.locking import (
+from rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.locking import (
     SQLServerTableHint,
     SQLServerTableHintClause,
 )
-from rhosocial.activerecord.backend.impl.sqlserver.expression.openjson import (
+from rhosocial.activerecord.backend.impl.sqlserver.expression.functions.openjson import (
     OpenJsonColumn,
     SQLServerOpenJsonExpression,
 )
-from rhosocial.activerecord.backend.impl.sqlserver.expression.sequence import (
+from rhosocial.activerecord.backend.impl.sqlserver.expression.statements.sequence import (
     SQLServerNextValueForExpression,
 )
-from rhosocial.activerecord.backend.impl.sqlserver.expression.temporal import (
+from rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.temporal import (
     SQLServerTemporalPeriodDefinition,
 )
 from rhosocial.activerecord.backend.impl.sqlserver.protocols import (
@@ -260,14 +260,14 @@ class TestMergeOutputAndHoldlock:
         )
 
     def test_merge_output_clause(self, dialect):
-        sql, params = dialect.format_merge_output_clause(
+        sql, params = dialect.render_merge_output_clause(
             ["inserted.*", "deleted.*"]
         )
         assert sql == "OUTPUT inserted.*, deleted.*"
         assert params == ()
 
     def test_merge_output_clause_with_action(self, dialect):
-        sql, params = dialect.format_merge_output_clause(
+        sql, params = dialect.render_merge_output_clause(
             ["inserted.*", "deleted.*"], action_type="$action"
         )
         assert sql == "OUTPUT $action, inserted.*, deleted.*"
@@ -319,12 +319,12 @@ class TestDelegatedFormatters:
         return SQLServerDialect(SQL_SERVER_2022)
 
     def test_format_output_clause(self, dialect):
-        sql, params = dialect.format_output_clause(["id", "name"])
+        sql, params = dialect.render_output_clause(["id", "name"])
         assert sql == "OUTPUT INSERTED.[id], INSERTED.[name]"
         assert params == ()
 
     def test_format_output_clause_deleted(self, dialect):
-        sql, _ = dialect.format_output_clause(["id"], clause_type="deleted")
+        sql, _ = dialect.render_output_clause(["id"], clause_type="deleted")
         assert sql == "OUTPUT DELETED.[id]"
 
     def test_supports_output_clause(self, dialect):
@@ -357,12 +357,12 @@ class TestDelegatedFormatters:
         assert params == ()
 
     def test_format_containstable_function(self, dialect):
-        sql, params = dialect.format_containstable_function("docs", "body", "term")
+        sql, params = dialect.render_containstable_function("docs", "body", "term")
         assert sql == "CONTAINSTABLE([docs], [body], 'term')"
         assert params == ()
 
     def test_format_containstable_function_top_n(self, dialect):
-        sql, _ = dialect.format_containstable_function("docs", "body", "term", top_n=10)
+        sql, _ = dialect.render_containstable_function("docs", "body", "term", top_n=10)
         assert sql == "CONTAINSTABLE([docs], [body], 'term', 10)"
 
     def test_supports_fulltext_catalog(self, dialect):
@@ -380,12 +380,12 @@ class TestDelegatedFormatters:
         assert SQLServerDialect(SQL_SERVER_2017).supports_readpast() is False
 
     def test_format_table_hint_locking(self, dialect):
-        assert dialect.format_table_hint_locking("UPDLOCK") == (
+        assert dialect.render_table_hint_locking("UPDLOCK") == (
             "WITH (UPDLOCK, ROWLOCK)", ()
         )
 
     def test_format_table_hint_locking_readpast(self, dialect):
-        assert dialect.format_table_hint_locking("READPAST") == (
+        assert dialect.render_table_hint_locking("READPAST") == (
             "WITH (UPDLOCK, ROWLOCK, READPAST)", ()
         )
 
@@ -485,7 +485,7 @@ class TestDelegatedFormatters:
         ],
     )
     def test_dialect_format_temporal_period_definition(self, dialect, start, end, expected):
-        sql, params = dialect.format_temporal_period_definition(start, end)
+        sql, params = dialect.render_temporal_period_definition(start, end)
         assert isinstance(sql, str)
         assert sql == expected
         assert params == ()
@@ -498,12 +498,12 @@ class TestDelegatedFormatters:
         assert dialect.supports_identity_insert() is True
 
     def test_format_set_identity_insert_on(self, dialect):
-        assert dialect.format_set_identity_insert("orders", True) == (
+        assert dialect.render_set_identity_insert("orders", True) == (
             "SET IDENTITY_INSERT [orders] ON", ()
         )
 
     def test_format_set_identity_insert_off(self, dialect):
-        assert dialect.format_set_identity_insert("orders", False) == (
+        assert dialect.render_set_identity_insert("orders", False) == (
             "SET IDENTITY_INSERT [orders] OFF", ()
         )
 
@@ -523,7 +523,7 @@ class TestDelegatedFormatters:
             from_=Table(dialect, "users"),
         )
         view = CreateViewStatement(dialect, View(dialect, "user_ids"), query)
-        sql, params = dialect.format_create_indexed_view_statement(view)
+        sql, params = dialect.render_create_indexed_view_statement(view)
         assert sql == (
             "CREATE VIEW [user_ids] WITH SCHEMABINDING AS "
             "SELECT [id], [name] FROM [users]"
@@ -535,4 +535,4 @@ class TestDelegatedFormatters:
 
         query = QueryStatement(dialect=dialect, select=[Column(dialect, "id")])
         with pytest.raises(UnsupportedFeatureError):
-            dialect.format_create_temporal_table_statement(query)
+            dialect.render_create_temporal_table_statement(query)

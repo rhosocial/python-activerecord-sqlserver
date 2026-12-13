@@ -1,7 +1,7 @@
 # src/rhosocial/activerecord/backend/impl/sqlserver/__main__.py
 """SQL Server backend command-line interface.
 
-Available commands: info, query, introspect, status,
+Available commands: info, query, introspect, status, partition,
 named-expression, named-procedure, named-procedure-graph, named-connection.
 """
 

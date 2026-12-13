@@ -15,6 +15,9 @@ import pytest
 
 from rhosocial.activerecord.backend.impl.sqlserver.cli import status as mod
 from rhosocial.activerecord.backend.introspection.status import ServerOverview
+from support.rich_env import no_rich
+
+pytestmark = no_rich
 
 
 # ---------------------------------------------------------------------------

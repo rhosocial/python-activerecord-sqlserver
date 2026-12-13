@@ -15,6 +15,9 @@ class SQLServerUUIDMixin:
     overridden formatter.
     """
 
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
     UUID_SQL = {
         "generation": "NEWID()",
         "constant": {

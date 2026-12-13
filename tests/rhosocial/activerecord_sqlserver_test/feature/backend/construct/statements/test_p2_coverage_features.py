@@ -17,18 +17,18 @@ import pytest
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.expression.objects import Table, View
 from rhosocial.activerecord.backend.impl.sqlserver.dialect import SQLServerDialect
-from rhosocial.activerecord.backend.impl.sqlserver.expression.fulltext import (
+from rhosocial.activerecord.backend.impl.sqlserver.expression.statements.fulltext import (
     SQLServerCreateFullTextCatalogStatement,
     SQLServerDropFullTextCatalogStatement,
     SQLServerCreateFullTextIndexStatement,
     SQLServerDropFullTextIndexStatement,
 )
-from rhosocial.activerecord.backend.impl.sqlserver.expression.ddl.routine import (
+from rhosocial.activerecord.backend.impl.sqlserver.expression.statements.ddl.routine import (
     SQLServerCreateProcedureStatement,
     SQLServerCreateFunctionStatement,
     SQLServerDropRoutineStatement,
 )
-from rhosocial.activerecord.backend.impl.sqlserver.expression.ddl.trigger import (
+from rhosocial.activerecord.backend.impl.sqlserver.expression.statements.ddl.trigger import (
     SQLServerCreateTriggerStatement,
     SQLServerDropTriggerStatement,
 )
@@ -112,43 +112,43 @@ class TestMemoryOptimizedTables:
         assert SQLServerDialect(SQL_SERVER_2012).supports_memory_optimized_tables() is False
 
     def test_format_memory_optimized_option_schema_only(self, dialect):
-        assert dialect.format_memory_optimized_option() == (
+        assert dialect.render_memory_optimized_option() == (
             "WITH (MEMORY_OPTIMIZED = ON, DURABILITY = SCHEMA_ONLY)"
         )
 
     def test_format_memory_optimized_option_schema_and_data(self, dialect):
-        assert dialect.format_memory_optimized_option("SCHEMA_AND_DATA") == (
+        assert dialect.render_memory_optimized_option("SCHEMA_AND_DATA") == (
             "WITH (MEMORY_OPTIMIZED = ON, DURABILITY = SCHEMA_AND_DATA)"
         )
 
     def test_format_memory_optimized_option_case_insensitive(self, dialect):
-        assert dialect.format_memory_optimized_option("schema_only") == (
+        assert dialect.render_memory_optimized_option("schema_only") == (
             "WITH (MEMORY_OPTIMIZED = ON, DURABILITY = SCHEMA_ONLY)"
         )
 
     def test_format_memory_optimized_option_invalid_durability(self, dialect):
         with pytest.raises(ValueError):
-            dialect.format_memory_optimized_option("DURABLE")
+            dialect.render_memory_optimized_option("DURABLE")
 
     def test_memory_optimized_option_gate_below_2014(self):
         d = SQLServerDialect(SQL_SERVER_2012)
         with pytest.raises(UnsupportedFeatureError) as exc_info:
-            d.format_memory_optimized_option()
+            d.render_memory_optimized_option()
         assert exc_info.value.feature_name == "memory-optimized tables"
         assert "2014+" in exc_info.value.suggestion
 
     def test_hash_index_definition(self, dialect):
-        assert dialect.format_hash_index_definition(["id"], 100000) == (
+        assert dialect.render_hash_index_definition(["id"], 100000) == (
             "NONCLUSTERED HASH ([id]) WITH (BUCKET_COUNT = 100000)"
         )
 
     def test_hash_index_definition_named(self, dialect):
-        assert dialect.format_hash_index_definition(["id"], 100000, name="ix") == (
+        assert dialect.render_hash_index_definition(["id"], 100000, name="ix") == (
             "INDEX [ix] NONCLUSTERED HASH ([id]) WITH (BUCKET_COUNT = 100000)"
         )
 
     def test_hash_index_definition_unique(self, dialect):
-        assert dialect.format_hash_index_definition(
+        assert dialect.render_hash_index_definition(
             ["id", "name"], 20000, name="ux", unique=True
         ) == (
             "UNIQUE INDEX [ux] NONCLUSTERED HASH ([id], [name]) WITH (BUCKET_COUNT = 20000)"
@@ -156,16 +156,16 @@ class TestMemoryOptimizedTables:
 
     def test_hash_index_definition_validation(self, dialect):
         with pytest.raises(ValueError):
-            dialect.format_hash_index_definition([], 100000)
+            dialect.render_hash_index_definition([], 100000)
         with pytest.raises(ValueError):
-            dialect.format_hash_index_definition(["id"], 0)
+            dialect.render_hash_index_definition(["id"], 0)
         with pytest.raises(ValueError):
-            dialect.format_hash_index_definition(["id"], None)
+            dialect.render_hash_index_definition(["id"], None)
 
     def test_hash_index_gate_below_2014(self):
         d = SQLServerDialect(SQL_SERVER_2012)
         with pytest.raises(UnsupportedFeatureError) as exc_info:
-            d.format_hash_index_definition(["id"], 100000)
+            d.render_hash_index_definition(["id"], 100000)
         assert "NONCLUSTERED HASH index" in exc_info.value.feature_name
         assert "2014+" in exc_info.value.suggestion
 
@@ -260,7 +260,7 @@ class TestIndexedView:
         assert isinstance(dialect, SQLServerIndexedViewSupport)
 
     def test_format_create_indexed_view_statement(self, dialect):
-        sql, params = dialect.format_create_indexed_view_statement(self._view(dialect))
+        sql, params = dialect.render_create_indexed_view_statement(self._view(dialect))
         assert sql == (
             "CREATE VIEW [v] WITH SCHEMABINDING AS SELECT [id], [name] FROM [users]"
         )
@@ -269,7 +269,7 @@ class TestIndexedView:
     def test_indexed_view_with_column_aliases(self, dialect):
         view = self._view(dialect, columns=("id",))
         view.column_aliases = ["uid"]
-        sql, _ = dialect.format_create_indexed_view_statement(view)
+        sql, _ = dialect.render_create_indexed_view_statement(view)
         assert sql == (
             "CREATE VIEW [v] ([uid]) WITH SCHEMABINDING AS SELECT [id] FROM [users]"
         )
@@ -520,6 +520,12 @@ class TestTriggerDdl:
         assert d.supports_trigger() is True
         assert d.supports_create_trigger() is True
         assert d.supports_drop_trigger() is True
+        assert d.supports_trigger_if_not_exists() is False
+        assert d.supports_trigger_if_exists() is False
+
+    def test_trigger_if_exists_probe_gates_on_2016(self):
+        assert SQLServerDialect(SQL_SERVER_2012).supports_trigger_if_exists() is False
+        assert SQLServerDialect(SQL_SERVER_2016).supports_trigger_if_exists() is True
 
     def test_create_trigger_after_insert(self, dialect):
         expr = SQLServerCreateTriggerStatement(
@@ -580,11 +586,12 @@ class TestTriggerDdl:
         sql, _ = expr.to_sql()
         assert sql == "DROP TRIGGER IF EXISTS [trg]"
 
-    def test_drop_trigger_if_exists_omitted_below_2016(self):
+    def test_drop_trigger_if_exists_refused_below_2016(self):
+        """Below 2016 the clause does not exist, so the flag is refused."""
         d = SQLServerDialect(SQL_SERVER_2012)
         expr = SQLServerDropTriggerStatement(d, "trg", if_exists=True)
-        sql, _ = expr.to_sql()
-        assert sql == "DROP TRIGGER [trg]"
+        with pytest.raises(UnsupportedFeatureError, match="DROP TRIGGER IF EXISTS"):
+            expr.to_sql()
 
     def test_validation(self, dialect):
         with pytest.raises(ValueError):

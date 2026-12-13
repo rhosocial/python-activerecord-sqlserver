@@ -19,7 +19,7 @@ from typing import Any, Optional, Tuple
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 
-from ..expression.partition import (
+from ..expression.query_parts.partition import (
     SQLServerPartitionRangeDirection,
     _as_range_direction,
     validate_partition_data_type,

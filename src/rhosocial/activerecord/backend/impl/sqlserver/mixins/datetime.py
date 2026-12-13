@@ -1,15 +1,15 @@
 # src/rhosocial/activerecord/backend/impl/sqlserver/mixins/datetime.py
-from typing import Any, Tuple, TYPE_CHECKING
+from typing import Any, Tuple
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from .version_constants import SQL_SERVER_2016
 
-if TYPE_CHECKING:
-    from ..dialect import SQLServerDialect
-
 
 class SQLServerDateTimeMixin:
     """SQL Server datetime function implementations (DATEADD, DATEDIFF, DATETRUNC)."""
+
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
 
     def format_now_function(self, expr: "Any") -> Tuple[str, tuple]:
         """``NOW()`` in T-SQL is ``SYSDATETIME()``.

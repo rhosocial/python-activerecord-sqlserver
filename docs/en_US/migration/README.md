@@ -47,7 +47,7 @@ Backend-specific points:
 
 ## 2. Transactional DDL on SQL Server
 
-**SQL Server supports transactional DDL in general.** Ordinary schema statements — `CREATE TABLE`, `ALTER TABLE`, `DROP TABLE`, `CREATE INDEX` and the like — participate in a user transaction and are rolled back when it rolls back. Consequently the migration group's default `TransactionMode.AUTO` gives you an atomic group on this backend: a failure part-way through applies nothing and writes no version record. The SQL Server dialect has no `supports_transactional_ddl()` override, so the runner reports DDL as transactional (the default), which matches this behaviour.
+**SQL Server supports transactional DDL in general.** Ordinary schema statements — `CREATE TABLE`, `ALTER TABLE`, `DROP TABLE`, `CREATE INDEX` and the like — participate in a user transaction and are rolled back when it rolls back. Consequently the migration group's default `TransactionMode.AUTO` gives you an atomic group on this backend: a failure part-way through applies nothing and writes no version record. The SQL Server dialect declares `supports_transactional_ddl()` as `True` in its transactional-DDL mixin, so the runner reports DDL as transactional, which matches this behaviour.
 
 Caveats that matter when authoring migrations here:
 

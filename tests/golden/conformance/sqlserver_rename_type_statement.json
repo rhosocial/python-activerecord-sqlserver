@@ -1,0 +1,1 @@
+{"kind":"sqlserver_rename_type_statement","params":{"type_name":"x","new_name":"x","schema_name":null}}

@@ -3,7 +3,7 @@
 
 T-SQL triggers use a syntax distinct from the SQL:1999 form rendered by the
 core ``TriggerMixin``: the body is an ``AS BEGIN ... END`` batch rather than
-``EXECUTE FUNCTION``. This mixin provides the capability switches and the
+``EXECUTE FUNCTION``. This mixin provides the support switches and the
 formatters used by ``SQLServerCreateTriggerStatement`` /
 ``SQLServerDropTriggerStatement``.
 """
@@ -14,7 +14,7 @@ from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeature
 from rhosocial.activerecord.backend.expression.objects import Table, Trigger
 
 if TYPE_CHECKING:
-    from ..expression.ddl.trigger import (
+    from ..expression.statements.ddl.trigger import (
         SQLServerCreateTriggerStatement,
         SQLServerDropTriggerStatement,
     )
@@ -32,6 +32,9 @@ _TRIGGER_EVENTS = ("INSERT", "UPDATE", "DELETE")
 class SQLServerTriggerDdlMixin:
     """SQL Server trigger capability and formatting implementation."""
 
+    #: This module aggregates statement kinds; it answers no single question.
+    __capability_kind__ = "container"
+
     def supports_trigger(self) -> bool:
         """Triggers are supported since SQL Server 2005."""
         return self.version_at_least(_SQL_SERVER_TRIGGER_VERSION)  # type: ignore[attr-defined]
@@ -43,6 +46,14 @@ class SQLServerTriggerDdlMixin:
     def supports_drop_trigger(self) -> bool:
         """DROP TRIGGER is supported since SQL Server 2005."""
         return self.version_at_least(_SQL_SERVER_TRIGGER_VERSION)  # type: ignore[attr-defined]
+
+    def supports_trigger_if_exists(self) -> bool:
+        """``DROP TRIGGER IF EXISTS`` arrived in SQL Server 2016 (13.x).
+
+        The ``DROP TRIGGER`` reference documents the ``IF EXISTS`` argument as
+        applying to SQL Server 2016 and later versions.
+        """
+        return self.version_at_least(_SQL_SERVER_TRIGGER_IF_EXISTS_VERSION)  # type: ignore[attr-defined]
 
     def _get_trigger_name(self, expr: Any) -> str:
         # Every T-SQL trigger expression names itself through its declared
@@ -73,7 +84,7 @@ class SQLServerTriggerDdlMixin:
         # The T-SQL form is rendered from this dialect's own trigger node; the
         # SQL:1999 statement (no raw ``body`` -- it names a function instead)
         # is refused by class rather than probed for the field.
-        from ..expression.ddl.trigger import SQLServerCreateTriggerStatement
+        from ..expression.statements.ddl.trigger import SQLServerCreateTriggerStatement
 
         if not isinstance(expr, SQLServerCreateTriggerStatement):
             raise UnsupportedFeatureError(
@@ -127,7 +138,12 @@ class SQLServerTriggerDdlMixin:
             DROP TRIGGER [IF EXISTS] [schema.]name;
 
         T-SQL DROP TRIGGER does not accept an ON table clause; ``IF EXISTS``
-        is rendered only on SQL Server 2016+.
+        is rendered on SQL Server 2016+ and refused below that floor, where
+        the clause does not exist.
+
+        Raises:
+            UnsupportedFeatureError: If ``expr.if_exists`` was requested on a
+                release that has no ``DROP TRIGGER IF EXISTS``.
         """
         self.check_feature_support(  # type: ignore[attr-defined]
             "supports_drop_trigger",
@@ -139,7 +155,13 @@ class SQLServerTriggerDdlMixin:
             raise ValueError("trigger name is required")
 
         parts = ["DROP", "TRIGGER"]
-        if expr.if_exists and self.version >= _SQL_SERVER_TRIGGER_IF_EXISTS_VERSION:  # type: ignore[attr-defined]
+        if expr.if_exists:
+            if not self.supports_trigger_if_exists():
+                raise UnsupportedFeatureError(
+                    self.name,  # type: ignore[attr-defined]
+                    "DROP TRIGGER IF EXISTS",
+                    "requires SQL Server 2016+.",
+                )
             parts.append("IF EXISTS")
         parts.append(
             self.qualified_object_name_from_dotted(Trigger, name, schema_name=expr.schema)

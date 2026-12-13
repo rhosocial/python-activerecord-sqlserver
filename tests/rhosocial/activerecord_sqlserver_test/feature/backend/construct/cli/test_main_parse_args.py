@@ -3,6 +3,9 @@
 import pytest
 
 from rhosocial.activerecord.backend.impl.sqlserver.__main__ import parse_args
+from support.rich_env import no_rich
+
+pytestmark = no_rich
 
 
 class TestParseArgs:

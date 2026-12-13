@@ -1,0 +1,1 @@
+{"kind":"sqlserver_columnstore_index_statement","params":{"index_name":"x","table_name":"x","columns":[],"clustered":false,"nonclustered":false,"order_columns":[]}}

@@ -13,7 +13,7 @@ maps those to SQL Server equivalents:
 These tests verify the rendered SQL and execute it against a real database
 in both DDL DEFAULT and SELECT contexts.
 """
-from rhosocial.activerecord.backend.expression.statements import auto_increment_parts  # noqa: E402
+from rhosocial.activerecord.migration.manager import TableMigrationManager  # noqa: E402
 import pytest
 
 from rhosocial.activerecord.backend.expression import (
@@ -21,7 +21,7 @@ from rhosocial.activerecord.backend.expression import (
     DropTableStatement,
     QueryStatement,
 )
-from rhosocial.activerecord.backend.expression.core import FunctionCall
+from rhosocial.activerecord.backend.expression.functions.function_call import FunctionCall
 from rhosocial.activerecord.backend.expression.functions.datetime import (
     current_timestamp,
     current_date,
@@ -125,12 +125,12 @@ class TestNiladicDDLContext:
             dialect=dialect,
             table=Table(dialect, table_name),
             columns=[
-                ColumnDefinition(dialect, 'id', auto_increment_parts(dialect, IntegerType(dialect))[0], constraints=[
+                ColumnDefinition(dialect, 'id', TableMigrationManager.integer_auto_increment_parts(dialect, IntegerType(dialect))[0], constraints=[
                     ColumnConstraint(
                         dialect,
                         branch=ColumnPrimaryKeyConstraint(dialect),
                     ),
-                ], attributes=auto_increment_parts(dialect, IntegerType(dialect))[1]),
+                ], attributes=TableMigrationManager.integer_auto_increment_parts(dialect, IntegerType(dialect))[1]),
                 ColumnDefinition(dialect, 'ts', TimestampType(dialect), constraints=[
                     ColumnConstraint(dialect, branch=ColumnDefaultConstraint(dialect, current_timestamp(dialect))),
                 ]),
@@ -166,12 +166,12 @@ class TestNiladicDDLContext:
             dialect=dialect,
             table=Table(dialect, table_name),
             columns=[
-                ColumnDefinition(dialect, 'id', auto_increment_parts(dialect, IntegerType(dialect))[0], constraints=[
+                ColumnDefinition(dialect, 'id', TableMigrationManager.integer_auto_increment_parts(dialect, IntegerType(dialect))[0], constraints=[
                     ColumnConstraint(
                         dialect,
                         branch=ColumnPrimaryKeyConstraint(dialect),
                     ),
-                ], attributes=auto_increment_parts(dialect, IntegerType(dialect))[1]),
+                ], attributes=TableMigrationManager.integer_auto_increment_parts(dialect, IntegerType(dialect))[1]),
                 ColumnDefinition(dialect, 'ts', TimestampType(dialect, precision=6), constraints=[
                     ColumnConstraint(
                         dialect,
@@ -233,12 +233,12 @@ class TestAsyncNiladicDDLContext:
             dialect=dialect,
             table=Table(dialect, table_name),
             columns=[
-                ColumnDefinition(dialect, 'id', auto_increment_parts(dialect, IntegerType(dialect))[0], constraints=[
+                ColumnDefinition(dialect, 'id', TableMigrationManager.integer_auto_increment_parts(dialect, IntegerType(dialect))[0], constraints=[
                     ColumnConstraint(
                         dialect,
                         branch=ColumnPrimaryKeyConstraint(dialect),
                     ),
-                ], attributes=auto_increment_parts(dialect, IntegerType(dialect))[1]),
+                ], attributes=TableMigrationManager.integer_auto_increment_parts(dialect, IntegerType(dialect))[1]),
                 ColumnDefinition(dialect, 'ts', TimestampType(dialect), constraints=[
                     ColumnConstraint(dialect, branch=ColumnDefaultConstraint(dialect, current_timestamp(dialect))),
                 ]),

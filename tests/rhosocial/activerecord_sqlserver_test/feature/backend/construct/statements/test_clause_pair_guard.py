@@ -48,7 +48,7 @@ import re
 import pytest
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
-from rhosocial.activerecord.backend.expression.core import Column
+from rhosocial.activerecord.backend.expression.column_types.column import Column
 from rhosocial.activerecord.backend.expression.objects import Schema, Sequence, Table, View
 from rhosocial.activerecord.backend.expression.statements.ddl_schema import (
     DropSchemaStatement,
@@ -72,16 +72,16 @@ from rhosocial.activerecord.backend.expression.statements.ddl_view import (
     DropViewStatement,
 )
 from rhosocial.activerecord.backend.expression.statements.dql import QueryStatement
-from rhosocial.activerecord.backend.expression.transaction import (
+from rhosocial.activerecord.backend.expression.statements.transaction import (
     BeginTransactionStatement,
     SetTransactionStatement,
 )
 from rhosocial.activerecord.backend.expression.types import IntegerType
 from rhosocial.activerecord.backend.impl.sqlserver.dialect import SQLServerDialect
-from rhosocial.activerecord.backend.impl.sqlserver.expression.alter_column import (
+from rhosocial.activerecord.backend.impl.sqlserver.expression.operators.alter_column import (
     SQLServerAlterColumn,
 )
-from rhosocial.activerecord.backend.impl.sqlserver.expression.columnstore import (
+from rhosocial.activerecord.backend.impl.sqlserver.expression.statements.columnstore import (
     SQLServerColumnstoreIndexStatement,
 )
 
@@ -494,12 +494,14 @@ class TestSentinelIsGone:
     """``cache=0`` is no longer a spelling of NO CACHE."""
 
     def test_alter_sequence_cache_zero_is_refused(self):
+        stmt = AlterSequenceStatement(_dialect(), _seq(_dialect()), cache=0)
         with pytest.raises(ValueError, match="cache must be a positive integer"):
-            AlterSequenceStatement(_dialect(), _seq(_dialect()), cache=0)
+            stmt.to_sql()
 
     def test_identity_cache_zero_is_refused(self):
+        clause = IdentityClause(_dialect(), cache=0)
         with pytest.raises(ValueError, match="cache must be a positive integer"):
-            IdentityClause(_dialect(), cache=0)
+            clause.to_sql()
 
 
 class TestDialectGapValueConstraints:

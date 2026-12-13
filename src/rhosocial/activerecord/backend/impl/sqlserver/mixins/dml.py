@@ -14,6 +14,9 @@ if TYPE_CHECKING:
 class SQLServerDMLMixin:
     """SQL Server INSERT / UPDATE / DELETE statement formatting."""
 
+    #: This module aggregates statement kinds; it answers no single question.
+    __capability_kind__ = "container"
+
     def format_insert_statement(self, expr: "InsertStatement") -> Tuple[str, tuple]:
         """
         Format INSERT statement with SQL Server-specific options.
@@ -154,7 +157,7 @@ class SQLServerDMLMixin:
         parts = ["DELETE FROM", table_sql]
 
         if expr.returning:
-            returning_sql, returning_params = self.format_returning_clause(expr.returning, default_table="DELETED")
+            returning_sql, returning_params = self.render_returning_clause(expr.returning, "DELETED")
             parts.append(returning_sql)
             all_params.extend(returning_params)
 

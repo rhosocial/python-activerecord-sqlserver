@@ -1,0 +1,1 @@
+{"kind":"sqlserver_pivot_expression","params":{"aggregate_function":"x","value_column":"x","pivot_column":"x","values":[],"alias":null}}

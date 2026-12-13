@@ -4,7 +4,7 @@
 T-SQL ``CREATE PROCEDURE`` and ``CREATE FUNCTION`` use a distinctive syntax
 (parameters with leading ``@``, ``RETURNS``, ``AS BEGIN ... END`` bodies)
 that differs from the SQL/PSM form used by other backends. This mixin
-provides the capability switches and the formatters used by the
+provides the support switches and the formatters used by the
 ``SQLServerCreateProcedureStatement`` / ``SQLServerCreateFunctionStatement``
 / ``SQLServerDropRoutineStatement`` expressions.
 """
@@ -14,7 +14,7 @@ from typing import Any, List, Optional, Tuple, TYPE_CHECKING
 from rhosocial.activerecord.backend.expression.objects import Function, Procedure
 
 if TYPE_CHECKING:
-    from ..expression.ddl.routine import (
+    from ..expression.statements.ddl.routine import (
         SQLServerCreateFunctionStatement,
         SQLServerCreateProcedureStatement,
         SQLServerDropRoutineStatement,
@@ -30,6 +30,9 @@ _ROUTINE_KINDS = ("PROCEDURE", "FUNCTION")
 
 class SQLServerRoutineMixin:
     """SQL Server stored procedure / function capability and formatting."""
+
+    #: This module aggregates statement kinds; it answers no single question.
+    __capability_kind__ = "container"
 
     def supports_procedure_introspection(self) -> bool:
         """SQL Server answers for its procedures from ``sys.procedures``.

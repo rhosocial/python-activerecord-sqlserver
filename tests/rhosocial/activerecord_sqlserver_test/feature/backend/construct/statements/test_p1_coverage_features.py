@@ -18,7 +18,7 @@ import pytest
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.impl.sqlserver.dialect import SQLServerDialect
-from rhosocial.activerecord.backend.impl.sqlserver.expression.option_hint import (
+from rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.option_hint import (
     SQLServerOptionHintClause,
     recompile_hint,
     maxdop_hint,
@@ -27,11 +27,11 @@ from rhosocial.activerecord.backend.impl.sqlserver.expression.option_hint import
     loop_join_hint,
     merge_join_hint,
 )
-from rhosocial.activerecord.backend.impl.sqlserver.expression.pivot import (
+from rhosocial.activerecord.backend.impl.sqlserver.expression.operators.pivot import (
     SQLServerPivotExpression,
     SQLServerUnpivotExpression,
 )
-from rhosocial.activerecord.backend.impl.sqlserver.expression.columnstore import (
+from rhosocial.activerecord.backend.impl.sqlserver.expression.statements.columnstore import (
     SQLServerColumnstoreIndexStatement,
 )
 from rhosocial.activerecord.backend.impl.sqlserver.mixins import (
@@ -193,28 +193,28 @@ class TestTablesampleAndSelectInto:
         assert dialect.supports_select_into() is True
 
     def test_tablesample_rows(self, dialect):
-        sql, params = dialect.format_tablesample_clause(10)
+        sql, params = dialect.render_tablesample_clause(10)
         assert sql == "TABLESAMPLE (10 ROWS)"
         assert params == ()
 
     def test_tablesample_rows_repeatable(self, dialect):
-        sql, params = dialect.format_tablesample_clause(10, repeatable=42)
+        sql, params = dialect.render_tablesample_clause(10, repeatable=42)
         assert sql == "TABLESAMPLE (10 ROWS) REPEATABLE (42)"
         assert params == ()
 
     def test_tablesample_percent(self, dialect):
-        sql, params = dialect.format_tablesample_clause(25, percentage=True)
+        sql, params = dialect.render_tablesample_clause(25, percentage=True)
         assert sql == "TABLESAMPLE (25 PERCENT)"
         assert params == ()
 
     def test_tablesample_percent_repeatable(self, dialect):
-        sql, params = dialect.format_tablesample_clause(25, percentage=True, repeatable=7)
+        sql, params = dialect.render_tablesample_clause(25, percentage=True, repeatable=7)
         assert sql == "TABLESAMPLE (25 PERCENT) REPEATABLE (7)"
         assert params == ()
 
     def test_tablesample_appended_to_query_sql(self, dialect):
         query_sql = _make_query(dialect).to_sql()[0]
-        ts_sql, _ = dialect.format_tablesample_clause(10, repeatable=42)
+        ts_sql, _ = dialect.render_tablesample_clause(10, repeatable=42)
         combined = f"{query_sql} {ts_sql}"
         assert combined == "SELECT [a], [b] FROM [t] TABLESAMPLE (10 ROWS) REPEATABLE (42)"
 
@@ -225,10 +225,10 @@ class TestTablesampleAndSelectInto:
         assert params == ()
 
     def test_select_into_with_where(self, dialect):
-        from rhosocial.activerecord.backend.expression import Column, Literal
+        from rhosocial.activerecord.backend.expression import Column, Parameter
         from rhosocial.activerecord.backend.expression.predicates import ComparisonPredicate
 
-        where = ComparisonPredicate(dialect, ">", Column(dialect, "id"), Literal(dialect, 5))
+        where = ComparisonPredicate(dialect, ">", Column(dialect, "id"), Parameter(dialect, 5))
         query = _make_query(dialect, where=where, select_into_table="new_table")
         sql, params = dialect.format_select_into_statement(query)
         assert sql == "SELECT [a], [b] INTO [new_table] FROM [t] WHERE [id] > ?"
@@ -355,7 +355,7 @@ class TestAlterColumn:
         from rhosocial.activerecord.backend.expression.objects import Table
         from rhosocial.activerecord.backend.expression.statements import AlterTableStatement
 
-        return AlterTableStatement(d, Table(d, "t"), actions=[action]).to_sql()[0]
+        return AlterTableStatement(d, Table(d, "t"), action=action).to_sql()[0]
 
     def _alter_column(self, d, column_name="c", operation="SET DATA TYPE", new_value=None, **options):
         from rhosocial.activerecord.backend.impl.sqlserver.expression import (

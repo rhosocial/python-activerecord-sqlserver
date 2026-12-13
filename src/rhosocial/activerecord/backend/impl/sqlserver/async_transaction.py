@@ -64,6 +64,9 @@ class AsyncSQLServerTransactionManager(AsyncTransactionManager):
         if effective_iso is None and isinstance(getattr(self, '_isolation_level', None), IsolationLevel):
             effective_iso = self._isolation_level
 
+        if effective_iso is not None:
+            self._validate_isolation_level(effective_iso)
+
         if snapshot:
             self._sqlserver_isolation_level = SQLServerIsolationLevel.SNAPSHOT
         elif effective_iso:

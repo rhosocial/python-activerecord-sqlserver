@@ -13,7 +13,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
-from rhosocial.activerecord.backend.expression import RawSQLPredicate
+from rhosocial.activerecord.backend.expression import ComparisonPredicate, Parameter
 from rhosocial.activerecord.backend.expression.objects import Table, Type
 from rhosocial.activerecord.backend.expression.statements.ddl_table import (
     ColumnCheckConstraint,
@@ -36,18 +36,18 @@ from rhosocial.activerecord.backend.expression.statements.ddl_type import (
 )
 from rhosocial.activerecord.backend.impl.dummy.expression import _DummyTypeAlterAction
 from rhosocial.activerecord.backend.impl.sqlserver.dialect import SQLServerDialect
-from rhosocial.activerecord.backend.impl.sqlserver.expression.ddl.type import (
+from rhosocial.activerecord.backend.impl.sqlserver.expression.statements.ddl.type import (
     SQLServerAliasTypeDefinition,
     SQLServerClrTypeDefinition,
     SQLServerDropTypeExpression,
     SQLServerRenameTypeStatement,
     SQLServerTableTypeDefinition,
 )
-from rhosocial.activerecord.backend.impl.sqlserver.expression.index import (
+from rhosocial.activerecord.backend.impl.sqlserver.expression.objects.index import (
     SQLServerIndexDefinition,
 )
 import rhosocial.activerecord.backend.expression.types as core_types
-import rhosocial.activerecord.backend.impl.sqlserver.expression.types as ss_types
+import rhosocial.activerecord.backend.impl.sqlserver.expression.types.types as ss_types
 
 
 V2005 = (9, 0, 0)
@@ -71,6 +71,16 @@ def alias(base_type_cls, version=V2022, nullability=None, **type_kwargs):
     return d, SQLServerAliasTypeDefinition(d, base, nullability=nullability)
 
 
+def _always_true(dialect):
+    """Typed, unparameterized CHECK predicate rendering as ``1 = 1``."""
+    return ComparisonPredicate(
+        dialect,
+        "=",
+        Parameter(dialect, 1, inline=True),
+        Parameter(dialect, 1, inline=True),
+    )
+
+
 class TestCapabilityBooleans:
     """The supports_* surface is a pure function of version and target."""
 
@@ -82,11 +92,9 @@ class TestCapabilityBooleans:
         assert d.supports_drop_type() is True
         assert d.supports_rename_type() is True
         assert d.supports_alter_type() is False
-        assert d.supports_type_alter_action(_DummyTypeAlterAction) is False
         assert d.supports_create_type_if_not_exists() is False
         assert d.supports_create_type_or_replace() is False
         assert d.supports_alter_type_if_exists() is False
-        assert d.supports_multiple_type_alter_actions() is False
         assert d.supports_drop_type_cascade() is False
         assert d.supports_drop_type_restrict() is False
 
@@ -168,14 +176,12 @@ class TestSupportedTypeDefinitions:
     )
     def test_definition_support_matrix(self, version, target, definition, expected):
         d = dialect(version, deployment_target=target)
-        assert d.supports_type_definition(definition) is expected
         assert (definition in d.supported_type_definitions()) is expected
 
     def test_non_class_definition_is_not_supported(self):
         d = dialect()
         assert d._definition_is_supported("not-a-class") is False
-        assert d.supports_type_definition("not-a-class") is False
-        assert d.supports_type_definition(object()) is False
+        assert d._definition_is_supported(object()) is False
 
 
 class TestNameAndStringHelpers:
@@ -256,7 +262,7 @@ class TestTableTypeColumnValidation:
             constraints=[
                 ColumnConstraint(
                     d,
-                    branch=ColumnCheckConstraint(d, RawSQLPredicate(d, "1 = 1")),
+                    branch=ColumnCheckConstraint(d, _always_true(d)),
                 )
             ],
         )
@@ -294,7 +300,7 @@ class TestTableTypeConstraintValidation:
 
     def test_validation_option_is_rejected(self):
         d = dialect()
-        branch = TableCheckConstraint(d, RawSQLPredicate(d, "1 = 1"))
+        branch = TableCheckConstraint(d, _always_true(d))
         constraint = TableConstraint(d, branch=branch, validation=MagicMock())
         with pytest.raises(UnsupportedFeatureError, match="validation"):
             d._format_table_type_constraint(constraint, memory_optimized=False)
@@ -302,15 +308,13 @@ class TestTableTypeConstraintValidation:
     def test_empty_rendered_sql_is_rejected(self, monkeypatch):
         d = dialect()
         constraint = TableConstraint(d, branch=TablePrimaryKeyConstraint(d, ["id"]))
-        monkeypatch.setattr(d, "format_table_constraint", lambda *a, **k: ("", ()))
+        monkeypatch.setattr(d, "render_table_constraint", lambda *a, **k: ("", ()))
         with pytest.raises(ValueError, match="did not render SQL"):
             d._format_table_type_constraint(constraint, memory_optimized=False)
 
     def test_memory_optimized_check_requires_2016(self):
         d = dialect(V2014)
-        constraint = TableConstraint(
-            d, branch=TableCheckConstraint(d, RawSQLPredicate(d, "1 = 1"))
-        )
+        constraint = TableConstraint(d, branch=TableCheckConstraint(d, _always_true(d)))
         with pytest.raises(UnsupportedFeatureError, match="2016"):
             d._format_table_type_constraint(constraint, memory_optimized=True)
 
@@ -555,7 +559,7 @@ class TestFormatAlterAndDropType:
             d.format_alter_type_statement(object())
         with pytest.raises(UnsupportedFeatureError, match="ALTER TYPE"):
             d.format_alter_type_statement(
-                AlterTypeStatement(d, Type(d, "t"), [action])
+                AlterTypeStatement(d, Type(d, "t"), action)
             )
 
     def test_format_type_alter_action(self):

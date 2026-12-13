@@ -1,0 +1,1 @@
+{"kind":"sqlserver_temporal_period_definition","params":{"start_column":"SysStartTime","end_column":"SysEndTime"}}

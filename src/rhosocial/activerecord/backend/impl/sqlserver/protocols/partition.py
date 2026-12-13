@@ -5,6 +5,10 @@ SQL Server supports table partitioning via partition functions and
 partition schemes (Enterprise Edition). This protocol extends the
 generic PartitionSupport contract with SQL Server-specific capabilities.
 
+The Enterprise feature set gates the partitioning *DDL* only:
+``supports_partition_metadata_introspection`` reads ``sys.partition_*`` and
+answers on every edition.
+
 Version Requirements:
 - SQL Server 2012+ (partitioning via columnstore indexes)
 - SQL Server 2008+ (basic partitioning)
@@ -15,7 +19,7 @@ from typing import Protocol, Tuple, runtime_checkable, TYPE_CHECKING
 from rhosocial.activerecord.backend.dialect.protocols import PartitionSupport
 
 if TYPE_CHECKING:
-    from rhosocial.activerecord.backend.impl.sqlserver.expression.partition import (
+    from rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts import (
         SQLServerDropPartitionFunctionExpression,
         SQLServerDropPartitionSchemeExpression,
         SQLServerPartitionFunctionExpression,
@@ -51,8 +55,8 @@ class SQLServerPartitionSupport(PartitionSupport, Protocol):
         """Whether CREATE PARTITION SCHEME is supported."""
         ...
 
-    def supports_switch_partition(self) -> bool:
-        """Whether ALTER TABLE ... SWITCH PARTITION is supported."""
+    def supports_exchange_partition(self) -> bool:
+        """Whether ALTER TABLE ... SWITCH PARTITION (exchange) is supported."""
         ...
 
     def supports_split_partition(self) -> bool:

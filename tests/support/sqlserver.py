@@ -95,6 +95,11 @@ class SQLServerScenario:
         each other.  The CI workflow used to pre-enable the option on its single
         ``test_db``; every directory now owns a database of its own, so it is
         enabled here, while the database is still free of other connections.
+
+        ``ALLOW_SNAPSHOT_ISOLATION`` is enabled too. It does not change the
+        default level; it makes the explicit ``SNAPSHOT`` level usable, which
+        the transaction tests request by name. A database without it answers
+        the first SNAPSHOT data access with error 3952 instead of downgrading.
         """
         backend = self.backend_class(
             connection_config=SQLServerConnectionConfig(
@@ -131,6 +136,11 @@ class SQLServerScenario:
             )
             backend.execute(
                 f"ALTER DATABASE {identifier} SET READ_COMMITTED_SNAPSHOT ON",
+                (),
+                options=DDL_OPTIONS,
+            )
+            backend.execute(
+                f"ALTER DATABASE {identifier} SET ALLOW_SNAPSHOT_ISOLATION ON",
                 (),
                 options=DDL_OPTIONS,
             )

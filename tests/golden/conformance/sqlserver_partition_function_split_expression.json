@@ -1,0 +1,1 @@
+{"kind":"sqlserver_partition_function_split_expression","params":{"function_name":"x","boundary_value":null}}

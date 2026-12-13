@@ -39,12 +39,12 @@ spell at all were already driven through the two-spelling pair walk in
 ``test_clause_pair_guard.py``; duplicating the assertions would
 let the two files disagree.
 """
-from rhosocial.activerecord.backend.expression.statements import auto_increment_parts  # noqa: E402
+from rhosocial.activerecord.migration.manager import TableMigrationManager  # noqa: E402
 
 import pytest
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
-from rhosocial.activerecord.backend.expression.core import Column
+from rhosocial.activerecord.backend.expression.column_types.column import Column
 from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.expression.predicates import ComparisonPredicate
 from rhosocial.activerecord.backend.expression.statements.ddl_alter import (
@@ -165,7 +165,7 @@ class TestMeasuredConstraintSwitchValues:
         both places, with core's mixin ordered first, would satisfy the first
         check and still have its value decided in another repository.
         """
-        from rhosocial.activerecord.backend.dialect.mixins.ddl_table import (
+        from rhosocial.activerecord.backend.dialect.mixins.constraint import (
             ConstraintMixin,
         )
 
@@ -302,6 +302,81 @@ class TestAlterSideRefusals:
         with pytest.raises(UnsupportedFeatureError):
             action.to_sql()
 
+    def test_drop_constraint_by_kind_refused(self):
+        """T-SQL drops constraints by name; a declaration has no spelling.
+
+        The probe stays at core's ``False`` default -- SQL Server spells
+        ``DROP CONSTRAINT <name>`` only, never ``DROP PRIMARY KEY`` /
+        ``DROP UNIQUE (<cols>)`` / ``DROP FOREIGN KEY (<cols>)`` -- so a
+        declaration-only action is refused by kind, exactly as core decides it.
+        """
+        d = _dialect()
+        assert d.supports_drop_constraint_by_kind() is False
+        action = DropTableConstraintAction(
+            d,
+            constraint=TableConstraint(
+                d, branch=TablePrimaryKeyConstraint(d, ["id"])
+            ),
+        )
+        with pytest.raises(UnsupportedFeatureError, match="DROP CONSTRAINT by kind"):
+            action.to_sql()
+
+    def test_drop_constraint_equal_name_confirms_and_renders(self):
+        """A declaration naming the same constraint only confirms the name.
+
+        Core's address rule resolves this action to ``"name"``; the declaration
+        adds no second address, so the render is byte-for-byte the name-only
+        form.
+        """
+        d = _dialect()
+        action = DropTableConstraintAction(
+            d,
+            "pk",
+            constraint=TableConstraint(
+                d, branch=TablePrimaryKeyConstraint(d, ["id"]), name="pk"
+            ),
+        )
+        sql, params = action.to_sql()
+        assert sql == "DROP CONSTRAINT [pk]"
+        assert params == ()
+
+    def test_drop_constraint_differing_name_refused_as_ambiguous(self):
+        """Two disagreeing names are an ambiguous address, never a preference."""
+        d = _dialect()
+        action = DropTableConstraintAction(
+            d,
+            "pk",
+            constraint=TableConstraint(
+                d, branch=TablePrimaryKeyConstraint(d, ["id"]), name="other"
+            ),
+        )
+        with pytest.raises(
+            UnsupportedFeatureError, match="DROP CONSTRAINT address"
+        ):
+            action.to_sql()
+
+    def test_drop_constraint_unnamed_declaration_refused_as_ambiguous(self):
+        """An unnamed declaration beside a name is also an ambiguous address."""
+        d = _dialect()
+        action = DropTableConstraintAction(
+            d,
+            "pk",
+            constraint=TableConstraint(
+                d, branch=TablePrimaryKeyConstraint(d, ["id"])
+            ),
+        )
+        with pytest.raises(
+            UnsupportedFeatureError, match="DROP CONSTRAINT address"
+        ):
+            action.to_sql()
+
+    def test_drop_constraint_with_no_address_refused(self):
+        """Neither a name nor a declaration is refused, as core's formatter does."""
+        d = _dialect()
+        action = DropTableConstraintAction(d)
+        with pytest.raises(ValueError, match="requires constraint_name or constraint"):
+            action.to_sql()
+
 
 class TestColumnLevelNarrowing:
     """The column-level refusal, and the coupling it works around.
@@ -410,13 +485,13 @@ class TestColumnLevelNarrowing:
         column = ColumnDefinition(
             d,
             "id",
-            auto_increment_parts(d, IntegerType(d))[0],
+            TableMigrationManager.integer_auto_increment_parts(d, IntegerType(d))[0],
             constraints=[
                 ColumnConstraint(
                     d, branch=ColumnPrimaryKeyConstraint(d)
                 )
             ],
-         attributes=auto_increment_parts(d, IntegerType(d))[1])
+         attributes=TableMigrationManager.integer_auto_increment_parts(d, IntegerType(d))[1])
         sql, params = column.to_sql()
         assert sql == "[id] INT PRIMARY KEY IDENTITY(1, 1)"
         assert params == ()

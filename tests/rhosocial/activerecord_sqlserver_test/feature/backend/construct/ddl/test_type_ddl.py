@@ -3,21 +3,12 @@
 
 import pytest
 
-from rhosocial.activerecord.backend.expression import RawSQLPredicate
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
+from rhosocial.activerecord.backend.expression import ComparisonPredicate, Parameter
 from rhosocial.activerecord.backend.dialect.mixins import UserDefinedTypeMixin
 from rhosocial.activerecord.backend.dialect.protocols import (
     CreateTypeSupport,
     DropTypeSupport,
-)
-from rhosocial.activerecord.backend.expression.serialization import (
-    default_registry,
-    deserialize,
-    deserialize_json,
-    deserialize_xml,
-    serialize,
-    serialize_json,
-    serialize_xml,
 )
 from rhosocial.activerecord.backend.expression.statements import (
     AlterTypeStatement,
@@ -42,14 +33,14 @@ from rhosocial.activerecord.backend.impl.dummy.expression import _DummyTypeAlter
 from rhosocial.activerecord.backend.impl.sqlserver.backend import SQLServerBackend
 from rhosocial.activerecord.backend.impl.sqlserver.config import SQLServerConnectionConfig
 from rhosocial.activerecord.backend.impl.sqlserver.dialect import SQLServerDialect
-from rhosocial.activerecord.backend.impl.sqlserver.expression.ddl.type import (
+from rhosocial.activerecord.backend.impl.sqlserver.expression.statements.ddl.type import (
     SQLServerAliasTypeDefinition,
     SQLServerClrTypeDefinition,
     SQLServerDropTypeExpression,
     SQLServerRenameTypeStatement,
     SQLServerTableTypeDefinition,
 )
-from rhosocial.activerecord.backend.impl.sqlserver.expression.index import (
+from rhosocial.activerecord.backend.impl.sqlserver.expression.objects.index import (
     SQLServerIndexDefinition,
 )
 from rhosocial.activerecord.backend.impl.sqlserver.mixins import SQLServerTypeDDLMixin
@@ -67,6 +58,21 @@ SQL_SERVER_2019 = (15, 0, 0)
 SQL_SERVER_2022 = (16, 0, 0)
 
 
+def _always_true(dialect):
+    """Typed, unparameterized CHECK predicate rendering as ``1 = 1``."""
+    return ComparisonPredicate(
+        dialect,
+        "=",
+        Parameter(dialect, 1, inline=True),
+        Parameter(dialect, 1, inline=True),
+    )
+
+
+def test_always_true_fixture_is_typed_and_unparameterized():
+    pred = _always_true(SQLServerDialect())
+    assert pred.to_sql() == ("1 = 1", ())
+
+
 def test_type_protocol_and_mro():
     dialect = SQLServerDialect(SQL_SERVER_2022)
     assert issubclass(SQLServerUserDefinedTypeSupport, CreateTypeSupport)
@@ -79,9 +85,11 @@ def test_type_protocol_and_mro():
     mro = SQLServerDialect.__mro__
     assert mro.index(SQLServerTypeDDLMixin) < mro.index(UserDefinedTypeMixin)
     # A subclass must precede each of its bases, or its extra methods are
-    # shadowed rather than added to.
-    assert mro.index(SQLServerUserDefinedTypeSupport) < mro.index(CreateTypeSupport)
-    assert mro.index(SQLServerUserDefinedTypeSupport) < mro.index(DropTypeSupport)
+    # shadowed rather than added to. The protocols are satisfied structurally,
+    # so they are not MRO members at all.
+    assert SQLServerUserDefinedTypeSupport not in mro
+    assert CreateTypeSupport not in mro
+    assert DropTypeSupport not in mro
 
 
 def test_type_capability_version_boundaries():
@@ -92,9 +100,9 @@ def test_type_capability_version_boundaries():
     sql2016 = SQLServerDialect(SQL_SERVER_2016)
 
     assert sql2005.supports_type_objects() is True
-    assert sql2005.supports_type_definition(SQLServerAliasTypeDefinition) is True
-    assert sql2005.supports_type_definition(SQLServerTableTypeDefinition) is False
-    assert sql2008.supports_type_definition(SQLServerTableTypeDefinition) is True
+    assert SQLServerAliasTypeDefinition in sql2005.supported_type_definitions()
+    assert SQLServerTableTypeDefinition not in sql2005.supported_type_definitions()
+    assert SQLServerTableTypeDefinition in sql2008.supported_type_definitions()
     assert sql2012.supports_memory_optimized_table_types() is False
     assert sql2014.supports_memory_optimized_table_types() is True
     memory_definition = SQLServerTableTypeDefinition(
@@ -109,7 +117,6 @@ def test_type_capability_version_boundaries():
     assert sql2016.supports_create_type_if_not_exists() is False
     assert sql2016.supports_create_type_or_replace() is False
     assert sql2016.supports_alter_type() is False
-    assert sql2016.supports_type_alter_action(_DummyTypeAlterAction) is False
     table_definition = SQLServerTableTypeDefinition(
         sql2005,
         columns=[ColumnDefinition(sql2005, "id", IntegerType(sql2005))],
@@ -129,13 +136,13 @@ def test_clr_definition_is_platform_gated():
     definition = SQLServerClrTypeDefinition(sqlserver, "sample_assembly", "Sample.Type")
 
     assert sqlserver.supports_clr_type_definition() is True
-    assert sqlserver.supports_type_definition(SQLServerClrTypeDefinition) is True
+    assert SQLServerClrTypeDefinition in sqlserver.supported_type_definitions()
     assert managed_instance.supports_clr_type_definition() is True
-    assert managed_instance.supports_type_definition(SQLServerClrTypeDefinition) is True
+    assert SQLServerClrTypeDefinition in managed_instance.supported_type_definitions()
     assert azure.supports_clr_type_definition() is False
-    assert azure.supports_type_definition(SQLServerClrTypeDefinition) is False
+    assert SQLServerClrTypeDefinition not in azure.supported_type_definitions()
     assert fabric.supports_clr_type_definition() is False
-    assert fabric.supports_type_definition(SQLServerClrTypeDefinition) is False
+    assert SQLServerClrTypeDefinition not in fabric.supported_type_definitions()
     with pytest.raises(UnsupportedFeatureError):
         CreateTypeStatement(azure, Type(azure, "clr_type"), definition).to_sql()
 
@@ -322,7 +329,7 @@ def test_memory_table_type_column_key_constraints_use_nonclustered():
 
 def test_memory_table_type_rejects_unsupported_constraints():
     dialect = SQLServerDialect(SQL_SERVER_2014)
-    check = RawSQLPredicate(dialect, "1 = 1")
+    check = _always_true(dialect)
     definitions = [
         SQLServerTableTypeDefinition(
             dialect,
@@ -402,7 +409,7 @@ def test_memory_table_type_check_and_unique_version_gates():
                 "id",
                 IntegerType(sql2014),
                 constraints=[
-                    ColumnConstraint(sql2014, branch=ColumnCheckConstraint(sql2014, RawSQLPredicate(sql2014, "1 = 1")))
+                    ColumnConstraint(sql2014, branch=ColumnCheckConstraint(sql2014, _always_true(sql2014)))
                 ],
             )
         ],
@@ -439,7 +446,7 @@ def test_memory_table_type_check_and_unique_version_gates():
                 "id",
                 IntegerType(sql2016),
                 constraints=[
-                    ColumnConstraint(sql2016, branch=ColumnCheckConstraint(sql2016, RawSQLPredicate(sql2016, "1 = 1")))
+                    ColumnConstraint(sql2016, branch=ColumnCheckConstraint(sql2016, _always_true(sql2016)))
                 ],
             ),
             ColumnDefinition(
@@ -600,7 +607,7 @@ def test_create_and_drop_type_fail_fast_options():
 def test_alter_type_is_explicitly_unsupported():
     dialect = SQLServerDialect(SQL_SERVER_2022)
     action = _DummyTypeAlterAction(dialect, "renamed")
-    expression = AlterTypeStatement(dialect, Type(dialect, "status"), [action])
+    expression = AlterTypeStatement(dialect, Type(dialect, "status"), action)
 
     with pytest.raises(UnsupportedFeatureError, match="ALTER TYPE"):
         expression.to_sql()
@@ -620,41 +627,6 @@ def test_rename_type_uses_sp_rename():
         "N'new]name', N'USERDATATYPE'",
         (),
     )
-
-
-def test_type_expressions_are_explicitly_registered():
-    """The backend's type nodes assemble into the framework kind registry.
-
-    Writing an artifact needs no registry: the node reports its own kind.
-    Reading one resolves the kind through the framework's default registry,
-    which this backend's expression module fills at import -- so the three
-    codec channels round-trip these backend-owned kinds through the same
-    default path the core's own classes use.
-    """
-    dialect = SQLServerDialect(SQL_SERVER_2022)
-    expressions = (
-        SQLServerAliasTypeDefinition(dialect, IntegerType(dialect)),
-        SQLServerClrTypeDefinition(dialect, "assembly", "Class"),
-        SQLServerTableTypeDefinition(
-            dialect,
-            columns=[ColumnDefinition(dialect, "id", IntegerType(dialect))],
-        ),
-        SQLServerDropTypeExpression(dialect, Type(dialect, "type_name")),
-        SQLServerRenameTypeStatement(dialect, "old_name", "new_name"),
-    )
-    for expression in expressions:
-        # The kind whitelist is keyed by the kind derived from the class
-        # name; this backend fills the default registry at import.
-        kind = type(expression).kind()
-        assert default_registry().resolve_node(kind) is type(expression)
-        for encoder, decoder in (
-            (serialize, deserialize),
-            (serialize_json, deserialize_json),
-            (serialize_xml, deserialize_xml),
-        ):
-            restored = decoder(encoder(expression), dialect)
-            assert type(restored) is type(expression)
-            assert encoder(restored) == encoder(expression)
 
 
 def test_table_type_rejects_foreign_key_constraint():

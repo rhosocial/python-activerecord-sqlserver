@@ -19,11 +19,11 @@ from rhosocial.activerecord.backend.impl.sqlserver.dialect import (
     SQL_SERVER_2022,
     SQLServerDialect,
 )
-from rhosocial.activerecord.backend.impl.sqlserver.expression.locking import (
+from rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.locking import (
     SQLServerTableHint,
     SQLServerTableHintClause,
 )
-from rhosocial.activerecord.backend.impl.sqlserver.expression.option_hint import (
+from rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.option_hint import (
     SQLServerOptionHintClause,
 )
 from rhosocial.activerecord.backend.expression.query_parts import GroupingClause
@@ -47,28 +47,28 @@ class TestPaginationOffsetFetch:
 
     @pytest.mark.parametrize("version", [(11, 0, 0), (13, 0, 0), (15, 0, 0), (16, 0, 0)])
     def test_offset_fetch_snapshot(self, version):
-        sql, params = SQLServerDialect(version).format_limit_offset(10, 5)
+        sql, params = SQLServerDialect(version).render_limit_offset(10, 5)
         assert sql == "OFFSET 5 ROWS FETCH NEXT 10 ROWS ONLY"
         assert params == ()
 
     @pytest.mark.parametrize("version", [(11, 0, 0), (13, 0, 0), (15, 0, 0), (16, 0, 0)])
     def test_limit_only_defaults_offset_to_zero(self, version):
-        sql, _ = SQLServerDialect(version).format_limit_offset(limit=7)
+        sql, _ = SQLServerDialect(version).render_limit_offset(limit=7)
         assert sql == "OFFSET 0 ROWS FETCH NEXT 7 ROWS ONLY"
 
     @pytest.mark.parametrize("version", [(11, 0, 0), (13, 0, 0), (15, 0, 0), (16, 0, 0)])
     def test_offset_only_has_no_fetch(self, version):
-        sql, _ = SQLServerDialect(version).format_limit_offset(offset=9)
+        sql, _ = SQLServerDialect(version).render_limit_offset(offset=9)
         assert sql == "OFFSET 9 ROWS"
         assert "FETCH" not in sql
 
     @pytest.mark.parametrize("version", [(11, 0, 0), (13, 0, 0), (15, 0, 0), (16, 0, 0)])
     def test_both_none_renders_nothing(self, version):
-        assert SQLServerDialect(version).format_limit_offset() == ("", ())
+        assert SQLServerDialect(version).render_limit_offset() == ("", ())
 
     def test_pre_2012_raises_with_row_number_suggestion(self):
         with pytest.raises(UnsupportedFeatureError) as exc:
-            SQLServerDialect((10, 0, 0)).format_limit_offset(10, 5)
+            SQLServerDialect((10, 0, 0)).render_limit_offset(10, 5)
         assert "ROW_NUMBER()" in str(exc.value.suggestion)
 
     def test_clause_variant_pre_2012_raises(self):
@@ -138,7 +138,7 @@ class TestFunctionCapabilityMatrix:
         ],
     )
     def test_json_function_gates(self, function, version, expected):
-        assert SQLServerDialect(version).supports_json_function(function) is expected
+        assert SQLServerDialect(version).is_json_function_available(function) is expected
 
     @pytest.mark.parametrize(
         ("version", "json_bits"),
@@ -289,8 +289,8 @@ class TestRenderingSnapshots:
         assert multiple == ("WITH (NOLOCK, READCOMMITTED)", ())
 
     def test_locking_hints_gain_readpast_only_on_2019_plus(self):
-        base = SQLServerDialect((13, 0, 0)).format_table_hint_locking("UPDLOCK, READPAST")
-        newer = SQLServerDialect((15, 0, 0)).format_table_hint_locking("UPDLOCK, READPAST")
+        base = SQLServerDialect((13, 0, 0)).render_table_hint_locking("UPDLOCK, READPAST")
+        newer = SQLServerDialect((15, 0, 0)).render_table_hint_locking("UPDLOCK, READPAST")
         assert base == ("WITH (UPDLOCK, ROWLOCK)", ())  # READPAST silently dropped pre-2019
         assert newer == ("WITH (UPDLOCK, ROWLOCK, READPAST)", ())
 
@@ -338,7 +338,11 @@ class TestRenderingSnapshots:
                 )
             ],
             when_not_matched=[
-                MergeAction(dialect=d, action_type=MergeActionType.INSERT, assignments={"id": Column(d, "id", "source")})
+                MergeAction(
+                    dialect=d,
+                    action_type=MergeActionType.INSERT,
+                    assignments={"id": Column(d, "id", "source")},
+                )
             ],
             output=["inserted.id"],
             output_action=True,
@@ -394,11 +398,20 @@ class TestRenderingSnapshots:
         assert analyze_profile == "SET STATISTICS PROFILE ON; SELECT 1; SET STATISTICS PROFILE OFF"
         assert analyze_xml == "SET STATISTICS XML ON; SELECT 1; SET STATISTICS XML OFF"
 
-    def test_explain_format_support_matrix(self):
+    def test_explain_format_switches(self):
         d = SQLServerDialect((16, 0, 0))
-        assert d.supports_explain_format("TEXT") is True
-        assert d.supports_explain_format("XML") is True
-        assert d.supports_explain_format("JSON") is False
+        assert d.supports_explain_format_text() is True
+        assert d.supports_explain_format_xml() is True
+        assert d.supports_explain_format_json() is False
+        assert d.supports_explain_format_yaml() is False
+        assert d.supports_explain_format_tree() is False
+        assert d.supports_explain_format_traditional() is False
+        assert d.supports_explain_verbose() is False
+        assert d.supports_explain_costs() is False
+        assert d.supports_explain_buffers() is False
+        assert d.supports_explain_timing() is False
+        assert d.supports_explain_settings() is False
+        assert d.supports_explain_wal() is False
 
     def test_option_query_hint_clause(self):
         clause = SQLServerOptionHintClause(
@@ -408,13 +421,14 @@ class TestRenderingSnapshots:
 
     def test_top_n_clause_variants(self):
         d = SQLServerDialect((16, 0, 0))
-        assert d.format_top_n_clause(10) == ("TOP 10", ())
-        assert d.format_top_n_clause(5, percentage=True) == ("TOP 5 PERCENT", ())
+        assert d.render_top_n_clause(10) == ("TOP 10", ())
+        assert d.render_top_n_clause(5, percentage=True) == ("TOP 5 PERCENT", ())
 
     def test_lateral_renders_as_apply(self):
-        from rhosocial.activerecord.backend.expression.core import Literal, Subquery
+        from rhosocial.activerecord.backend.expression.value_types.parameter import Parameter
+        from rhosocial.activerecord.backend.expression.sources.subquery import Subquery
         from rhosocial.activerecord.backend.expression.objects import Table
-        from rhosocial.activerecord.backend.expression.query_sources import (
+        from rhosocial.activerecord.backend.expression.sources.query_sources import (
             LateralExpression,
         )
         from rhosocial.activerecord.backend.expression.statements.dql import (
@@ -427,7 +441,7 @@ class TestRenderingSnapshots:
             # The formatter takes the LateralExpression node, which is what
             # to_sql() passes; it no longer takes the node's pieces.
             query = QueryStatement(
-                d, select=[Literal(d, 1)], from_=Table(d, "items")
+                d, select=[Parameter(d, 1)], from_=Table(d, "items")
             )
             return LateralExpression(
                 d, Subquery(d, query), join_type=join_type, alias="x"

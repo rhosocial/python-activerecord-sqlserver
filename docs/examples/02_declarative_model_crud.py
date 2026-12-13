@@ -10,7 +10,7 @@ from typing import Annotated, ClassVar
 
 from rhosocial.activerecord.backend.impl.sqlserver.backend import SQLServerBackend
 from rhosocial.activerecord.backend.impl.sqlserver.config import SQLServerConnectionConfig
-from rhosocial.activerecord.backend.impl.sqlserver.expression.types import SQLServerNVarCharType
+from rhosocial.activerecord.backend.impl.sqlserver.expression.types.types import SQLServerNVarCharType
 from rhosocial.activerecord.base import FieldProxy, UseSqlType
 from rhosocial.activerecord.field import DefaultTimestampMixin, IntegerPKMixin
 from rhosocial.activerecord.model import ActiveRecord

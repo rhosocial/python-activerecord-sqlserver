@@ -8,14 +8,15 @@ specific behaviors and SQL dialect.
 """
 
 import logging
+import threading
 import time
 from contextvars import ContextVar
-from typing import Any, Dict, List, Optional, Tuple, Type
+from typing import Any, List, Optional, Tuple
 
 import pyodbc
-from pyodbc import Error as PyODBCError, InterfaceError
+from pyodbc import Error as PyODBCError
 
-from rhosocial.activerecord.backend.base import StorageBackend
+from rhosocial.activerecord.backend.base import StorageBackend, ensure_reconnect_allowed
 from rhosocial.activerecord.backend.base.execution_logging import (
     log_batch_start,
     log_batch_summary,
@@ -51,11 +52,11 @@ class SQLServerUnicodeDialect(SQLServerDialect):
     unit tests keep observing ``VARCHAR``.
     """
 
-    def format_data_type_varchar(self, data_type):
-        return (f"NVARCHAR({data_type.length})" if data_type.length is not None else "NVARCHAR(255)"), ()
+    def format_data_type_varchar(self, expr: Any) -> Tuple[str, tuple]:
+        return (f"NVARCHAR({expr.length})" if expr.length is not None else "NVARCHAR(255)"), ()
 
-    def format_data_type_char(self, data_type):
-        return (f"NCHAR({data_type.length})" if data_type.length is not None else "NCHAR(1)"), ()
+    def format_data_type_char(self, expr: Any) -> Tuple[str, tuple]:
+        return (f"NCHAR({expr.length})" if expr.length is not None else "NCHAR(1)"), ()
 
 
 class SQLServerBackend(
@@ -166,6 +167,10 @@ class SQLServerBackend(
         )
         self._connection = None
         self._transaction_manager = None
+        # Serialises connect/disconnect/reconnect/ping. Re-entrant because
+        # connect() initialises the session through execute(), which may
+        # itself probe and (in a pathological case) reconnect.
+        self._connection_lock = threading.RLock()
         self._default_suggestions_cache = None
         self._execution_noscan: ContextVar[Optional[bool]] = ContextVar(
             "sqlserver_execution_noscan", default=None
@@ -203,6 +208,7 @@ class SQLServerBackend(
             SQLServerBitStringAdapter,
             SQLServerRangeAdapter,
             SQLServerMacAddressAdapter,
+            SQLServerIPAddressAdapter,
             SQLServerHierarchyIdAdapter,
         )
         sqlserver_adapters = [
@@ -219,6 +225,7 @@ class SQLServerBackend(
             SQLServerBitStringAdapter(),
             SQLServerRangeAdapter(),
             SQLServerMacAddressAdapter(),
+            SQLServerIPAddressAdapter(),
             # Registered under the ``hierarchyid`` column type only, never under
             # a Python target: a ``str`` suggestion would put this adapter on
             # every text field. A field opts in with
@@ -246,9 +253,6 @@ class SQLServerBackend(
 
         self.log(logging.DEBUG, "Registered SQL Server-specific type adapters.")
 
-    def get_default_adapter_suggestions(self) -> Dict[Type, Tuple[Any, Type]]:
-        return super().get_default_adapter_suggestions()
-
     def connect(self) -> None:
         """Establish connection to SQL Server database.
         
@@ -259,54 +263,81 @@ class SQLServerBackend(
         Raises:
             ConnectionError: If connection fails
         """
-        try:
-            conn_str = self.config.build_connection_string()
-            
-            self.log(
-                logging.INFO,
-                f"Connecting to SQL Server: {self.config.host}:{self.config.port}/{self.config.database}"
-            )
-            
-            conn_args = {
-                'autocommit': self.config.autocommit,
-                'timeout': self.config.timeout,
-            }
-            
-            self._connection = pyodbc.connect(conn_str, **conn_args)
-            
-            self.log(logging.INFO, "Connected to SQL Server database successfully")
-            self.introspect_and_adapt()
-            
-        except PyODBCError as e:
-            self.log(logging.DEBUG, f"Failed to connect to SQL Server: {str(e)}")
-            raise ConnectionError(f"Failed to connect to SQL Server: {str(e)}") from e
+        with self._connection_lock:
+            # Two threads that both saw "no connection" must not each open
+            # one: the second would overwrite the first and leak it.
+            if self._connection is not None:
+                return
+            try:
+                conn_str = self.config.build_connection_string()
+
+                self.log(
+                    logging.INFO,
+                    f"Connecting to SQL Server: {self.config.host}:{self.config.port}/{self.config.database}"
+                )
+
+                conn_args = {
+                    'autocommit': self.config.autocommit,
+                    'timeout': self.config.timeout,
+                }
+
+                self._connection = pyodbc.connect(conn_str, **conn_args)
+
+                self.log(logging.INFO, "Connected to SQL Server database successfully")
+                self.introspect_and_adapt()
+
+            except PyODBCError as e:
+                self.log(logging.DEBUG, f"Failed to connect to SQL Server: {str(e)}")
+                raise ConnectionError(f"Failed to connect to SQL Server: {str(e)}") from e
     
     def disconnect(self) -> None:
         """Close connection to SQL Server database.
-        
-        Safely closes the database connection, rolling back any
-        active transaction first.
+
+        An active transaction is rolled back first. Whatever happens to that
+        rollback (it typically fails when the session already died), the
+        connection object and the transaction manager are cleared in
+        ``finally``: keeping a dead connection around would let the next
+        statement silently run outside the caller's transaction.
         """
-        if self._connection:
-            try:
-                if self.transaction_manager.is_active:
-                    self.transaction_manager.rollback()
-                
-                self._connection.close()
+        with self._connection_lock:
+            connection = self._connection
+            manager = self._transaction_manager
+            if connection is None:
                 self._connection = None
+                self._cursor = None
+                self._transaction_manager = None
+                self.log(logging.DEBUG, "Disconnect called on already closed connection")
+                return
+
+            self.log(logging.INFO, "Disconnecting from SQL Server database")
+            try:
+                if manager is not None and manager.is_active:
+                    self.log(logging.WARNING, "Active transaction detected during disconnect, rolling back")
+                    try:
+                        manager.rollback()
+                    except Exception as exc:  # noqa: BLE001 - the close must still run
+                        self.log(
+                            logging.WARNING,
+                            f"Rollback during disconnect failed; the transaction outcome is "
+                            f"unknown and the manager is discarded: {exc}",
+                        )
+                connection.close()
                 self.log(logging.INFO, "Disconnected from SQL Server database")
-                
             except PyODBCError as e:
                 self.log(logging.WARNING, f"Error during disconnect: {str(e)}")
+            finally:
                 self._connection = None
-    
+                self._cursor = None
+                self._transaction_manager = None
+
     def _get_cursor(self):
         """Get a database cursor, ensuring connection is active.
         
         This method implements automatic connection health checking:
         - Checks if connection object exists
         - Verifies connection with a lightweight query
-        - Automatically reconnects if connection was lost
+        - Automatically reconnects if connection was lost -- but never while a
+          transaction owns the connection (see ``ensure_reconnect_allowed``)
         
         Returns:
             Database cursor object
@@ -314,19 +345,51 @@ class SQLServerBackend(
         if not self._connection:
             self.log(logging.DEBUG, "No connection, connecting...")
             self.connect()
-        
-        try:
-            probe, probe_params = health_check_sql(self.dialect)
-            cursor = self._connection.cursor()
-            cursor.execute(probe, probe_params)
-            cursor.fetchone()
-            cursor.close()
-        except (PyODBCError, InterfaceError) as e:
-            self.log(logging.DEBUG, f"Connection lost, reconnecting: {str(e)}")
-            self.disconnect()
-            self.connect()
-        
+        else:
+            try:
+                probe, probe_params = health_check_sql(self.dialect)
+                cursor = self._connection.cursor()
+                try:
+                    cursor.execute(probe, probe_params)
+                    cursor.fetchone()
+                finally:
+                    cursor.close()
+            except (PyODBCError, OSError) as error:
+                self.log(logging.DEBUG, f"Connection lost, reconnecting: {str(error)}")
+                ensure_reconnect_allowed(self, "reconnect after a lost connection")
+                if not self._reconnect():
+                    raise ConnectionError(
+                        "Failed to reconnect to SQL Server after the connection was lost"
+                    ) from error
+
         return self._connection.cursor()
+
+    def _reconnect(self) -> bool:
+        """Attempt to reconnect to the SQL Server instance.
+
+        Returns:
+            True if reconnection was successful, False otherwise.
+
+        Raises:
+            ConnectionLostError: If a transaction owns the connection; the
+                caller must roll it back or abort it first.
+        """
+        stale = self._connection
+        with self._connection_lock:
+            # Another thread may have replaced the connection while this one
+            # waited for the lock; reconnecting again would kill a healthy one.
+            if self._connection is not None and self._connection is not stale:
+                return True
+            ensure_reconnect_allowed(self, "reconnect")
+            try:
+                self.log(logging.INFO, "Attempting to reconnect...")
+                self.disconnect()
+                self.connect()
+                self.log(logging.INFO, "Reconnection successful")
+                return True
+            except Exception as e:
+                self.log(logging.WARNING, f"Reconnection failed: {str(e)}")
+                return False
     
     def execute(
         self,
@@ -382,6 +445,19 @@ class SQLServerBackend(
         explain_split = self._split_explain_statement(sql)
         if explain_split is not None:
             set_clause, statement = explain_split
+            if params:
+                from rhosocial.activerecord.backend.impl.sqlserver.mixins.backend_mixin import (
+                    _inline_plan_params,
+                )
+
+                statement = _inline_plan_params(statement, params)
+                params = None
+            if set_clause.upper().startswith("STATISTICS"):
+                return self._execute_explain_actual(
+                    statement,
+                    params,
+                    xml=set_clause.upper().endswith("XML"),
+                )
             self._execute_control_sql(f"SET {set_clause} ON")
             try:
                 return self._execute_with_options(statement, params, options)
@@ -412,6 +488,54 @@ class SQLServerBackend(
             return super().execute(sql, params, options=options)
         finally:
             self._execution_noscan.reset(token)
+
+    def _execute_explain_actual(
+        self,
+        statement_sql: str,
+        params: Optional[Tuple] = None,
+        *,
+        xml: bool = False,
+    ) -> QueryResult:
+        """Execute a statement with STATISTICS on and return only the plan.
+
+        ``SET STATISTICS PROFILE/XML`` returns the statement's own result set
+        first and the plan afterwards. The CLI wants the plan, so every set is
+        consumed and the one that looks like a plan is returned.
+        """
+        from rhosocial.activerecord.backend.impl.sqlserver.mixins.backend_mixin import (
+            _plan_result_set,
+        )
+
+        switch = "STATISTICS XML" if xml else "STATISTICS PROFILE"
+        self._execute_control_sql(f"SET {switch} ON")
+        cursor = self._get_cursor()
+        start = time.perf_counter()
+        try:
+            params = unwrap_sensitive(params)
+            if params:
+                cursor.execute(statement_sql, params)
+            else:
+                cursor.execute(statement_sql)
+            collected = []
+            while True:
+                if cursor.description is not None:
+                    columns = [column[0] for column in cursor.description]
+                    collected.append((columns, cursor.fetchall()))
+                if not cursor.nextset():
+                    break
+            duration = time.perf_counter() - start
+            plan = None
+            for columns, rows in collected:
+                if _plan_result_set(columns):
+                    plan = (columns, rows)
+            if plan is None and collected:
+                plan = collected[-1]
+            columns, rows = plan if plan is not None else ([], [])
+            data = [dict(zip(columns, row)) for row in rows]
+            return self._build_query_result(cursor, data, duration)
+        finally:
+            self._close_cursor_quietly(cursor)
+            self._execute_control_sql_quietly(f"SET {switch} OFF")
 
     def _execute_query(self, cursor: Any, sql: str, params: Optional[Tuple]) -> Any:
         noscan = self._execution_noscan.get()
@@ -539,32 +663,47 @@ class SQLServerBackend(
         
         Returns:
             True if connection is alive (or was successfully reconnected)
+
+        Raises:
+            ConnectionLostError: If a reconnect is needed while a transaction
+                is active. The transaction owns the connection; replacing it
+                would split the caller's work across two sessions.
         """
-        try:
+        with self._connection_lock:
             if not self._connection:
-                if reconnect:
-                    self.connect()
-                    return True
-                return False
-            
-            probe, probe_params = health_check_sql(self.dialect)
-            cursor = self._get_cursor()
-            cursor.execute(probe, probe_params)
-            cursor.fetchone()
-            cursor.close()
-            return True
-            
-        except PyODBCError as e:
-            self.log(logging.WARNING, f"Ping failed: {str(e)}")
-            if reconnect:
-                try:
-                    self.disconnect()
-                    self.connect()
-                    return True
-                except Exception as connect_error:
-                    self.log(logging.WARNING, f"Reconnect failed: {str(connect_error)}")
+                self.log(logging.DEBUG, "No active connection during ping")
+                if not reconnect:
                     return False
-            return False
+                ensure_reconnect_allowed(self, "ping")
+                try:
+                    self.log(logging.INFO, "Reconnecting during ping")
+                    self.connect()
+                    return True
+                except ConnectionError as e:
+                    self.log(logging.WARNING, f"Reconnection failed during ping: {str(e)}")
+                    return False
+
+            try:
+                self.log(logging.DEBUG, "Testing the connection with a liveness probe")
+                probe, probe_params = health_check_sql(self.dialect)
+                cursor = self._connection.cursor()
+                try:
+                    cursor.execute(probe, probe_params)
+                    cursor.fetchone()
+                finally:
+                    cursor.close()
+                return True
+
+            except (PyODBCError, OSError) as e:
+                self.log(logging.WARNING, f"Ping failed: {str(e)}")
+                if not reconnect:
+                    return False
+                # Raises ConnectionLostError instead of returning False when a
+                # transaction owns the connection.
+                if self._reconnect():
+                    return True
+                self.log(logging.WARNING, "Reconnection failed after ping")
+                return False
     
     def introspect_and_adapt(self) -> None:
         """Introspect backend and adapt to actual server capabilities.
@@ -576,13 +715,21 @@ class SQLServerBackend(
             self.connect()
         
         actual_version = self.get_server_version()
+        # An empty probe answer means "no value", not a non-Enterprise label:
+        # None keeps the dialect's unknown-edition answer.
+        actual_edition = self.get_edition() or None
         if self._version != actual_version:
             self._version = actual_version
             self._dialect = SQLServerUnicodeDialect(
                 actual_version,
                 deployment_target=self.deployment_target,
+                edition=actual_edition,
             )
             self.log(logging.INFO, f"Adapted to SQL Server version {actual_version}")
+        else:
+            # A dialect built before the probe (the constructor's own, or one
+            # from an earlier adapt) would otherwise keep the edition unknown.
+            self._dialect.edition = actual_edition
     
     def executescript(self, sql_script: str) -> None:
         """Execute a multi-statement SQL script.
@@ -714,5 +861,44 @@ class SQLServerBackend(
             SQLServerExplainResult instance
         """
         from ..explain import SQLServerExplainResult, SQLServerExplainRow
-        rows = [SQLServerExplainRow(**r) for r in raw_rows]
-        return SQLServerExplainResult(raw_rows=raw_rows, sql=sql, duration=duration, rows=rows)
+        from dataclasses import fields
+
+        rows = []
+        for raw in raw_rows:
+            if "StmtText" in raw or "TextData" in raw:
+                rows.append(
+                    SQLServerExplainRow(
+                        execute_count=int(raw.get("Executes") or 0),
+                        rows=int(raw.get("Rows") or 0),
+                        stmt_text=str(raw.get("StmtText") or raw.get("TextData") or ""),
+                        estimate_rows=float(raw.get("EstimateRows") or 0.0),
+                        estimate_io=float(raw.get("EstimateIO") or 0.0),
+                        estimate_cpu=float(raw.get("EstimateCPU") or 0.0),
+                        total_subtree_cost=float(raw.get("TotalSubtreeCost") or 0.0),
+                        avg_row_size=int(raw.get("AvgRowSize") or 0),
+                        warnings=raw.get("Warnings"),
+                    )
+                )
+            elif "stmt_text" in raw:
+                # Already-typed rows (the local result-parsing contract).
+                allowed = {field.name for field in fields(SQLServerExplainRow)}
+                rows.append(
+                    SQLServerExplainRow(
+                        **{key: value for key, value in raw.items() if key in allowed}
+                    )
+                )
+        xml_plan = None
+        for raw in raw_rows:
+            for key, value in raw.items():
+                if "showplan" in str(key).lower():
+                    xml_plan = value
+                    break
+            if xml_plan is not None:
+                break
+        return SQLServerExplainResult(
+            raw_rows=raw_rows,
+            sql=sql,
+            duration=duration,
+            rows=rows,
+            xml_plan=xml_plan,
+        )

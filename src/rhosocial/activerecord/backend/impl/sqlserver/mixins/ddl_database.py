@@ -4,10 +4,11 @@ from __future__ import annotations
 
 from typing import Tuple, TYPE_CHECKING
 
+from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.expression.objects import Database
 
 if TYPE_CHECKING:
-    from rhosocial.activerecord.backend.expression.statements.ddl_database import (
+    from rhosocial.activerecord.backend.expression.statements import (
         AlterDatabaseStatement,
         CreateDatabaseStatement,
         DropDatabaseStatement,
@@ -20,6 +21,9 @@ class SQLServerDatabaseMixin:
     SQL Server supports CREATE/DROP/ALTER DATABASE with AUTHORIZATION,
     COLLATE, file groups, and rich ALTER options.
     """
+
+    #: This module aggregates statement kinds; it answers no single question.
+    __capability_kind__ = "container"
 
     def supports_database(self) -> bool:
         return True
@@ -43,6 +47,15 @@ class SQLServerDatabaseMixin:
 
     def supports_database_tablespace(self) -> bool:
         """SQL Server supports FILEGROUP."""
+        return True
+
+    def validate_alter_database_supported(self, expr: "AlterDatabaseStatement") -> bool:
+        """One check: ALTER DATABASE is supported. Returns True or raises."""
+        if not self.supports_alter_database():
+            raise UnsupportedFeatureError(
+                self.name, "ALTER DATABASE",
+                f"{self.name} does not support ALTER DATABASE."
+            )
         return True
 
     def format_create_database_statement(
@@ -95,7 +108,7 @@ class SQLServerDatabaseMixin:
                 would render as a well-formed ``ALTER DATABASE`` over that
                 schema's name.
         """
-        from rhosocial.activerecord.backend.expression.statements.ddl_database import AlterDatabaseAction
+        from rhosocial.activerecord.backend.expression.statements import AlterDatabaseAction
 
         if not isinstance(expr.database, Database):
             raise TypeError(

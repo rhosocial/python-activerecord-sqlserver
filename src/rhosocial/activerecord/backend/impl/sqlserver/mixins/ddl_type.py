@@ -3,13 +3,13 @@
 
 from __future__ import annotations
 
-from typing import Any, List, Optional, Tuple, Type, Union, TYPE_CHECKING
+from typing import Any, List, Optional, Tuple, Type as TypingType, Union, TYPE_CHECKING
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.dialect.mixins.user_defined_type import UserDefinedTypeMixin
 from rhosocial.activerecord.backend.expression.bases import ToSQLProtocol
 from rhosocial.activerecord.backend.expression.objects import Index, Type
-from rhosocial.activerecord.backend.expression.statements.ddl_table import (
+from rhosocial.activerecord.backend.expression.statements import (
     ColumnCheckConstraint,
     ColumnDefaultConstraint,
     ColumnNullableConstraint,
@@ -23,7 +23,7 @@ from rhosocial.activerecord.backend.expression.statements.ddl_table import (
     TablePrimaryKeyConstraint,
     TableUniqueConstraint,
 )
-from rhosocial.activerecord.backend.expression.statements.ddl_type import (
+from rhosocial.activerecord.backend.expression.statements import (
     AlterTypeStatement,
     CreateTypeStatement,
     DropTypeStatement,
@@ -37,7 +37,7 @@ from .version_constants import (
     SQL_SERVER_2017,
     SQL_SERVER_2019,
 )
-from ..expression.ddl.type import (
+from ..expression.statements.ddl.type import (
     SQLServerAliasTypeDefinition,
     SQLServerClrTypeDefinition,
     SQLServerDropTypeExpression,
@@ -49,26 +49,31 @@ from ..expression.ddl.type import (
 class SQLServerTypeDDLMixin(UserDefinedTypeMixin):
     """SQL Server user-defined TYPE DDL support."""
 
+    #: This module aggregates statement kinds; it answers no single question.
+    __capability_kind__ = "container"
+
     if TYPE_CHECKING:
         name: str
         _version: Optional[Tuple[int, int, int]]
         deployment_target: str
 
-        def format_column_definition(
+        def format_column_definition(self, expr: ColumnDefinition) -> Tuple[str, tuple]: ...
+
+        def format_table_constraint(self, expr: TableConstraint) -> Tuple[str, tuple]: ...
+
+        def render_column_definition(
             self,
             column: ColumnDefinition,
             *,
             memory_optimized: bool = False,
-        ) -> Tuple[str, tuple]:
-            ...
+        ) -> Tuple[str, tuple]: ...
 
-        def format_table_constraint(
+        def render_table_constraint(
             self,
             constraint: TableConstraint,
             *,
             memory_optimized: bool = False,
-        ) -> Tuple[str, tuple]:
-            ...
+        ) -> Tuple[str, tuple]: ...
 
         def supports_memory_optimized_tables(self) -> bool:
             ...
@@ -117,7 +122,7 @@ class SQLServerTypeDDLMixin(UserDefinedTypeMixin):
     def supports_drop_type(self) -> bool:
         return self.supports_type_objects()
 
-    def _definition_is_supported(self, definition_type: Type[TypeDefinition]) -> bool:
+    def _definition_is_supported(self, definition_type: TypingType[TypeDefinition]) -> bool:
         try:
             if issubclass(definition_type, SQLServerAliasTypeDefinition):
                 return self.supports_type_objects()
@@ -129,30 +134,12 @@ class SQLServerTypeDDLMixin(UserDefinedTypeMixin):
             return False
         return False
 
-    def supported_type_definitions(self) -> Tuple[Type[TypeDefinition], ...]:
+    def supported_type_definitions(self) -> Tuple[TypingType[TypeDefinition], ...]:
         return tuple(
             definition
             for definition in self._SQLSERVER_TYPE_DEFINITIONS
             if self._definition_is_supported(definition)
         )
-
-    def supports_type_definition(
-        self,
-        definition_type: Type[TypeDefinition],
-    ) -> bool:
-        try:
-            return any(
-                issubclass(definition_type, supported)
-                for supported in self.supported_type_definitions()
-            )
-        except TypeError:
-            return False
-
-    def supports_type_alter_action(
-        self,
-        action_type: Type[TypeAlterAction],
-    ) -> bool:
-        return False
 
     def supports_create_type_if_not_exists(self) -> bool:
         return False
@@ -165,9 +152,6 @@ class SQLServerTypeDDLMixin(UserDefinedTypeMixin):
 
     def supports_drop_type_if_exists(self) -> bool:
         return self._version_at_least(SQL_SERVER_2016)
-
-    def supports_multiple_type_alter_actions(self) -> bool:
-        return False
 
     def supports_drop_type_cascade(self) -> bool:
         return False
@@ -294,7 +278,7 @@ class SQLServerTypeDDLMixin(UserDefinedTypeMixin):
                     self.name,
                     f"TYPE table column constraint {type(branch).__name__}",
                 )
-        return self.format_column_definition(
+        return self.render_column_definition(
             column,
             memory_optimized=memory_optimized,
         )
@@ -376,7 +360,7 @@ class SQLServerTypeDDLMixin(UserDefinedTypeMixin):
                 self.name,
                 "TYPE table constraint option validation",
             )
-        sql, params = self.format_table_constraint(
+        sql, params = self.render_table_constraint(
             constraint,
             memory_optimized=memory_optimized,
         )
@@ -607,7 +591,7 @@ class SQLServerTypeDDLMixin(UserDefinedTypeMixin):
             )
         if not isinstance(expr.definition, TypeDefinition):
             raise TypeError("definition must be a TypeDefinition instance")
-        if not self.supports_type_definition(type(expr.definition)):
+        if not issubclass(type(expr.definition), self.supported_type_definitions()):
             raise UnsupportedFeatureError(
                 self.name,
                 f"TYPE definition {expr.definition.definition_kind}",
@@ -699,7 +683,7 @@ class SQLServerTypeDDLMixin(UserDefinedTypeMixin):
         """
         if not isinstance(expr, TypeDefinition):
             raise TypeError("expr must be a TypeDefinition instance")
-        if not self.supports_type_definition(type(expr)):
+        if not issubclass(type(expr), self.supported_type_definitions()):
             raise UnsupportedFeatureError(
                 self.name,
                 f"TYPE definition {expr.definition_kind}",

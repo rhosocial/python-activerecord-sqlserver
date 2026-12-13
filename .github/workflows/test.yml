@@ -18,8 +18,70 @@ permissions:
   contents: read
 
 jobs:
+  formal-rules-contracts:
+    name: Formal rules contracts
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+
+    steps:
+    - name: Check out the repository
+      uses: actions/checkout@v6
+
+    - name: Set up Python 3.14
+      uses: actions/setup-python@v6
+      with:
+        python-version: "3.14"
+
+    - name: Install activerecord and testsuite from PyPI
+      run: |
+        pip install "rhosocial-activerecord @ git+https://github.com/rhosocial/python-activerecord.git@feature/activerecord-migration"  # NOSONAR
+        pip install "rhosocial-activerecord-testsuite @ git+https://github.com/rhosocial/python-activerecord-testsuite.git@feature/activerecord-migration"  # NOSONAR
+
+    - name: Install dependencies
+      run: |
+        pip install -r requirements.txt
+        pip install -r requirements-dev.txt
+
+    - name: Create SQL Server scenario config
+      run: |
+        cat > sqlserver_scenarios.yaml << EOF
+        scenarios:
+          sqlserver_2025:
+            host: localhost
+            port: 1443
+            database: test_db
+            username: sa
+            password: Password123!
+            driver: "ODBC Driver 18 for SQL Server"
+            encrypt: false
+            trust_server_certificate: true
+            autocommit: true
+        EOF
+        echo "SQLSERVER_SCENARIOS_CONFIG_PATH=$(pwd)/sqlserver_scenarios.yaml" >> $GITHUB_ENV
+
+    - name: Formal rules contracts
+      # Isolated from the full suite: module-level global registries there can
+      # change what a contract test constructs, which makes an order-dependent
+      # pass meaningless. No SQL Server service: these are static source and
+      # registry audits of this backend only.
+      run: |
+        export PYTHONPATH=src:tests
+        python -m pytest tests/rhosocial/activerecord_sqlserver_test/feature/rules -q -p no:warnings
+
+    - name: Rich rendering smoke
+      # rich is optional: the full suite runs without it and asserts content
+      # there. Install it in this connection-free job and run the style-only
+      # smoke tests that prove the rich path still renders, so neither
+      # environment can silently stop being tested.
+      run: |
+        export PYTHONPATH=src:tests
+        pip install rich
+        python -m pytest tests/rhosocial/activerecord_sqlserver_test/feature/backend/construct/cli/test_cli_rich_smoke.py -q -p no:warnings
+
   benchmark-sqlserver:
     name: Run benchmarks with Python 3.14 and SQL Server 2025
+    needs: formal-rules-contracts
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -57,8 +119,8 @@ jobs:
 
     - name: Install activerecord and testsuite from PyPI
       run: |
-        pip install "rhosocial-activerecord @ git+https://github.com/rhosocial/python-activerecord.git@release/v1.0.0.dev30"  # NOSONAR
-        pip install "rhosocial-activerecord-testsuite @ git+https://github.com/rhosocial/python-activerecord-testsuite.git@release/v1.0.0.dev17"  # NOSONAR
+        pip install "rhosocial-activerecord @ git+https://github.com/rhosocial/python-activerecord.git@feature/activerecord-migration"  # NOSONAR
+        pip install "rhosocial-activerecord-testsuite @ git+https://github.com/rhosocial/python-activerecord-testsuite.git@feature/activerecord-migration"  # NOSONAR
 
     - name: Install dependencies
       run: |
@@ -155,6 +217,7 @@ jobs:
 
   test-py39-sqlserver2022:
     name: Run tests with Python 3.9 and SQL Server 2022
+    needs: formal-rules-contracts
     runs-on: ubuntu-24.04
     services:
       sqlserver:
@@ -189,8 +252,8 @@ jobs:
 
     - name: Install activerecord and testsuite from PyPI
       run: |
-        pip install "rhosocial-activerecord @ git+https://github.com/rhosocial/python-activerecord.git@release/v1.0.0.dev30"  # NOSONAR
-        pip install "rhosocial-activerecord-testsuite @ git+https://github.com/rhosocial/python-activerecord-testsuite.git@release/v1.0.0.dev17"  # NOSONAR
+        pip install "rhosocial-activerecord @ git+https://github.com/rhosocial/python-activerecord.git@feature/activerecord-migration"  # NOSONAR
+        pip install "rhosocial-activerecord-testsuite @ git+https://github.com/rhosocial/python-activerecord-testsuite.git@feature/activerecord-migration"  # NOSONAR
 
     - name: Install dependencies
       run: |
@@ -241,10 +304,20 @@ jobs:
       run: |
         export PYTHONPATH=src:tests
         python tests/enable_read_committed_snapshot.py || true
-        python -m pytest tests/ -n 8 --dist=loadgroup --tb=short -x --ignore=tests/benchmark --ignore=tests/rhosocial/activerecord_sqlserver_test/feature/connection
+        python -m pytest tests/ -n 8 --dist=loadgroup --tb=short -x --cov=rhosocial.activerecord.backend.impl.sqlserver --cov-branch --cov-report=xml:coverage-3.9-sqlserver-2022.xml --ignore=tests/benchmark --ignore=tests/rhosocial/activerecord_sqlserver_test/feature/connection --ignore=tests/rhosocial/activerecord_sqlserver_test/feature/rules
+
+    - name: Upload coverage to Codecov
+      uses: codecov/codecov-action@v5
+      with:
+        token: ${{ secrets.CODECOV_TOKEN }}
+        files: ./coverage-3.9-sqlserver-2022.xml
+        flags: unittests,python-3.9,sqlserver-2022
+        name: codecov-sqlserver-3.9-2022
+        fail_ci_if_error: true
 
   test-py39-sqlserver2017:
     name: Run tests with Python 3.9 and SQL Server 2017
+    needs: formal-rules-contracts
     runs-on: ubuntu-24.04
     services:
       sqlserver:
@@ -279,8 +352,8 @@ jobs:
 
     - name: Install activerecord and testsuite from PyPI
       run: |
-        pip install "rhosocial-activerecord @ git+https://github.com/rhosocial/python-activerecord.git@release/v1.0.0.dev30"  # NOSONAR
-        pip install "rhosocial-activerecord-testsuite @ git+https://github.com/rhosocial/python-activerecord-testsuite.git@release/v1.0.0.dev17"  # NOSONAR
+        pip install "rhosocial-activerecord @ git+https://github.com/rhosocial/python-activerecord.git@feature/activerecord-migration"  # NOSONAR
+        pip install "rhosocial-activerecord-testsuite @ git+https://github.com/rhosocial/python-activerecord-testsuite.git@feature/activerecord-migration"  # NOSONAR
 
     - name: Install dependencies
       run: |
@@ -331,10 +404,20 @@ jobs:
       run: |
         export PYTHONPATH=src:tests
         python tests/enable_read_committed_snapshot.py || true
-        python -m pytest tests/ -n 8 --dist=loadgroup --tb=short -x --ignore=tests/benchmark --ignore=tests/rhosocial/activerecord_sqlserver_test/feature/connection
+        python -m pytest tests/ -n 8 --dist=loadgroup --tb=short -x --cov=rhosocial.activerecord.backend.impl.sqlserver --cov-branch --cov-report=xml:coverage-3.9-sqlserver-2017.xml --ignore=tests/benchmark --ignore=tests/rhosocial/activerecord_sqlserver_test/feature/connection --ignore=tests/rhosocial/activerecord_sqlserver_test/feature/rules
+
+    - name: Upload coverage to Codecov
+      uses: codecov/codecov-action@v5
+      with:
+        token: ${{ secrets.CODECOV_TOKEN }}
+        files: ./coverage-3.9-sqlserver-2017.xml
+        flags: unittests,python-3.9,sqlserver-2017
+        name: codecov-sqlserver-3.9-2017
+        fail_ci_if_error: true
 
   test-py310-sqlserver2019:
     name: Run tests with Python 3.10 and SQL Server 2019
+    needs: formal-rules-contracts
     runs-on: ubuntu-24.04
     services:
       sqlserver:
@@ -369,8 +452,8 @@ jobs:
 
     - name: Install activerecord and testsuite from PyPI
       run: |
-        pip install "rhosocial-activerecord @ git+https://github.com/rhosocial/python-activerecord.git@release/v1.0.0.dev30"  # NOSONAR
-        pip install "rhosocial-activerecord-testsuite @ git+https://github.com/rhosocial/python-activerecord-testsuite.git@release/v1.0.0.dev17"  # NOSONAR
+        pip install "rhosocial-activerecord @ git+https://github.com/rhosocial/python-activerecord.git@feature/activerecord-migration"  # NOSONAR
+        pip install "rhosocial-activerecord-testsuite @ git+https://github.com/rhosocial/python-activerecord-testsuite.git@feature/activerecord-migration"  # NOSONAR
 
     - name: Install dependencies
       run: |
@@ -421,10 +504,20 @@ jobs:
       run: |
         export PYTHONPATH=src:tests
         python tests/enable_read_committed_snapshot.py || true
-        python -m pytest tests/ -n 8 --dist=loadgroup --tb=short -x --ignore=tests/benchmark --ignore=tests/rhosocial/activerecord_sqlserver_test/feature/connection
+        python -m pytest tests/ -n 8 --dist=loadgroup --tb=short -x --cov=rhosocial.activerecord.backend.impl.sqlserver --cov-branch --cov-report=xml:coverage-3.10-sqlserver-2019.xml --ignore=tests/benchmark --ignore=tests/rhosocial/activerecord_sqlserver_test/feature/connection --ignore=tests/rhosocial/activerecord_sqlserver_test/feature/rules
+
+    - name: Upload coverage to Codecov
+      uses: codecov/codecov-action@v5
+      with:
+        token: ${{ secrets.CODECOV_TOKEN }}
+        files: ./coverage-3.10-sqlserver-2019.xml
+        flags: unittests,python-3.10,sqlserver-2019
+        name: codecov-sqlserver-3.10-2019
+        fail_ci_if_error: true
 
   test-py311-sqlserver2019:
     name: Run tests with Python 3.11 and SQL Server 2019
+    needs: formal-rules-contracts
     runs-on: ubuntu-24.04
     services:
       sqlserver:
@@ -459,8 +552,8 @@ jobs:
 
     - name: Install activerecord and testsuite from PyPI
       run: |
-        pip install "rhosocial-activerecord @ git+https://github.com/rhosocial/python-activerecord.git@release/v1.0.0.dev30"  # NOSONAR
-        pip install "rhosocial-activerecord-testsuite @ git+https://github.com/rhosocial/python-activerecord-testsuite.git@release/v1.0.0.dev17"  # NOSONAR
+        pip install "rhosocial-activerecord @ git+https://github.com/rhosocial/python-activerecord.git@feature/activerecord-migration"  # NOSONAR
+        pip install "rhosocial-activerecord-testsuite @ git+https://github.com/rhosocial/python-activerecord-testsuite.git@feature/activerecord-migration"  # NOSONAR
 
     - name: Install dependencies
       run: |
@@ -511,10 +604,20 @@ jobs:
       run: |
         export PYTHONPATH=src:tests
         python tests/enable_read_committed_snapshot.py || true
-        python -m pytest tests/ -n 8 --dist=loadgroup --tb=short -x --ignore=tests/benchmark --ignore=tests/rhosocial/activerecord_sqlserver_test/feature/connection
+        python -m pytest tests/ -n 8 --dist=loadgroup --tb=short -x --cov=rhosocial.activerecord.backend.impl.sqlserver --cov-branch --cov-report=xml:coverage-3.11-sqlserver-2019.xml --ignore=tests/benchmark --ignore=tests/rhosocial/activerecord_sqlserver_test/feature/connection --ignore=tests/rhosocial/activerecord_sqlserver_test/feature/rules
+
+    - name: Upload coverage to Codecov
+      uses: codecov/codecov-action@v5
+      with:
+        token: ${{ secrets.CODECOV_TOKEN }}
+        files: ./coverage-3.11-sqlserver-2019.xml
+        flags: unittests,python-3.11,sqlserver-2019
+        name: codecov-sqlserver-3.11-2019
+        fail_ci_if_error: true
 
   test-py312-sqlserver2025:
     name: Run tests with Python 3.12 and SQL Server 2025
+    needs: formal-rules-contracts
     runs-on: ubuntu-24.04
     services:
       sqlserver:
@@ -549,8 +652,8 @@ jobs:
 
     - name: Install activerecord and testsuite from PyPI
       run: |
-        pip install "rhosocial-activerecord @ git+https://github.com/rhosocial/python-activerecord.git@release/v1.0.0.dev30"  # NOSONAR
-        pip install "rhosocial-activerecord-testsuite @ git+https://github.com/rhosocial/python-activerecord-testsuite.git@release/v1.0.0.dev17"  # NOSONAR
+        pip install "rhosocial-activerecord @ git+https://github.com/rhosocial/python-activerecord.git@feature/activerecord-migration"  # NOSONAR
+        pip install "rhosocial-activerecord-testsuite @ git+https://github.com/rhosocial/python-activerecord-testsuite.git@feature/activerecord-migration"  # NOSONAR
 
     - name: Install dependencies
       run: |
@@ -601,10 +704,20 @@ jobs:
       run: |
         export PYTHONPATH=src:tests
         python tests/enable_read_committed_snapshot.py || true
-        python -m pytest tests/ -n 8 --dist=loadgroup --tb=short -x --ignore=tests/benchmark --ignore=tests/rhosocial/activerecord_sqlserver_test/feature/connection
+        python -m pytest tests/ -n 8 --dist=loadgroup --tb=short -x --cov=rhosocial.activerecord.backend.impl.sqlserver --cov-branch --cov-report=xml:coverage-3.12-sqlserver-2025.xml --ignore=tests/benchmark --ignore=tests/rhosocial/activerecord_sqlserver_test/feature/connection --ignore=tests/rhosocial/activerecord_sqlserver_test/feature/rules
+
+    - name: Upload coverage to Codecov
+      uses: codecov/codecov-action@v5
+      with:
+        token: ${{ secrets.CODECOV_TOKEN }}
+        files: ./coverage-3.12-sqlserver-2025.xml
+        flags: unittests,python-3.12,sqlserver-2025
+        name: codecov-sqlserver-3.12-2025
+        fail_ci_if_error: true
 
   test-py313-sqlserver2022:
     name: Run tests with Python 3.13 and SQL Server 2022
+    needs: formal-rules-contracts
     runs-on: ubuntu-24.04
     services:
       sqlserver:
@@ -639,8 +752,8 @@ jobs:
 
     - name: Install activerecord and testsuite from PyPI
       run: |
-        pip install "rhosocial-activerecord @ git+https://github.com/rhosocial/python-activerecord.git@release/v1.0.0.dev30"  # NOSONAR
-        pip install "rhosocial-activerecord-testsuite @ git+https://github.com/rhosocial/python-activerecord-testsuite.git@release/v1.0.0.dev17"  # NOSONAR
+        pip install "rhosocial-activerecord @ git+https://github.com/rhosocial/python-activerecord.git@feature/activerecord-migration"  # NOSONAR
+        pip install "rhosocial-activerecord-testsuite @ git+https://github.com/rhosocial/python-activerecord-testsuite.git@feature/activerecord-migration"  # NOSONAR
 
     - name: Install dependencies
       run: |
@@ -691,10 +804,20 @@ jobs:
       run: |
         export PYTHONPATH=src:tests
         python tests/enable_read_committed_snapshot.py || true
-        python -m pytest tests/ -n 8 --dist=loadgroup --tb=short -x --ignore=tests/benchmark --ignore=tests/rhosocial/activerecord_sqlserver_test/feature/connection
+        python -m pytest tests/ -n 8 --dist=loadgroup --tb=short -x --cov=rhosocial.activerecord.backend.impl.sqlserver --cov-branch --cov-report=xml:coverage-3.13-sqlserver-2022.xml --ignore=tests/benchmark --ignore=tests/rhosocial/activerecord_sqlserver_test/feature/connection --ignore=tests/rhosocial/activerecord_sqlserver_test/feature/rules
+
+    - name: Upload coverage to Codecov
+      uses: codecov/codecov-action@v5
+      with:
+        token: ${{ secrets.CODECOV_TOKEN }}
+        files: ./coverage-3.13-sqlserver-2022.xml
+        flags: unittests,python-3.13,sqlserver-2022
+        name: codecov-sqlserver-3.13-2022
+        fail_ci_if_error: true
 
   test-py313t-sqlserver2019:
     name: Run tests with Python 3.13t (free-threaded) and SQL Server 2019
+    needs: formal-rules-contracts
     runs-on: ubuntu-24.04
     continue-on-error: true
     services:
@@ -730,8 +853,8 @@ jobs:
 
     - name: Install activerecord and testsuite from PyPI
       run: |
-        pip install "rhosocial-activerecord @ git+https://github.com/rhosocial/python-activerecord.git@release/v1.0.0.dev30"  # NOSONAR
-        pip install "rhosocial-activerecord-testsuite @ git+https://github.com/rhosocial/python-activerecord-testsuite.git@release/v1.0.0.dev17"  # NOSONAR
+        pip install "rhosocial-activerecord @ git+https://github.com/rhosocial/python-activerecord.git@feature/activerecord-migration"  # NOSONAR
+        pip install "rhosocial-activerecord-testsuite @ git+https://github.com/rhosocial/python-activerecord-testsuite.git@feature/activerecord-migration"  # NOSONAR
 
     - name: Install dependencies
       run: |
@@ -782,10 +905,20 @@ jobs:
       run: |
         export PYTHONPATH=src:tests
         python tests/enable_read_committed_snapshot.py || true
-        python -m pytest tests/ -n 8 --dist=loadgroup --tb=short -x --ignore=tests/benchmark --ignore=tests/rhosocial/activerecord_sqlserver_test/feature/connection
+        python -m pytest tests/ -n 8 --dist=loadgroup --tb=short -x --cov=rhosocial.activerecord.backend.impl.sqlserver --cov-branch --cov-report=xml:coverage-3.13t-sqlserver-2019.xml --ignore=tests/benchmark --ignore=tests/rhosocial/activerecord_sqlserver_test/feature/connection --ignore=tests/rhosocial/activerecord_sqlserver_test/feature/rules
+
+    - name: Upload coverage to Codecov
+      uses: codecov/codecov-action@v5
+      with:
+        token: ${{ secrets.CODECOV_TOKEN }}
+        files: ./coverage-3.13t-sqlserver-2019.xml
+        flags: unittests,python-3.13t,sqlserver-2019
+        name: codecov-sqlserver-3.13t-2019
+        fail_ci_if_error: true
 
   test-py314-sqlserver2025:
     name: Run tests with Python 3.14 and SQL Server 2025
+    needs: formal-rules-contracts
     runs-on: ubuntu-24.04
     services:
       sqlserver:
@@ -820,8 +953,8 @@ jobs:
 
     - name: Install activerecord and testsuite from PyPI
       run: |
-        pip install "rhosocial-activerecord @ git+https://github.com/rhosocial/python-activerecord.git@release/v1.0.0.dev30"  # NOSONAR
-        pip install "rhosocial-activerecord-testsuite @ git+https://github.com/rhosocial/python-activerecord-testsuite.git@release/v1.0.0.dev17"  # NOSONAR
+        pip install "rhosocial-activerecord @ git+https://github.com/rhosocial/python-activerecord.git@feature/activerecord-migration"  # NOSONAR
+        pip install "rhosocial-activerecord-testsuite @ git+https://github.com/rhosocial/python-activerecord-testsuite.git@feature/activerecord-migration"  # NOSONAR
 
     - name: Install dependencies
       run: |
@@ -868,23 +1001,24 @@ jobs:
         EOF
         echo "SQLSERVER_SCENARIOS_CONFIG_PATH=$(pwd)/sqlserver_scenarios.yaml" >> $GITHUB_ENV
 
-    - name: Run tests with coverage
+    - name: Run tests
       run: |
         export PYTHONPATH=src:tests
         python tests/enable_read_committed_snapshot.py || true
-        python -m pytest tests/ --tb=short -n 8 --dist=loadgroup --cov=rhosocial.activerecord.backend.impl.sqlserver --cov-branch --cov-report=xml --ignore=tests/benchmark --ignore=tests/rhosocial/activerecord_sqlserver_test/feature/connection
+        python -m pytest tests/ --tb=short -n 8 --dist=loadgroup --cov=rhosocial.activerecord.backend.impl.sqlserver --cov-branch --cov-report=xml:coverage-3.14-sqlserver-2025.xml --ignore=tests/benchmark --ignore=tests/rhosocial/activerecord_sqlserver_test/feature/connection --ignore=tests/rhosocial/activerecord_sqlserver_test/feature/rules
 
     - name: Upload coverage to Codecov
       uses: codecov/codecov-action@v5
       with:
         token: ${{ secrets.CODECOV_TOKEN }}
-        files: ./coverage.xml
+        files: ./coverage-3.14-sqlserver-2025.xml
         flags: unittests,python-3.14,sqlserver-2025
         name: codecov-sqlserver-3.14-2025
         fail_ci_if_error: true
 
   test-py314t-sqlserver2022:
     name: Run tests with Python 3.14t (free-threaded) and SQL Server 2022
+    needs: formal-rules-contracts
     runs-on: ubuntu-24.04
     services:
       sqlserver:
@@ -919,8 +1053,8 @@ jobs:
 
     - name: Install activerecord and testsuite from PyPI
       run: |
-        pip install "rhosocial-activerecord @ git+https://github.com/rhosocial/python-activerecord.git@release/v1.0.0.dev30"  # NOSONAR
-        pip install "rhosocial-activerecord-testsuite @ git+https://github.com/rhosocial/python-activerecord-testsuite.git@release/v1.0.0.dev17"  # NOSONAR
+        pip install "rhosocial-activerecord @ git+https://github.com/rhosocial/python-activerecord.git@feature/activerecord-migration"  # NOSONAR
+        pip install "rhosocial-activerecord-testsuite @ git+https://github.com/rhosocial/python-activerecord-testsuite.git@feature/activerecord-migration"  # NOSONAR
 
     - name: Install dependencies
       run: |
@@ -971,4 +1105,13 @@ jobs:
       run: |
         export PYTHONPATH=src:tests
         python tests/enable_read_committed_snapshot.py || true
-        python -m pytest tests/ -n 8 --dist=loadgroup --tb=short -x --ignore=tests/benchmark --ignore=tests/rhosocial/activerecord_sqlserver_test/feature/connection
+        python -m pytest tests/ -n 8 --dist=loadgroup --tb=short -x --cov=rhosocial.activerecord.backend.impl.sqlserver --cov-branch --cov-report=xml:coverage-3.14t-sqlserver-2022.xml --ignore=tests/benchmark --ignore=tests/rhosocial/activerecord_sqlserver_test/feature/connection --ignore=tests/rhosocial/activerecord_sqlserver_test/feature/rules
+
+    - name: Upload coverage to Codecov
+      uses: codecov/codecov-action@v5
+      with:
+        token: ${{ secrets.CODECOV_TOKEN }}
+        files: ./coverage-3.14t-sqlserver-2022.xml
+        flags: unittests,python-3.14t,sqlserver-2022
+        name: codecov-sqlserver-3.14t-2022
+        fail_ci_if_error: true

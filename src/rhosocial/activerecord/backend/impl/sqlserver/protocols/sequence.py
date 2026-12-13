@@ -2,7 +2,7 @@
 from typing import TYPE_CHECKING, Protocol, Tuple, runtime_checkable
 
 if TYPE_CHECKING:  # pragma: no cover
-    from ..expression.sequence import SQLServerNextValueForExpression
+    from ..expression.statements.sequence import SQLServerNextValueForExpression
 
 
 @runtime_checkable

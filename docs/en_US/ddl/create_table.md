@@ -20,7 +20,7 @@ from rhosocial.activerecord.backend.expression import (
     DropTableStatement,
 )
 from rhosocial.activerecord.backend.expression.objects import Table
-from rhosocial.activerecord.backend.expression.statements import auto_increment_parts
+from rhosocial.activerecord.backend.suggestion import IntegerAutoIncrementSuggestionRenderer
 from rhosocial.activerecord.backend.expression.statements.ddl_table import (
     ColumnNotNullConstraint,
     ColumnPrimaryKeyConstraint,
@@ -40,7 +40,7 @@ backend = SQLServerBackend(connection_config=config)
 backend.connect()
 dialect = backend.dialect
 
-id_type, id_attrs = auto_increment_parts(dialect, "INT")
+id_type, id_attrs = IntegerAutoIncrementSuggestionRenderer().parts(dialect, "INT")
 
 columns = [
     ColumnDefinition(
@@ -89,7 +89,7 @@ CREATE INDEX [idx_users_email] ON [users] ([email]);
 
 ## IDENTITY and generated keys
 
-`auto_increment_parts(dialect, "INT")` returns the pair `(type, attributes)`:
+`IntegerAutoIncrementSuggestionRenderer().parts(dialect, "INT")` returns the pair `(type, attributes)`:
 the base integer type and the `IDENTITY(1,1)` column attribute. This split
 mirrors how SQL Server models identity — it is a column property, not a type.
 A model using `IntegerPKMixin` goes through the same path automatically.
@@ -117,12 +117,22 @@ backend.execute(sql, params, options=ExecutionOptions(stmt_type=StatementType.DD
 ```
 
 `ALTER TABLE` support is implemented by a modifier with explicit feature
-answers: adding and dropping columns are supported; `ADD COLUMN IF NOT EXISTS`,
-`DROP COLUMN IF EXISTS` and `DROP CONSTRAINT IF EXISTS` are **not** (SQL Server
-has no such clause) and answer `False`.
+answers: adding and dropping columns are supported; `DROP COLUMN IF EXISTS`
+and `DROP CONSTRAINT IF EXISTS` answer `True` from SQL Server 2016 onwards
+(earlier releases have no such clause), while `ADD COLUMN IF NOT EXISTS` is
+**not** T-SQL and answers `False`.
+
+## Table lifecycle plans
+
+`suggest_create_table` / `suggest_drop_table` return an ordered plan beside the
+flat statement chain: step roles, failure policy, advisories and (for a drop)
+sequence dispositions. SQL Server's DDL is transactional, so both plans are
+`ATOMIC` with no advisories, and `IDENTITY`/foreign keys stay inline in the
+table step. The roles, the sequence dispositions and a worked request are in
+[Partitioning](partition.md#create-table--drop-table-plans).
 
 ## Next steps
 
-- [Partitioning](partition.md) — functions, schemes and maintenance
+- [Partitioning](partition.md) — functions, schemes, suggestions and introspection
 - [Advanced objects](advanced_objects.md) — temporal tables, graph, columnstore, sequences
 - [OUTPUT and MERGE](../querying/output_and_merge.md) — returning rows from DML

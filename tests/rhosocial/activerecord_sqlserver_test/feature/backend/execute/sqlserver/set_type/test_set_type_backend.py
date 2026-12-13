@@ -7,7 +7,7 @@ VARCHAR columns and membership is checked with LIKE predicates.
 """
 import pytest
 
-from rhosocial.activerecord.backend.impl.sqlserver.expression.set_type import (
+from rhosocial.activerecord.backend.impl.sqlserver.expression.value_types.set_type import (
     SQLServerFindInSetExpression,
     SQLServerSetContainsExpression,
     SQLServerSetLiteralExpression,

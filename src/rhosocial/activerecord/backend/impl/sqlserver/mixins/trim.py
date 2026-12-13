@@ -17,7 +17,7 @@ operand order SQL Server had first and encodes the direction in the name:
 ``LTRIM`` / ``RTRIM`` accept a second, characters argument only from 2022
 (16.x) at compatibility level 160 as well; on an earlier server that form is
 refused by the engine. This mixin does not attempt to version-gate: the
-dialect has no mechanism for a per-expression capability switch, and the
+dialect has no mechanism for a per-expression support switch, and the
 rendering is recorded here instead.
 
 Everything else about the node (the operands' parameters in order, the
@@ -26,11 +26,14 @@ optional alias) is the default's.
 from typing import Tuple, TYPE_CHECKING
 
 if TYPE_CHECKING:  # pragma: no cover
-    from ...expression.advanced_functions import TrimExpression
+    from ....expression.advanced_functions import TrimExpression
 
 
 class SQLServerTrimMixin:
     """Mixin rendering the TRIM family as SQL Server's TRIM/LTRIM/RTRIM."""
+
+    #: TRIM is a spelling contract, not a gated capability.
+    __capability_gate__ = False
 
     _TRIM_FUNCTIONS = {"BOTH": "TRIM", "LEADING": "LTRIM", "TRAILING": "RTRIM"}
 

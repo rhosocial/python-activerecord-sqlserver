@@ -2,15 +2,17 @@
 """SQL Server PIVOT / UNPIVOT mixin.
 
 PIVOT and UNPIVOT have been available since SQL Server 2005 and work in
-every supported version. This mixin provides the capability switches and
+every supported version. This mixin provides the support switches and
 the ``format_pivot`` / ``format_unpivot`` formatters used by
 ``SQLServerPivotExpression`` and ``SQLServerUnpivotExpression``.
 """
 
 from typing import Tuple, TYPE_CHECKING
 
+from rhosocial.activerecord.backend.dialect.mixins.pivot import PivotMixin
+
 if TYPE_CHECKING:
-    from ..expression.pivot import (
+    from ..expression.operators.pivot import (
         SQLServerPivotExpression,
         SQLServerUnpivotExpression,
     )
@@ -19,8 +21,15 @@ if TYPE_CHECKING:
 _SQL_SERVER_PIVOT_VERSION = (9, 0, 0)
 
 
-class SQLServerPivotMixin:
-    """SQL Server PIVOT / UNPIVOT capability and formatting implementation."""
+class SQLServerPivotMixin(PivotMixin):
+    """SQL Server PIVOT / UNPIVOT capability and formatting implementation.
+
+    Inheriting core's ``PivotMixin`` keeps ``format_pivot_value`` an override of
+    the declared core helper rather than a free-standing renderer with no kind.
+    """
+
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
 
     def supports_pivot(self) -> bool:
         """PIVOT is supported since SQL Server 2005."""
@@ -29,6 +38,17 @@ class SQLServerPivotMixin:
     def supports_unpivot(self) -> bool:
         """UNPIVOT is supported since SQL Server 2005."""
         return self.version_at_least(_SQL_SERVER_PIVOT_VERSION)  # type: ignore[attr-defined]
+
+    def format_pivot_value(self, expr) -> Tuple[str, tuple]:
+        """Render one value in a PIVOT ``IN (...)`` list.
+
+        SQL Server's PIVOT values name columns (identifiers), not data literals,
+        so a bare value is quoted as an identifier rather than as a string.
+        """
+        if hasattr(expr, "to_sql"):
+            sql, params = expr.to_sql()
+            return sql, tuple(params)
+        return self.format_identifier(str(expr)), ()  # type: ignore[attr-defined]
 
     def format_pivot(
         self, expr: "SQLServerPivotExpression"

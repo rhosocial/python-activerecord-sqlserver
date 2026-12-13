@@ -8,7 +8,7 @@ if TYPE_CHECKING:
     from rhosocial.activerecord.backend.expression.query_parts import LimitOffsetClause
 
 from rhosocial.activerecord.backend.expression import (
-    Literal,
+    Parameter,
     OrderByClause,
     Subquery,
 )
@@ -18,6 +18,9 @@ from rhosocial.activerecord.backend.expression.statements import QueryStatement
 class SQLServerDQLMixin:
     """SQL Server SELECT / LIMIT / OFFSET formatting."""
 
+    #: This module aggregates statement kinds; it answers no single question.
+    __capability_kind__ = "container"
+
     def supports_fetch_with_ties(self) -> bool:
         """SQL Server supports WITH TIES only with TOP, not OFFSET FETCH."""
         return False
@@ -26,7 +29,7 @@ class SQLServerDQLMixin:
         """SQL Server does not support explicit NULLS FIRST/LAST ordering."""
         return False
 
-    def format_limit_offset(
+    def render_limit_offset(
         self,
         limit: Optional[int] = None,
         offset: Optional[int] = None
@@ -57,15 +60,15 @@ class SQLServerDQLMixin:
 
         return " ".join(sql_parts), ()
 
-    def format_limit_offset_clause(self, clause: "LimitOffsetClause") -> Tuple[str, tuple]:
+    def format_limit_offset_clause(self, expr: "LimitOffsetClause") -> Tuple[str, tuple]:
         """Format LIMIT/OFFSET clause for SQL Server using OFFSET FETCH syntax."""
-        if clause.with_ties:
+        if expr.with_ties:
             raise UnsupportedFeatureError(
                 self.name, "FETCH NEXT ... ROWS WITH TIES",
                 "SQL Server supports WITH TIES only with TOP, not OFFSET FETCH."
             )
 
-        if clause.limit is None and clause.offset is None:
+        if expr.limit is None and expr.offset is None:
             return "", ()
 
         if self.version < SQL_SERVER_2012:
@@ -77,11 +80,11 @@ class SQLServerDQLMixin:
 
         parts = []
 
-        offset_val = clause.offset if clause.offset is not None else 0
+        offset_val = expr.offset if expr.offset is not None else 0
         parts.append(f"OFFSET {offset_val} ROWS")
 
-        if clause.limit is not None:
-            parts.append(f"FETCH NEXT {clause.limit} ROWS ONLY")
+        if expr.limit is not None:
+            parts.append(f"FETCH NEXT {expr.limit} ROWS ONLY")
 
         return " ".join(parts), ()
 
@@ -93,6 +96,14 @@ class SQLServerDQLMixin:
         the generic formatter -- the produced SQL is never patched afterwards,
         because a formatter only concatenates what the clause objects return.
         """
+        from ..expression.operators.dml import SQLServerSelectIntoExpression
+
+        # SELECT INTO has no generic node kind: the SQL Server node carries an
+        # extra ``select_into_table`` field. Dispatch to its own renderer here
+        # so the INTO clause is emitted by the same formatter for both direct
+        # calls and ``to_sql()`` on the node.
+        if isinstance(expr, SQLServerSelectIntoExpression) and expr.select_into_table:
+            return self.format_select_into_statement(expr)
         if expr.limit_offset is None or expr.order_by is not None:
             return super().format_query_statement(expr)
         preamble = OrderByClause(
@@ -100,7 +111,7 @@ class SQLServerDQLMixin:
             expressions=[
                 (
                     Subquery(
-                        self, QueryStatement(self, select=[Literal(self, None)])
+                        self, QueryStatement(self, select=[Parameter(self, None)])
                     ),
                     "ASC",
                 )

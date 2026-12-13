@@ -3,11 +3,10 @@
 
 from __future__ import annotations
 
-import re
 from typing import TYPE_CHECKING, Tuple
 
 if TYPE_CHECKING:  # pragma: no cover
-    from ..expression.types import (
+    from ..expression.types.types import (
         SQLServerNCharType,
         SQLServerNVarCharType,
         SQLServerUniqueIdentifierType,
@@ -16,15 +15,13 @@ if TYPE_CHECKING:  # pragma: no cover
     )
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
-from rhosocial.activerecord.backend.dialect.mixins.ddl_type import DDLTypeMixin
-from rhosocial.activerecord.backend.dialect.protocols import DDLTypeSupport
+from rhosocial.activerecord.backend.dialect.mixins.data_type import DataTypeMixin
 from rhosocial.activerecord.backend.expression.types import (
     BigIntType,
     BlobType,
     BooleanType,
     CharType,
     CustomType,
-    DataType,
     DateType,
     DateTimeType,
     DecimalType,
@@ -44,16 +41,17 @@ from rhosocial.activerecord.backend.expression.types import (
 )
 
 
-class SQLServerTypeSupportMixin(DDLTypeMixin, DDLTypeSupport):
-    """SQL Server DataType formatting and parsing.
+class SQLServerTypeSupportMixin(DataTypeMixin):
+    """SQL Server DataType formatting.
 
-    Implements ``DDLTypeSupport`` so the dialect can render ``DataType``
-    expressions to SQL strings and parse raw SQL type strings back into
-    ``DataType`` instances.
+    Satisfies ``DataTypeSupport`` so the dialect can render ``DataType``
+    expressions to SQL strings. Reading a server-reported type spelling back
+    into a ``DataType`` is an introspection-only concern handled by
+    ``introspection.type_parser.SQLServerTypeParser``.
 
     Formatting dispatches by the type instance's ``name`` through the
     naming-convention ``format_data_type_<name>`` methods (see
-    ``DDLTypeMixin``). SQL Server-specific types carry ``sqlserver_``-prefixed
+    ``DataTypeMixin``). SQL Server-specific types carry ``sqlserver_``-prefixed
     names; core types render their real SQL Server SQL.
 
     Spellings
@@ -108,69 +106,24 @@ class SQLServerTypeSupportMixin(DDLTypeMixin, DDLTypeSupport):
     ``identity()``.
     """
 
+    #: This module tabulates data types; it answers no single question.
+    __capability_kind__ = "container"
+
     # ------------------------------------------------------------------
     # What this dialect supplies for a width left undeclared
     # ------------------------------------------------------------------
-
-    #: The widths T-SQL gives a character or byte column whose ``n`` was not
-    #: written, keyed by concept name — the ``format_data_type_<name>`` dispatch
-    #: key, so a backend type declares under its own name.
-    #:
-    #: **Every value here was read off a live server, and one of them is not
-    #: T-SQL's own default.**  A bare declaration was created and the catalog
-    #: read back, identically on SQL Server 2022 (16.0.4250.1) and 2025
-    #: (17.0.4035.5), which agree on all of it::
-    #:
-    #:     CREATE TABLE #probe (v VARCHAR, c CHAR, nv NVARCHAR, nc NCHAR)
-    #:     -- sys.columns.max_length -> 1, 1, 2, 2
-    #:
-    #: ``max_length`` is in bytes and ``nvarchar`` counts byte-pairs, so those
-    #: four are lengths of **1** each.  For what the vendor says as well as
-    #: what the server did: the reference documents ``n`` for ``varchar(n)`` as
-    #: "a value from 1 through 8,000", and its sentence about an unspecified
-    #: ``n`` giving a length of 1 is scoped to variable and parameter
-    #: declarations.  **A column definition's own default is not spelled out on
-    #: that page**, which is why the measurement above is quoted rather than a
-    #: paraphrase: it is the only thing here that answers the question actually
-    #: being asked.
-    #: https://learn.microsoft.com/en-us/sql/t-sql/data-types/char-and-varchar-transact-sql
-    #:
-    #: So:
-    #:
-    #: * ``char``, ``sqlserver_nchar`` — **1, and the measured server default.**
-    #:   The declaration and the server agree, so nothing is being asserted
-    #:   against the vendor here.
-    #: * ``varchar``, ``sqlserver_nvarchar`` — **255, which is *not* T-SQL's
-    #:   default.**  This dialect has always written 255 for an undeclared
-    #:   width, and 1 would silently truncate every name, address and slug
-    #:   written through a bare ``VarCharType`` — the server would accept the
-    #:   DDL and store one character.  255 is therefore a decision of *this*
-    #:   backend, stated here rather than implied, and the reason it is a
-    #:   decision is the vendor sentence above: the server's own 1 is the one
-    #:   number that must not be adopted by accident.
-    #:
-    #: What this buys is that the two numbers the schema differ compares are one
-    #: value instead of two.  A bare ``VarCharType`` used to render
-    #: ``VARCHAR(255)`` while carrying no length, so the declared type and the
-    #: catalog's report of the very column it produced compared **unequal** and
-    #: the differ invented a change on every undeclared string column.
-    #:
-    #: ``sqlserver_nvarchar_max`` is **absent on purpose**: ``NVARCHAR(MAX)`` is
-    #: unbounded because ``MAX`` lifted a cap, which is a different statement
-    #: from "no width was declared", and it is carried by its own class for
-    #: exactly that reason.  Nothing exempts it — an absent entry *is* the
-    #: declaration that this concept's bare form has no width.
-    def type_parameter_defaults(self) -> dict:
-        return {
-            "char": {"length": 1},
-            "varchar": {"length": 255},
-            "sqlserver_nchar": {"length": 1},
-            "sqlserver_nvarchar": {"length": 255},
-        }
+    # A bare ``CHAR`` / ``NCHAR`` renders as length 1 (also the measured server
+    # default), while a bare ``VARCHAR`` / ``NVARCHAR`` renders as length 255 --
+    # 255 is a decision of this backend, not T-SQL's own default of 1, which
+    # would silently truncate every bare string column.  These widths are now
+    # written as literals in the formatters (and in the introspection type
+    # parser); core removed the old hook that once held them, so there is no
+    # central table to consult any more.
+    # ``NVARCHAR(MAX)`` is unbounded by its own class, not a missing width.
 
     # --- SQL Server-specific type formatters (dispatch key = type name) ---
 
-    def format_data_type_sqlserver_nvarchar(self, data_type: "SQLServerNVarCharType") -> Tuple[str, tuple]:
+    def format_data_type_sqlserver_nvarchar(self, expr: "SQLServerNVarCharType") -> Tuple[str, tuple]:
         """``NVARCHAR(n)``, with ``n`` bounded as T-SQL documents it.
 
         ``n`` counts byte-pairs here, not bytes, which is why the documented
@@ -179,16 +132,15 @@ class SQLServerTypeSupportMixin(DDLTypeMixin, DDLTypeSupport):
         :meth:`_check_length` writes the range out and says why this backend
         checks the intersection of the page's two statements about the lower
         bound.  Declaring no length is this dialect's ``NVARCHAR(255)`` — which
-        T-SQL does **not** do; see :meth:`type_parameter_defaults`, where the
-        measured value and the reason this backend differs from it are written
-        down.  A type that carries no length still renders the declared width,
+        T-SQL does **not** do (its own default is 1).  A type that carries no
+        length still renders the declared width,
         because the fallback here and the declaration there are the same number
         and neither may drift from the other.
         """
-        self._check_length("NVARCHAR", data_type.length)
-        return (f"NVARCHAR({data_type.length})" if data_type.length is not None else "NVARCHAR(255)"), ()
+        self._check_length("NVARCHAR", expr.length)
+        return (f"NVARCHAR({expr.length})" if expr.length is not None else "NVARCHAR(255)"), ()
 
-    def format_data_type_sqlserver_nchar(self, data_type: "SQLServerNCharType") -> Tuple[str, tuple]:
+    def format_data_type_sqlserver_nchar(self, expr: "SQLServerNCharType") -> Tuple[str, tuple]:
         """``NCHAR(n)``, with ``n`` bounded as T-SQL documents it.
 
         Same 4000 ceiling as :meth:`format_data_type_sqlserver_nvarchar` and the
@@ -197,15 +149,15 @@ class SQLServerTypeSupportMixin(DDLTypeMixin, DDLTypeSupport):
         rather than variable-length.  Declaring no length is this dialect's
         ``NCHAR(1)``, and here that is also the measured server default — a bare
         ``NCHAR`` reports ``max_length = 2`` bytes on SQL Server 2022 and 2025,
-        which is one byte-pair; see :meth:`type_parameter_defaults`.
+        which is one byte-pair.
         """
-        self._check_length("NCHAR", data_type.length)
-        return (f"NCHAR({data_type.length})" if data_type.length is not None else "NCHAR(1)"), ()
+        self._check_length("NCHAR", expr.length)
+        return (f"NCHAR({expr.length})" if expr.length is not None else "NCHAR(1)"), ()
 
-    def format_data_type_sqlserver_nvarchar_max(self, data_type) -> Tuple[str, tuple]:
+    def format_data_type_sqlserver_nvarchar_max(self, expr) -> Tuple[str, tuple]:
         return "NVARCHAR(MAX)", ()
 
-    def format_data_type_sqlserver_varbinary(self, data_type: "SQLServerVarBinaryType") -> Tuple[str, tuple]:
+    def format_data_type_sqlserver_varbinary(self, expr: "SQLServerVarBinaryType") -> Tuple[str, tuple]:
         """``VARBINARY(n)``, with ``n`` bounded as T-SQL documents it.
 
         T-SQL documents ``varbinary(n)`` as "n can be a value from 1 through
@@ -217,15 +169,15 @@ class SQLServerTypeSupportMixin(DDLTypeMixin, DDLTypeSupport):
         :meth:`_check_length`.  ``VARBINARY(MAX)`` is the unbounded spelling and
         is a class of its own.
         """
-        self._check_length("VARBINARY", data_type.length)
-        if data_type.length is not None:
-            return f"VARBINARY({data_type.length})", ()
+        self._check_length("VARBINARY", expr.length)
+        if expr.length is not None:
+            return f"VARBINARY({expr.length})", ()
         return "VARBINARY(255)", ()
 
-    def format_data_type_sqlserver_varbinary_max(self, data_type) -> Tuple[str, tuple]:
+    def format_data_type_sqlserver_varbinary_max(self, expr) -> Tuple[str, tuple]:
         return "VARBINARY(MAX)", ()
 
-    def format_data_type_sqlserver_xml(self, data_type: "SQLServerXmlType") -> Tuple[str, tuple]:
+    def format_data_type_sqlserver_xml(self, expr: "SQLServerXmlType") -> Tuple[str, tuple]:
         """SQL Server's own ``xml`` spelling.
 
         SQL Server has a native ``xml`` type, so the XML concept is *rendered*
@@ -234,7 +186,7 @@ class SQLServerTypeSupportMixin(DDLTypeMixin, DDLTypeSupport):
         """
         return "XML", ()
 
-    def format_data_type_sqlserver_tinyint(self, data_type) -> Tuple[str, tuple]:
+    def format_data_type_sqlserver_tinyint(self, expr) -> Tuple[str, tuple]:
         """SQL Server ``TINYINT``, unsigned, for either spelling.
 
         No ``UNSIGNED`` modifier is emitted: T-SQL's ``TINYINT`` *is* unsigned
@@ -250,10 +202,10 @@ class SQLServerTypeSupportMixin(DDLTypeMixin, DDLTypeSupport):
         :meth:`_refuse_unsigned_tinyint`, which is where a caller who writes
         ``TinyIntType(unsigned=True)`` is sent here by name.
         """
-        self.check_spelling(data_type, TinyIntType)
+        self._check_spelling(expr, TinyIntType)
         return "TINYINT", ()
 
-    def format_data_type_sqlserver_bit(self, data_type) -> Tuple[str, tuple]:
+    def format_data_type_sqlserver_bit(self, expr) -> Tuple[str, tuple]:
         """SQL Server ``BIT`` — the boolean, not a bit string.
 
         Unlike MySQL's and PostgreSQL's ``BIT(n)``, T-SQL's ``BIT`` takes no
@@ -261,11 +213,11 @@ class SQLServerTypeSupportMixin(DDLTypeMixin, DDLTypeSupport):
         """
         return "BIT", ()
 
-    def format_data_type_sqlserver_image(self, data_type) -> Tuple[str, tuple]:
+    def format_data_type_sqlserver_image(self, expr) -> Tuple[str, tuple]:
         return "IMAGE", ()
 
     def format_data_type_sqlserver_uniqueidentifier(
-        self, data_type: "SQLServerUniqueIdentifierType"
+        self, expr: "SQLServerUniqueIdentifierType"
     ) -> Tuple[str, tuple]:
         return "UNIQUEIDENTIFIER", ()
 
@@ -522,7 +474,7 @@ class SQLServerTypeSupportMixin(DDLTypeMixin, DDLTypeSupport):
             ),
         )
 
-    def format_data_type_integer(self, data_type: IntegerType) -> Tuple[str, tuple]:
+    def format_data_type_integer(self, expr: IntegerType) -> Tuple[str, tuple]:
         """``INT`` for both spellings.
 
         T-SQL accepts ``INT`` and ``INTEGER`` interchangeably for the same
@@ -536,31 +488,31 @@ class SQLServerTypeSupportMixin(DDLTypeMixin, DDLTypeSupport):
         :meth:`_refuse_unsigned_integer`, which is also where the reason for
         the refusal is written down.
         """
-        self.check_spelling(data_type, IntegerType)
-        self._refuse_unsigned_integer(data_type, "INT")
+        self._check_spelling(expr, IntegerType)
+        self._refuse_unsigned_integer(expr, "INT")
         return "INT", ()
 
-    def format_data_type_bigint(self, data_type: BigIntType) -> Tuple[str, tuple]:
+    def format_data_type_bigint(self, expr: BigIntType) -> Tuple[str, tuple]:
         """``BIGINT`` for both spellings; T-SQL has no ``INT8`` of its own but
         both name the same signed 64-bit integer, so neither is refused.
 
         ``unsigned`` is refused rather than ignored; see
         :meth:`_refuse_unsigned_integer`."""
-        self.check_spelling(data_type, BigIntType)
-        self._refuse_unsigned_integer(data_type, "BIGINT")
+        self._check_spelling(expr, BigIntType)
+        self._refuse_unsigned_integer(expr, "BIGINT")
         return "BIGINT", ()
 
-    def format_data_type_smallint(self, data_type: SmallIntType) -> Tuple[str, tuple]:
+    def format_data_type_smallint(self, expr: SmallIntType) -> Tuple[str, tuple]:
         """``SMALLINT`` for both spellings, for the same reason as
         :meth:`format_data_type_bigint`.
 
         ``unsigned`` is refused rather than ignored; see
         :meth:`_refuse_unsigned_integer`."""
-        self.check_spelling(data_type, SmallIntType)
-        self._refuse_unsigned_integer(data_type, "SMALLINT")
+        self._check_spelling(expr, SmallIntType)
+        self._refuse_unsigned_integer(expr, "SMALLINT")
         return "SMALLINT", ()
 
-    def format_data_type_tinyint(self, data_type: TinyIntType) -> Tuple[str, tuple]:
+    def format_data_type_tinyint(self, expr: TinyIntType) -> Tuple[str, tuple]:
         """``TINYINT`` for both spellings.
 
         This is the concept class; the unsigned 8-bit backend class is
@@ -576,11 +528,11 @@ class SQLServerTypeSupportMixin(DDLTypeMixin, DDLTypeSupport):
         declares it; see :meth:`_refuse_unsigned_tinyint`, which is where that
         reasoning is written down and where the class to use instead is named.
         """
-        self.check_spelling(data_type, TinyIntType)
-        self._refuse_unsigned_tinyint(data_type)
+        self._check_spelling(expr, TinyIntType)
+        self._refuse_unsigned_tinyint(expr)
         return "TINYINT", ()
 
-    def format_data_type_float(self, data_type: FloatType) -> Tuple[str, tuple]:
+    def format_data_type_float(self, expr: FloatType) -> Tuple[str, tuple]:
         """``FLOAT(p)`` for a declared precision, bare ``FLOAT`` for none.
 
         ``unsigned`` is refused rather than ignored; see
@@ -589,17 +541,17 @@ class SQLServerTypeSupportMixin(DDLTypeMixin, DDLTypeSupport):
         same way whether or not it also named a precision, and the precision's own
         ``ValueError`` is untouched for a signed declaration.
         """
-        self._refuse_unsigned_numeric(data_type, "FLOAT")
-        if data_type.precision is not None:
-            if not (1 <= data_type.precision <= 53):
+        self._refuse_unsigned_numeric(expr, "FLOAT")
+        if expr.precision is not None:
+            if not (1 <= expr.precision <= 53):
                 raise ValueError(
                     f"SQL Server FLOAT precision must be 1-53, "
-                    f"got {data_type.precision}"
+                    f"got {expr.precision}"
                 )
-            return f"FLOAT({data_type.precision})", ()
+            return f"FLOAT({expr.precision})", ()
         return "FLOAT", ()
 
-    def format_data_type_real(self, data_type: RealType) -> Tuple[str, tuple]:
+    def format_data_type_real(self, expr: RealType) -> Tuple[str, tuple]:
         """``REAL``, and ``unsigned`` refused rather than ignored; see
         :meth:`_refuse_unsigned_numeric`.
 
@@ -623,10 +575,10 @@ class SQLServerTypeSupportMixin(DDLTypeMixin, DDLTypeSupport):
         field layout, and T-SQL's ``<column_definition>`` has no type-modifier
         position after the type name in which ``UNSIGNED`` could go.
         """
-        self._refuse_unsigned_numeric(data_type, "REAL")
+        self._refuse_unsigned_numeric(expr, "REAL")
         return "REAL", ()
 
-    def format_data_type_double(self, data_type: DoubleType) -> Tuple[str, tuple]:
+    def format_data_type_double(self, expr: DoubleType) -> Tuple[str, tuple]:
         """``FLOAT(53)`` for both spellings.
 
         T-SQL has no ``DOUBLE``: 8-byte floating point *is* ``FLOAT(53)``, the
@@ -642,8 +594,8 @@ class SQLServerTypeSupportMixin(DDLTypeMixin, DDLTypeSupport):
         both sides -- so there is no unsigned double-precision column on this
         server for the request to have become.
         """
-        self.check_spelling(data_type, DoubleType)
-        self._refuse_unsigned_numeric(data_type, "DOUBLE PRECISION")
+        self._check_spelling(expr, DoubleType)
+        self._refuse_unsigned_numeric(expr, "DOUBLE PRECISION")
         return "FLOAT(53)", ()
 
     def _check_decimal_scale_sign(self, data_type: DecimalType) -> None:
@@ -764,7 +716,7 @@ class SQLServerTypeSupportMixin(DDLTypeMixin, DDLTypeSupport):
             f"maximum allowed for any data type (8000)' error)"
         )
 
-    def format_data_type_decimal(self, data_type: DecimalType) -> Tuple[str, tuple]:
+    def format_data_type_decimal(self, expr: DecimalType) -> Tuple[str, tuple]:
         """``DECIMAL`` for all three spellings, and the two ways a scale or a
         precision can be wrong on this grammar.
 
@@ -830,13 +782,13 @@ class SQLServerTypeSupportMixin(DDLTypeMixin, DDLTypeSupport):
         this backend would have had to judge. Every check below is untouched and
         still fires for a signed declaration.
         """
-        self._refuse_unsigned_numeric(data_type, "DECIMAL")
-        self.check_spelling(data_type, DecimalType)
-        self._check_decimal_scale_sign(data_type)
-        if data_type.scale is not None and data_type.precision is None:
+        self._refuse_unsigned_numeric(expr, "DECIMAL")
+        self._check_spelling(expr, DecimalType)
+        self._check_decimal_scale_sign(expr)
+        if expr.scale is not None and expr.precision is None:
             raise UnsupportedFeatureError(
                 self.name,
-                f"a DECIMAL(p,s) column declared with scale={data_type.scale} "
+                f"a DECIMAL(p,s) column declared with scale={expr.scale} "
                 f"and no precision (T-SQL's grammar is decimal[(p[,s])]: the "
                 f"scale is inside the precision's brackets and, in the "
                 f"reference's words, 'can only be specified if precision is "
@@ -845,84 +797,81 @@ class SQLServerTypeSupportMixin(DDLTypeMixin, DDLTypeSupport):
                 f"where one could go)",
                 suggestion=(
                     f"Declare the precision as well: DECIMAL(p,s) renders "
-                    f"DECIMAL(p, {data_type.scale}), and T-SQL requires 0 <= s "
+                    f"DECIMAL(p, {expr.scale}), and T-SQL requires 0 <= s "
                     f"<= p with a maximum precision of 38.  A bare DECIMAL is "
                     f"DECIMAL(18, 0) - a default precision of 18 and a default "
                     f"scale of 0 - so it is not the column a bare scale asked "
                     f"for, and DECIMAL(p) alone would mean scale 0."
                 ),
             )
-        if data_type.precision is not None:
-            if not (1 <= data_type.precision <= 38):
+        if expr.precision is not None:
+            if not (1 <= expr.precision <= 38):
                 raise ValueError(
                     f"SQL Server DECIMAL precision must be 1-38, "
-                    f"got {data_type.precision}"
+                    f"got {expr.precision}"
                 )
-        if data_type.scale is not None:
-            if data_type.precision is not None and data_type.scale > data_type.precision:
+        if expr.scale is not None:
+            if expr.precision is not None and expr.scale > expr.precision:
                 raise ValueError(
-                    f"SQL Server DECIMAL scale ({data_type.scale}) "
-                    f"must not exceed precision ({data_type.precision})"
+                    f"SQL Server DECIMAL scale ({expr.scale}) "
+                    f"must not exceed precision ({expr.precision})"
                 )
-        if data_type.precision is not None and data_type.scale is not None:
-            return f"DECIMAL({data_type.precision}, {data_type.scale})", ()
-        if data_type.precision is not None:
-            return f"DECIMAL({data_type.precision})", ()
+        if expr.precision is not None and expr.scale is not None:
+            return f"DECIMAL({expr.precision}, {expr.scale})", ()
+        if expr.precision is not None:
+            return f"DECIMAL({expr.precision})", ()
         return "DECIMAL", ()
 
-    def format_data_type_boolean(self, data_type: BooleanType) -> Tuple[str, tuple]:
+    def format_data_type_boolean(self, expr: BooleanType) -> Tuple[str, tuple]:
         """``BIT`` for both spellings — T-SQL's own name for the boolean."""
-        self.check_spelling(data_type, BooleanType)
+        self._check_spelling(expr, BooleanType)
         return "BIT", ()
 
-    def format_data_type_varchar(self, data_type: VarCharType) -> Tuple[str, tuple]:
+    def format_data_type_varchar(self, expr: VarCharType) -> Tuple[str, tuple]:
         """``VARCHAR(n)`` for both spellings.
 
         T-SQL writes neither ``CHARACTER VARYING`` nor ``CHARACTER``: the long
         forms are SQL's, not this backend's, so a portable spelling is
         normalised to the word the catalog reports.  An undeclared width is this
         dialect's **255** — which is a choice of this backend and *not* what T-SQL
-        does, whose own default is 1; :meth:`type_parameter_defaults` writes that
-        down with the measurement behind it.  The number is read from the same
-        declaration rather than repeated here, because this fallback exists only
-        for a type built without a dialect: a type bound to this one has already
-        resolved to the declared 255 in its own ``length``, and the two answers
-        must not be allowed to drift apart.
+        does, whose own default is 1.  The literal fallback exists only for a
+        type built without a dialect: a type bound to this one has already
+        resolved to the declared 255 in its own ``length``, so the two answers
+        stay the same.
 
         A declared length is range-checked against the 8000-byte inline ceiling
         T-SQL documents; see :meth:`_check_length`, which also sets out why this
         backend checks the intersection of that page's two statements about the
         lower bound rather than picking one of them.
         """
-        self.check_spelling(data_type, VarCharType)
-        self._check_length("VARCHAR", data_type.length)
-        length = data_type.length
+        self._check_spelling(expr, VarCharType)
+        self._check_length("VARCHAR", expr.length)
+        length = expr.length
         if length is None:
-            length = self.type_parameter_defaults()["varchar"]["length"]
+            length = 255
         return f"VARCHAR({length})", ()
 
-    def format_data_type_char(self, data_type: CharType) -> Tuple[str, tuple]:
+    def format_data_type_char(self, expr: CharType) -> Tuple[str, tuple]:
         """``CHAR(n)`` for both spellings, defaulting to ``CHAR(1)``.
 
         Fixed length: a shorter value is space-padded to ``n`` rather than
         stored as written, and the padding is why the concept is fixed-length
         rather than variable-length.  Declaring no length is ``CHAR(1)``, and here
-        that is T-SQL's own default as well — measured, not assumed; see
-        :meth:`type_parameter_defaults`.  As in
-        :meth:`format_data_type_varchar` the fallback reads the one declaration,
-        for a type built without a dialect.
+        that is T-SQL's own default as well — measured, not assumed.  As in
+        :meth:`format_data_type_varchar` the literal fallback applies only to a
+        type built without a dialect.
 
         A declared length is range-checked exactly as :meth:`format_data_type_varchar`
         range-checks a ``VARCHAR`` one; see :meth:`_check_length`.
         """
-        self.check_spelling(data_type, CharType)
-        self._check_length("CHAR", data_type.length)
-        length = data_type.length
+        self._check_spelling(expr, CharType)
+        self._check_length("CHAR", expr.length)
+        length = expr.length
         if length is None:
-            length = self.type_parameter_defaults()["char"]["length"]
+            length = 1
         return f"CHAR({length})", ()
 
-    def format_data_type_text(self, data_type: TextType) -> Tuple[str, tuple]:
+    def format_data_type_text(self, expr: TextType) -> Tuple[str, tuple]:
         """``NVARCHAR(MAX)`` for both spellings.
 
         Unbounded text is spelled ``NVARCHAR(MAX)`` on SQL Server, not ``TEXT``:
@@ -931,10 +880,10 @@ class SQLServerTypeSupportMixin(DDLTypeMixin, DDLTypeSupport):
         enums and byte strings here, and ``clob`` names the same unbounded
         concept, so it is accepted rather than refused.
         """
-        self.check_spelling(data_type, TextType)
+        self._check_spelling(expr, TextType)
         return "NVARCHAR(MAX)", ()
 
-    def format_data_type_datetime(self, data_type: DateTimeType) -> Tuple[str, tuple]:
+    def format_data_type_datetime(self, expr: DateTimeType) -> Tuple[str, tuple]:
         """``DATETIME2`` — T-SQL's own word for a datetime without an offset.
 
         The deprecated ``DATETIME`` and ``SMALLDATETIME`` are its ancestors, not
@@ -942,29 +891,29 @@ class SQLServerTypeSupportMixin(DDLTypeMixin, DDLTypeSupport):
         why they are separate parser branches rather than spellings of this
         concept.
         """
-        if data_type.precision is not None:
-            if not (0 <= data_type.precision <= 7):
+        if expr.precision is not None:
+            if not (0 <= expr.precision <= 7):
                 raise ValueError(
                     f"SQL Server DATETIME2 fractional seconds precision "
-                    f"must be 0-7, got {data_type.precision}"
+                    f"must be 0-7, got {expr.precision}"
                 )
-            return f"DATETIME2({data_type.precision})", ()
+            return f"DATETIME2({expr.precision})", ()
         return "DATETIME2", ()
 
-    def format_data_type_date(self, data_type: DateType) -> Tuple[str, tuple]:
+    def format_data_type_date(self, expr: DateType) -> Tuple[str, tuple]:
         return "DATE", ()
 
-    def format_data_type_time(self, data_type: TimeType) -> Tuple[str, tuple]:
-        if data_type.precision is not None:
-            if not (0 <= data_type.precision <= 7):
+    def format_data_type_time(self, expr: TimeType) -> Tuple[str, tuple]:
+        if expr.precision is not None:
+            if not (0 <= expr.precision <= 7):
                 raise ValueError(
                     f"SQL Server TIME fractional seconds precision "
-                    f"must be 0-7, got {data_type.precision}"
+                    f"must be 0-7, got {expr.precision}"
                 )
-            return f"TIME({data_type.precision})", ()
+            return f"TIME({expr.precision})", ()
         return "TIME", ()
 
-    def format_data_type_timestamp(self, data_type: TimestampType) -> Tuple[str, tuple]:
+    def format_data_type_timestamp(self, expr: TimestampType) -> Tuple[str, tuple]:
         """``DATETIME2`` — SQL Server renders this concept as its own datetime.
 
         Worth stating because it is the opposite of what the spelling suggests:
@@ -973,16 +922,16 @@ class SQLServerTypeSupportMixin(DDLTypeMixin, DDLTypeSupport):
         ZONE`` must not be confused with either of them.  The timezone-aware
         concept is :meth:`format_data_type_timestamptz`.
         """
-        if data_type.precision is not None:
-            if not (0 <= data_type.precision <= 7):
+        if expr.precision is not None:
+            if not (0 <= expr.precision <= 7):
                 raise ValueError(
                     f"SQL Server DATETIME2 fractional seconds precision "
-                    f"must be 0-7, got {data_type.precision}"
+                    f"must be 0-7, got {expr.precision}"
                 )
-            return f"DATETIME2({data_type.precision})", ()
+            return f"DATETIME2({expr.precision})", ()
         return "DATETIME2", ()
 
-    def format_data_type_timestamptz(self, data_type: TimestampTzType) -> Tuple[str, tuple]:
+    def format_data_type_timestamptz(self, expr: TimestampTzType) -> Tuple[str, tuple]:
         """``DATETIMEOFFSET`` — SQL Server's timezone-aware datetime.
 
         The concept is rendered, not substituted, because T-SQL really has the
@@ -991,27 +940,27 @@ class SQLServerTypeSupportMixin(DDLTypeMixin, DDLTypeSupport):
         does not keep is the zone *identifier* — there is no time-zone name in
         the type, so a column that needs one has to carry it separately.
         """
-        if data_type.precision is not None:
-            if not (0 <= data_type.precision <= 7):
+        if expr.precision is not None:
+            if not (0 <= expr.precision <= 7):
                 raise ValueError(
                     f"SQL Server DATETIMEOFFSET fractional seconds precision "
-                    f"must be 0-7, got {data_type.precision}"
+                    f"must be 0-7, got {expr.precision}"
                 )
-            return f"DATETIMEOFFSET({data_type.precision})", ()
+            return f"DATETIMEOFFSET({expr.precision})", ()
         return "DATETIMEOFFSET", ()
 
-    def format_data_type_json(self, data_type: JsonType) -> Tuple[str, tuple]:
+    def format_data_type_json(self, expr: JsonType) -> Tuple[str, tuple]:
         """``NVARCHAR(MAX)`` — SQL Server has no JSON *type*.
 
         JSON arrives in SQL Server 2016 as text in an ordinary column, and
         ``OPENJSON`` / ``JSON_VALUE`` / ``ISJSON`` are functions over that
         text, not a storage type.  So the concept is rendered as the text
         column that actually holds it, which is also why
-        ``substitute_data_types`` names this class for ``jsonb`` and ``array``.
+        ``suggest_substitute_types`` names this class for ``jsonb`` and ``array``.
         """
         return "NVARCHAR(MAX)", ()
 
-    def format_data_type_xml(self, data_type: XmlType) -> Tuple[str, tuple]:
+    def format_data_type_xml(self, expr: XmlType) -> Tuple[str, tuple]:
         """``XML`` — SQL Server has a native ``xml`` type.
 
         Unlike ``json``, this concept is not text here: the storage is a binary
@@ -1022,7 +971,7 @@ class SQLServerTypeSupportMixin(DDLTypeMixin, DDLTypeSupport):
         """
         return "XML", ()
 
-    def format_data_type_blob(self, data_type: BlobType) -> Tuple[str, tuple]:
+    def format_data_type_blob(self, expr: BlobType) -> Tuple[str, tuple]:
         """``VARBINARY(MAX)`` for both spellings.
 
         T-SQL's own name for the byte-string storage; ``BYTEA`` is PostgreSQL's
@@ -1031,11 +980,11 @@ class SQLServerTypeSupportMixin(DDLTypeMixin, DDLTypeSupport):
         unbounded byte storage — and is what an unbounded blob is on this
         dialect.
         """
-        self.check_spelling(data_type, BlobType)
+        self._check_spelling(expr, BlobType)
         return "VARBINARY(MAX)", ()
 
-    def format_data_type_custom(self, data_type: CustomType) -> Tuple[str, tuple]:
-        return data_type.raw, ()
+    def format_data_type_custom(self, expr: CustomType) -> Tuple[str, tuple]:
+        return expr.raw, ()
 
     # ------------------------------------------------------------------
     # supports_data_type_<name> — 1:1 with format_data_type_<name>
@@ -1137,10 +1086,9 @@ class SQLServerTypeSupportMixin(DDLTypeMixin, DDLTypeSupport):
         JSON itself arrived in SQL Server 2016, but a JSON *value* lives in an
         ordinary ``NVARCHAR(MAX)`` column, which is what
         :meth:`format_data_type_json` emits, and ``NVARCHAR(MAX)`` is a type
-        from 2005.  Refusing the concept on a pre-2016 server would hide a key
-        from ``supports_data_types()`` without changing what this dialect can
-        actually write — the JSON *functions* are version-gated separately, in
-        ``supports_json_function()``.
+        from 2005.  Refusing the concept on a pre-2016 server would misstate
+        what this dialect can actually write — the JSON *functions* are version-gated separately, in
+        ``is_json_function_available()``.
         """
         return True
 
@@ -1158,243 +1106,3 @@ class SQLServerTypeSupportMixin(DDLTypeMixin, DDLTypeSupport):
 
     def supports_data_type_custom(self) -> bool:
         return True
-
-    # ------------------------------------------------------------------
-    # DDLTypeSupport — parsing
-    # ------------------------------------------------------------------
-    #
-    # Canonicality (D8): one spelling in, its own concept class out, with the
-    # spelling recorded on the instance.  Nothing here may yield a *different*
-    # concept than the word it read — that is how ``char`` came to yield
-    # ``VarCharType`` and ``date`` came to yield ``DateTimeType``.  A name this
-    # dialect cannot map to a concept the framework models falls through to
-    # ``CustomType``, which is honest ignorance rather than a wrong answer.
-
-    _SQLSERVER_INTEGER_TYPES = re.compile(
-        r"^(?:INT8|BIGINT|SMALLINT|INT2|TINYINT|INT1|INTEGER|INT)\b",
-        re.IGNORECASE,
-    )
-    _SQLSERVER_FLOAT_TYPES = re.compile(
-        r"^(?:FLOAT|REAL|DOUBLE)\b",
-        re.IGNORECASE,
-    )
-    _SQLSERVER_DECIMAL_TYPES = re.compile(
-        r"^(?:DECIMAL|NUMERIC|DEC|MONEY|SMALLMONEY)\b",
-        re.IGNORECASE,
-    )
-    _SQLSERVER_STRING_TYPES = re.compile(
-        r"^(?:CHARACTER|NCHAR|VARCHAR|NVARCHAR|CHAR|CLOB|NTEXT|TEXT)\b",
-        re.IGNORECASE,
-    )
-    _SQLSERVER_DATE_TYPES = re.compile(
-        r"^(?:DATETIMEOFFSET|DATETIME2|SMALLDATETIME|DATETIME|DATE)\b",
-        re.IGNORECASE,
-    )
-    #: The plain calendar date, separated from the datetimes that share its
-    #: letters.  ``startswith("DATE")`` cannot tell them apart — ``DATETIME``,
-    #: ``DATETIME2`` and ``SMALLDATETIME`` all begin with ``DATE`` — so the
-    #: check is anchored and word-bounded instead.
-    _SQLSERVER_DATE_ONLY_TYPES = re.compile(
-        r"^DATE\b",
-        re.IGNORECASE,
-    )
-    _SQLSERVER_TIME_TYPES = re.compile(
-        r"^(?:TIME)\b",
-        re.IGNORECASE,
-    )
-    _SQLSERVER_BIT_TYPES = re.compile(
-        r"^(?:BIT|BOOL|BOOLEAN)\b",
-        re.IGNORECASE,
-    )
-    _SQLSERVER_BLOB_TYPES = re.compile(
-        r"^(?:VARBINARY|IMAGE|BLOB|BYTEA)\b",
-        re.IGNORECASE,
-    )
-    _SQLSERVER_XML_TYPES = re.compile(
-        r"^(?:XML)\b",
-        re.IGNORECASE,
-    )
-    #: The declared argument list: ``(n)`` for a length or a precision,
-    #: ``(p,s)`` for precision and scale.  Group 1 is always the first number,
-    #: group 2 the scale when one was declared — which is why ``DECIMAL(10,2)``
-    #: does not silently parse as ``DECIMAL``.
-    _SQLSERVER_ARGUMENTS = re.compile(r"\(\s*(\d+)\s*(?:,\s*(\d+)\s*)?\)")
-
-    def parse_type(self, raw: str) -> DataType:
-        from ..expression.types import (
-            SQLServerBitType,
-            SQLServerImageType,
-            SQLServerNCharType,
-            SQLServerNVarCharType,
-            SQLServerTinyIntType,
-            SQLServerUniqueIdentifierType,
-            SQLServerVarBinaryMaxType,
-            SQLServerVarBinaryType,
-            SQLServerXmlType,
-        )
-
-        stripped = raw.strip()
-        upper = stripped.upper()
-        arguments = self._SQLSERVER_ARGUMENTS.search(stripped)
-        length = int(arguments.group(1)) if arguments else None
-        scale = int(arguments.group(2)) if arguments and arguments.group(2) else None
-
-        # BIT — the boolean, not MySQL/PostgreSQL's bit string.  The spelling
-        # recorded is the concept's own, so ``BOOLEAN`` and ``BOOL`` survive the
-        # round trip; T-SQL's ``BIT`` belongs to ``SQLServerBitType``'s own
-        # name, not to the concept's list.
-        #
-        # The lookup is on the whole stripped word and reads ``None`` for a
-        # parenthesised form, which used to escape as a bare
-        # ``KeyError: 'BIT(1)'``.  A width on ``bit`` is not a declaration
-        # this server accepts: all three live instances (SQL Server 2019
-        # 15.0.4465.1, 2022 16.0.4250.1, 2025 17.0.4035.5) refuse
-        # ``CREATE TABLE t (b bit(1))`` with error 2716, "Cannot specify a
-        # column width on data type bit."  So the parameter is answered with
-        # the ``ValueError`` this module uses for a value the server itself
-        # rejects (the same class as ``_check_length``), quoting the server's
-        # answer rather than silently dropping the width.  It is deliberately
-        # not ``InvalidTypeNameError``: ``bit(1)`` is a valid type *name*;
-        # the server rejects its width.
-        if self._SQLSERVER_BIT_TYPES.match(upper):
-            spelling = {"BIT": "boolean", "BOOL": "bool",
-                        "BOOLEAN": "boolean"}.get(upper)
-            if spelling is None:
-                raise ValueError(
-                    f"{stripped!r} is not a declaration this server accepts: "
-                    f"T-SQL's ``bit`` takes no width, and SQL Server refuses "
-                    f"one with error 2716, 'Cannot specify a column width on "
-                    f"data type bit.' (measured live on SQL Server 2019 "
-                    f"(15.0.4465.1), 2022 (16.0.4250.1) and 2025 "
-                    f"(17.0.4035.5)). Declare the bare word — ``bit``, or its "
-                    f"accepted spellings ``bool`` and ``boolean`` — without "
-                    f"parentheses."
-                )
-            return SQLServerBitType(dialect=self, spelling=spelling)
-
-        # UNIQUEIDENTIFIER — the native GUID.
-        if upper.startswith("UNIQUEIDENTIFIER"):
-            return SQLServerUniqueIdentifierType(dialect=self)
-
-        # XML — a binary XML representation, not a varchar (checked before the
-        # string family because ``XML`` shares no prefix with any of it).
-        if self._SQLSERVER_XML_TYPES.match(upper):
-            return SQLServerXmlType(dialect=self)
-
-        # Integer family: one class per width, and the spelling preserved.
-        if self._SQLSERVER_INTEGER_TYPES.match(upper):
-            if upper.startswith("INT8"):
-                return BigIntType(dialect=self, spelling="int8")
-            if upper.startswith("BIGINT"):
-                return BigIntType(dialect=self, spelling="bigint")
-            if upper.startswith("INT2"):
-                return SmallIntType(dialect=self, spelling="int2")
-            if upper.startswith("SMALLINT"):
-                return SmallIntType(dialect=self, spelling="smallint")
-            if upper.startswith("INT1"):
-                return TinyIntType(dialect=self, spelling="int1")
-            if upper.startswith("TINYINT"):
-                return SQLServerTinyIntType(dialect=self)
-            spelling = "integer" if upper.startswith("INTEGER") else "int"
-            return IntegerType(dialect=self, spelling=spelling)
-
-        # Float family.  ``DOUBLE`` / ``DOUBLE PRECISION`` is the concept SQL
-        # names for 8-byte floating point, which T-SQL spells ``FLOAT(53)``.
-        if self._SQLSERVER_FLOAT_TYPES.match(upper):
-            if upper.startswith("DOUBLE"):
-                spelling = "double precision" if "PRECISION" in upper else "double"
-                return DoubleType(dialect=self, spelling=spelling)
-            if upper.startswith("REAL"):
-                return RealType(dialect=self)
-            return FloatType(dialect=self, precision=length)
-
-        # Decimal family.  ``MONEY`` / ``SMALLMONEY`` are deliberately *not*
-        # spellings of this concept: they carry a fixed scale of 4 and a
-        # currency-formatted result that the schema does not record.  Mapping
-        # them to ``DecimalType`` loses that, and it stays because the framework
-        # has no money concept this dialect could declare instead.
-        if self._SQLSERVER_DECIMAL_TYPES.match(upper):
-            if upper.startswith("MONEY") or upper.startswith("SMALLMONEY"):
-                return DecimalType(dialect=self)
-            if upper.startswith("NUMERIC"):
-                spelling = "numeric"
-            elif upper.startswith("DECIMAL"):
-                spelling = "decimal"
-            else:
-                spelling = "dec"
-            return DecimalType(dialect=self, precision=length, scale=scale,
-                               spelling=spelling)
-
-        # String family.  Fixed length and variable length are different
-        # concepts, so ``CHAR`` never yields a VarCharType and ``VARCHAR`` never
-        # yields a CharType.
-        #
-        # A word that carries no ``n`` is completed from
-        # ``type_parameter_defaults()`` rather than from a literal here, so the
-        # parser and the formatter cannot disagree about what an unsized
-        # declaration means on this server.  ``CHARACTER VARYING`` and
-        # ``CHARACTER`` need no such completion: their concepts are the ones that
-        # already resolve to a width from the dialect they are constructed with,
-        # so the bare word arrives as a bound type whose width is the declared
-        # one.
-        if self._SQLSERVER_STRING_TYPES.match(upper):
-            # ``(MAX)`` lifts the length cap rather than setting one, in either
-            # character set, so it is unbounded text and not a 255-char column.
-            unbounded = arguments is None and "MAX" in upper
-            if upper.startswith("NCHAR"):
-                return SQLServerNCharType(
-                    dialect=self,
-                    length=length or self.type_parameter_defaults()["sqlserver_nchar"]["length"])
-            if upper.startswith("NVARCHAR"):
-                if unbounded:
-                    return TextType(dialect=self)
-                return SQLServerNVarCharType(
-                    dialect=self,
-                    length=length or self.type_parameter_defaults()["sqlserver_nvarchar"]["length"])
-            if upper.startswith("VARCHAR"):
-                if unbounded:
-                    return TextType(dialect=self)
-                return VarCharType(
-                    dialect=self,
-                    length=length or self.type_parameter_defaults()["varchar"]["length"])
-            if upper.startswith("CHARACTER VARYING"):
-                return VarCharType(dialect=self, length=length,
-                                   spelling="character varying")
-            if upper.startswith("CHARACTER"):
-                return CharType(dialect=self, length=length, spelling="character")
-            if upper.startswith("CHAR"):
-                return CharType(dialect=self, length=length)
-            # ``CLOB`` / ``TEXT`` / ``NTEXT`` are all unbounded text: the first
-            # is the portable spelling, the other two the deprecated T-SQL
-            # ones, and all three render ``NVARCHAR(MAX)``.
-            spelling = "clob" if upper.startswith("CLOB") else "text"
-            return TextType(dialect=self, spelling=spelling)
-
-        # Date/time family.  ``DATE`` is its own concept — a calendar date with
-        # no time of day — and T-SQL ``TIMESTAMP`` is ``ROWVERSION``, an
-        # 8-byte auto-incrementing counter that is *not* a timestamp; with no
-        # rowversion concept to declare, that name falls through to
-        # ``CustomType`` rather than being filed under datetime.
-        if self._SQLSERVER_DATE_TYPES.match(upper):
-            if upper.startswith("DATETIMEOFFSET"):
-                return TimestampTzType(dialect=self, precision=length)
-            if self._SQLSERVER_DATE_ONLY_TYPES.match(upper):
-                return DateType(dialect=self)
-            return DateTimeType(dialect=self, precision=length)
-
-        if self._SQLSERVER_TIME_TYPES.match(upper):
-            return TimeType(dialect=self, precision=length)
-
-        # Byte-string family.  ``VARBINARY(MAX)`` is the unbounded declaration
-        # and not a 255-byte one, so it gets its own class.
-        if self._SQLSERVER_BLOB_TYPES.match(upper):
-            if upper.startswith("VARBINARY"):
-                if arguments is None and "MAX" in upper:
-                    return SQLServerVarBinaryMaxType(dialect=self)
-                return SQLServerVarBinaryType(dialect=self, length=length)
-            if upper.startswith("IMAGE"):
-                return SQLServerImageType(dialect=self)
-            spelling = "bytea" if upper.startswith("BYTEA") else "blob"
-            return BlobType(dialect=self, spelling=spelling)
-
-        return CustomType(dialect=self, raw=stripped)

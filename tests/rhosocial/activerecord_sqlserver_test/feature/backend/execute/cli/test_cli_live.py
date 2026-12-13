@@ -16,6 +16,9 @@ run where a live SQL Server is present (CI).
 import json
 
 from rhosocial.activerecord.backend.impl.sqlserver.__main__ import main
+from support.rich_env import no_rich
+
+pytestmark = no_rich
 
 
 def _connection_argv(config):
@@ -43,12 +46,13 @@ class TestInfoLiveCli:
         main(["info", "-o", "json", *_connection_argv(sqlserver_backend_single.config)])
         payload = json.loads(capsys.readouterr().out)
         assert isinstance(payload, dict)
-        assert payload["database"]["type"] == "sqlserver"
-        assert payload["database"]["version"]
-        assert isinstance(payload["protocols"], dict) and payload["protocols"]
+        assert payload["backend"] == "SQL Server"
+        assert payload["version"]["version"]
         # ``--database`` sends info down its connect-and-introspect path; a
         # mocked/faked run would leave this False, so it marks the live path.
-        assert payload["database"]["connected"] is True
+        assert payload["version"]["source"] == "adapted"
+        assert payload["connection"]["connected"] is True
+        assert payload["counts"]["protocol_families"]
 
 
 class TestQueryLiveCli:

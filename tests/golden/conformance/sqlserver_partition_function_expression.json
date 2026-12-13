@@ -1,0 +1,1 @@
+{"kind":"sqlserver_partition_function_expression","params":{"function_name":"not one of the value kinds","data_type":"not one of the value kinds","boundary_values":[],"range_direction":"RIGHT"}}

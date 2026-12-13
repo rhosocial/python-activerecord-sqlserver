@@ -9,4 +9,7 @@
     * **[SQL Server 上的迁移](migration/README.md)**: 后端配置、事务性 DDL、版本门控以及 CLI 接线（迁移系统本身见核心文档）
     * **迁移示例**: [英文示例索引](../examples/migration/README.md)
 
+2. **[命令行](cli.md)**
+    * **[命令行：查看方言支持情况](cli.md)**: `info` 的能力面、`-v` / `-vv`、JSON 输出，以及连接后的 `status` 与 `introspect`
+
 > 📖 当前中文树仅包含上述页面；其余章节请先参阅 [英文文档](../en_US/README.md)。

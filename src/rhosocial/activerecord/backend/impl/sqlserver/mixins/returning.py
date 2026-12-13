@@ -5,10 +5,17 @@ from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeature
 
 if TYPE_CHECKING:
     from rhosocial.activerecord.backend.expression.statements import ReturningClause
+    from ..expression.operators.output import (
+        SQLServerOutputDeletedExpression,
+        SQLServerOutputInsertedExpression,
+    )
 
 
 class SQLServerReturningMixin:
     """SQL Server OUTPUT clause support for RETURNING."""
+
+    #: This module aggregates the OUTPUT/RETURNING statement options; it answers no single question.
+    __capability_kind__ = "container"
 
     def supports_returning_insert(self) -> bool:
         """SQL Server supports OUTPUT clause for INSERT."""
@@ -34,7 +41,20 @@ class SQLServerReturningMixin:
         """SQL Server supports ``OUTPUT ... INTO``."""
         return True
 
-    def format_returning_clause(self, clause: "ReturningClause", default_table: str = "INSERTED") -> Tuple[str, tuple]:
+    def format_returning_clause(self, expr: "ReturningClause") -> Tuple[str, tuple]:
+        """Render a ReturningClause node as a SQL Server OUTPUT clause.
+
+        The virtual-table prefix defaults to ``INSERTED``; a clause that needs
+        ``DELETED`` carries it in ``dialect_options["default_table"]``. Callers
+        that need to choose the prefix explicitly use
+        ``render_returning_clause``.
+        """
+        options = getattr(expr, "dialect_options", None) or {}
+        return self.render_returning_clause(expr, options.get("default_table", "INSERTED"))
+
+    def render_returning_clause(
+        self, clause: "ReturningClause", default_table: str = "INSERTED"
+    ) -> Tuple[str, tuple]:
         """
         Format RETURNING as OUTPUT clause for SQL Server.
 
@@ -60,10 +80,15 @@ class SQLServerReturningMixin:
                 expression.
         """
         from rhosocial.activerecord.backend.expression.column_types import ColumnBase
-        from rhosocial.activerecord.backend.expression.core import (
+        from rhosocial.activerecord.backend.expression.value_types import (
             AllColumnsWildcard,
             RowCountWildcard,
         )
+
+        # 安全警示（显式边界）：RawSQL 是不安全的转义节点——文本原样嵌入，
+        # 无能力门、无序列化往返。这里仅接受调用方显式担保并传入的实例，
+        # 本模块绝不构造它，也不把它用作任何默认/夹具表达式。
+        # 按宽松入参约定，不要在下面加 isinstance 拒绝；调用方需自行担保文本。
         from rhosocial.activerecord.backend.expression.operators import RawSQL
 
         if clause.alias:
@@ -96,6 +121,7 @@ class SQLServerReturningMixin:
                 col_sql = self.format_identifier(expr.name, expr.name_need_quote)
                 expr_parts.append(f"{prefix}.{col_sql}")
             elif isinstance(expr, RawSQL):
+                # 保留边界：调用方传入的节点，仅拼接其已渲染文本，不引入库内 SQL 文本。
                 expr_sql, expr_params = expr.to_sql()
                 expr_parts.append(f"{default_table}.{expr_sql}")
                 all_params.extend(expr_params)
@@ -113,3 +139,15 @@ class SQLServerReturningMixin:
             output_sql += f" INTO {clause.output_into}"
 
         return output_sql, tuple(all_params)
+
+    def format_sqlserver_output_inserted_expression(
+        self, expr: "SQLServerOutputInsertedExpression"
+    ) -> Tuple[str, tuple]:
+        """Format an ``INSERTED.column`` reference for an OUTPUT list."""
+        return f"INSERTED.{self.format_identifier(expr.column)}", ()
+
+    def format_sqlserver_output_deleted_expression(
+        self, expr: "SQLServerOutputDeletedExpression"
+    ) -> Tuple[str, tuple]:
+        """Format a ``DELETED.column`` reference for an OUTPUT list."""
+        return f"DELETED.{self.format_identifier(expr.column)}", ()

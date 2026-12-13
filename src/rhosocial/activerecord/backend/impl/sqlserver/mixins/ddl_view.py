@@ -18,6 +18,9 @@ if TYPE_CHECKING:
 class SQLServerViewMixin:
     """SQL Server VIEW capability declarations and formatting."""
 
+    #: This module aggregates statement kinds; it answers no single question.
+    __capability_kind__ = "container"
+
     def supports_indexed_view(self) -> bool:
         """SQL Server supports indexed views (similar to materialized views)."""
         return self.version_at_least(SQL_SERVER_2005)
@@ -79,7 +82,7 @@ class SQLServerViewMixin:
 
         SQL Server spells the replacement form ``CREATE OR ALTER VIEW``, and
         ``WITH SCHEMABINDING`` is an indexed view's requirement rather than an
-        option -- see ``format_create_indexed_view_statement``.
+        option -- see ``render_create_indexed_view_statement``.
 
         Raises:
             TypeError: ``expr.view`` is not a View. A table or a materialized

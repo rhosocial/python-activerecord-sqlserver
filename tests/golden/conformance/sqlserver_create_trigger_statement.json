@@ -1,0 +1,1 @@
+{"kind":"sqlserver_create_trigger_statement","params":{"name":"x","table":"x","timing":"AFTER","events":[],"body":"","schema":null,"or_alter":false}}

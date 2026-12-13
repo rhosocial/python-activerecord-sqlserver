@@ -17,7 +17,7 @@ built inside a formatter:
 ``<kind>Object.to_sql()``
     Bracketed: ``[catalog].[schema].[name]``. The ordinary identifier form,
     reached through the per-kind formatter.
-``format_object_id_name``
+``render_object_id_name``
     Bare: ``catalog.schema.name``. ``OBJECT_ID()`` takes a string literal
     naming an object, not a T-SQL identifier, and SQL Server does not strip
     brackets from it -- ``OBJECT_ID(N'[dbo].[t]', N'U')`` is NULL. This is the
@@ -35,7 +35,7 @@ identifier is capped at 128 characters whatever level it sits at.
 
 Core offers no third operation, and the ``OBJECT_ID`` call site needs one:
 join the name *without* quoting each level. That gap is why
-:attr:`object_id_separator` and :meth:`format_unquoted_qualified_name` exist
+:attr:`object_id_separator` and :meth:`render_unquoted_qualified_name` exist
 here rather than in core. The reasoning is recorded at both.
 
 The helpers that build objects from a flat name live here too, because several
@@ -49,7 +49,7 @@ from typing import Optional, Type
 from rhosocial.activerecord.backend.dialect.mixins.schema_namespace import NamespaceMixin
 from rhosocial.activerecord.backend.expression.objects import SchemaObject
 
-from ..expression.objects import SQLServerTable
+from ..expression.objects.objects import SQLServerTable
 
 #: A qualified name has at most three parts: catalog, schema, name.
 _MAX_QUALIFIED_PARTS = 3
@@ -61,6 +61,9 @@ _SQL_SERVER_MAX_IDENTIFIER_LENGTH = 128
 
 class SQLServerNamespaceMixin(NamespaceMixin):
     """SQL Server's answer to which namespace levels a name may carry."""
+
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
 
     #: What goes between the levels of the bare name ``OBJECT_ID`` reads.
     #:
@@ -107,7 +110,7 @@ class SQLServerNamespaceMixin(NamespaceMixin):
         """
         return True
 
-    def validate_catalog_name(self, obj: object) -> None:
+    def validate_catalog_name(self, obj: object) -> bool:
         """Accept or reject the catalog ``obj`` carries.
 
         SQL Server caps every identifier at 128 characters, and a catalog is an
@@ -116,14 +119,16 @@ class SQLServerNamespaceMixin(NamespaceMixin):
         other rule is applied here.
         """
         self._validate_identifier_length(getattr(obj, "catalog_name", None), "catalog_name")
+        return True
 
-    def validate_schema_name(self, obj: object) -> None:
+    def validate_schema_name(self, obj: object) -> bool:
         """Accept or reject the schema ``obj`` carries.
 
         The same 128-character cap applies; the inner namespace is no more
         exempt than the outer one.
         """
         self._validate_identifier_length(getattr(obj, "schema_name", None), "schema_name")
+        return True
 
     @staticmethod
     def _validate_identifier_length(value: Optional[str], field_name: str) -> None:
@@ -284,7 +289,7 @@ class SQLServerNamespaceMixin(NamespaceMixin):
     #
     # Core, before ``separator`` existed, spelled a qualified name with a period
     # hard-coded in the middle of one method that also did all the checking.
-    # ``format_object_id_name`` could not use that method, because it needs a
+    # ``render_object_id_name`` could not use that method, because it needs a
     # name with no brackets, and it worked around the exclusion by joining the
     # slots itself: ``".".join(...)``, bypassing the rendering *and* the
     # checks. That is a policy leak with a live failure mode -- if the join were
@@ -312,7 +317,7 @@ class SQLServerNamespaceMixin(NamespaceMixin):
     # ``validate_namespace`` runs first, so an object carrying a level SQL
     # Server cannot express is refused rather than quietly spelled without it.
 
-    def format_unquoted_qualified_name(self, obj: SchemaObject) -> str:
+    def render_unquoted_qualified_name(self, expr: SchemaObject) -> str:
         """*obj*'s qualified name as bare text, with no level quoted.
 
         The third operation, and the one ``OBJECT_ID`` needs: the same levels
@@ -327,10 +332,10 @@ class SQLServerNamespaceMixin(NamespaceMixin):
             The bare name, e.g. ``"dbo.t"`` or ``"sales.dbo.t"``. ``params`` is
             absent because this is text, not SQL.
         """
-        parts = [part for part in (obj.catalog_name, obj.schema_name, obj.name) if part]
+        parts = [part for part in (expr.catalog_name, expr.schema_name, expr.name) if part]
         return self.object_id_separator.join(parts)
 
-    def format_object_id_name(self, obj: SchemaObject) -> str:
+    def render_object_id_name(self, expr: SchemaObject) -> str:
         """The ``OBJECT_ID()`` argument naming ``obj``: ``catalog.schema.name``.
 
         ``OBJECT_ID`` does not take an identifier. It takes a string literal
@@ -341,15 +346,15 @@ class SQLServerNamespaceMixin(NamespaceMixin):
         only place in the backend that does so.
 
         It does not build the text itself: the spelling is
-        :meth:`format_unquoted_qualified_name`, and the checks are core's
+        :meth:`render_unquoted_qualified_name`, and the checks are core's
         :meth:`~.NamespaceMixin.validate_namespace`. Both used to be bypassed
         here, which is what made a regression in either invisible.
 
         The ``OBJECT_ID`` caller is responsible for escaping the result as an
         SQL string literal; this method produces the name, not the literal.
         """
-        self.validate_namespace(obj)
-        return self.format_unquoted_qualified_name(obj)
+        self.validate_namespace(expr)
+        return self.render_unquoted_qualified_name(expr)
 
 
 __all__ = ["SQLServerNamespaceMixin"]

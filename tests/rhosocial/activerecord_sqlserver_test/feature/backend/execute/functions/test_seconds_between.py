@@ -13,12 +13,12 @@ import pytest
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.expression import (
     Column,
-    Literal,
+    Parameter,
     QueryStatement,
     seconds_between,
 )
 from rhosocial.activerecord.backend.expression.column_types import TimestampColumn
-from rhosocial.activerecord.backend.expression.datetime import SecondsBetweenExpression
+from rhosocial.activerecord.backend.expression.functions.datetime import SecondsBetweenExpression
 from rhosocial.activerecord.backend.expression.value_types import NumericValue
 from rhosocial.activerecord.backend.impl.sqlserver.dialect import SQLServerDialect
 from rhosocial.activerecord.backend.options import ExecutionOptions
@@ -53,8 +53,8 @@ class TestSecondsBetweenSqlText:
     def test_literal_params_follow_sql_order(self, dialect):
         expr = seconds_between(
             dialect,
-            Literal(dialect, "2026-01-01 00:00:00"),
-            Literal(dialect, "2026-01-02 00:00:00"),
+            Parameter(dialect, "2026-01-01 00:00:00"),
+            Parameter(dialect, "2026-01-02 00:00:00"),
         )
 
         sql, params = expr.to_sql()
@@ -82,8 +82,8 @@ class TestSecondsBetweenSqlText:
     def test_alias_keeps_bind_order(self, dialect):
         expr = seconds_between(
             dialect,
-            Literal(dialect, "2026-01-01 00:00:00"),
-            Literal(dialect, "2026-01-02 00:00:00"),
+            Parameter(dialect, "2026-01-01 00:00:00"),
+            Parameter(dialect, "2026-01-02 00:00:00"),
         ).as_("elapsed")
 
         sql, params = expr.to_sql()
@@ -145,8 +145,8 @@ class TestSecondsBetweenVersionFloor:
         old = SQLServerDialect(version=(12, 0, 0))
         new = SQLServerDialect(version=(13, 0, 0))
 
-        assert old.supports_functions().get("seconds_between") is False
-        assert new.supports_functions().get("seconds_between") is True
+        assert "seconds_between" not in old.suggest_functions().functions
+        assert "seconds_between" in new.suggest_functions().functions
 
 
 def _elapsed(backend, start: str, end: str) -> float:
@@ -154,8 +154,8 @@ def _elapsed(backend, start: str, end: str) -> float:
     dialect = backend.dialect
     expr = seconds_between(
         dialect,
-        Literal(dialect, start),
-        Literal(dialect, end),
+        Parameter(dialect, start),
+        Parameter(dialect, end),
     )
     query = QueryStatement(dialect, select=[expr.as_("seconds")])
     sql, params = query.to_sql()

@@ -6,12 +6,16 @@ This module provides async connectivity to SQL Server databases
 using aioodbc as the async driver wrapper.
 """
 
+import asyncio
 import logging
 import time
+import weakref
 from contextlib import asynccontextmanager
 from typing import Any, AsyncIterator, List, Optional, Set, Tuple
 
-from rhosocial.activerecord.backend.base import AsyncStorageBackend
+from pyodbc import Error as PyODBCError, OperationalError as PyODBCOperationalError
+
+from rhosocial.activerecord.backend.base import AsyncStorageBackend, ensure_reconnect_allowed
 from rhosocial.activerecord.backend.base.execution_logging import (
     log_batch_start,
     log_batch_summary,
@@ -150,6 +154,20 @@ class AsyncSQLServerBackend(
         )
         self._connection = None
         self._transaction_manager = None
+        # Serialises connect/disconnect/reconnect/ping across tasks, one lock
+        # per running event loop: an asyncio.Lock binds its waiters to the
+        # loop that uses it (and binds at construction on Python 3.9), so a
+        # backend shared by several loops must not share one lock. Locks are
+        # only ever created inside a running loop.
+        self._connection_locks = weakref.WeakKeyDictionary()
+        # True while connect() initialises the session: the freshly opened
+        # connection needs no liveness probe, and probing there would try to
+        # reconnect under the lock its own caller already holds.
+        self._connecting = False
+        # True while disconnect() tears the session down: a rollback runs a
+        # statement through _get_cursor, and a probe failure there would try
+        # to reconnect under the lock disconnect already holds.
+        self._disconnecting = False
         self._default_suggestions_cache = None
 
         self._register_sqlserver_adapters()
@@ -177,6 +195,7 @@ class AsyncSQLServerBackend(
             SQLServerBitStringAdapter,
             SQLServerRangeAdapter,
             SQLServerMacAddressAdapter,
+            SQLServerIPAddressAdapter,
             SQLServerHierarchyIdAdapter,
         )
         sqlserver_adapters = [
@@ -193,6 +212,7 @@ class AsyncSQLServerBackend(
             SQLServerBitStringAdapter(),
             SQLServerRangeAdapter(),
             SQLServerMacAddressAdapter(),
+            SQLServerIPAddressAdapter(),
             # Registered under the ``hierarchyid`` column type only (see the
             # sync backend's note): never under a Python target.
             SQLServerHierarchyIdAdapter(),
@@ -226,59 +246,201 @@ class AsyncSQLServerBackend(
             self._transaction_manager = AsyncSQLServerTransactionManager(self, self.logger)
         return self._transaction_manager
     
+    def _lock(self) -> asyncio.Lock:
+        """The connection lock for the running loop, created inside it.
+
+        One lock per loop keeps a shared backend from binding a waiter (or,
+        on Python 3.9, the lock itself) to another loop. ``get_running_loop``
+        also makes it impossible to construct a lock outside a running loop.
+        """
+        loop = asyncio.get_running_loop()
+        lock = self._connection_locks.get(loop)
+        if lock is None:
+            lock = asyncio.Lock()
+            self._connection_locks[loop] = lock
+        return lock
+
+    def _connection_replaceable(self) -> bool:
+        """Whether a failed connection can be replaced without racing others.
+
+        aioodbc discards its underlying pyodbc connection after a real
+        connection-close error, so a closed wrapper means nothing else can be
+        using the old handle and closing it again is a no-op. A wrapper that
+        is still open after a failed probe is either busy with another
+        command (one connection shared by concurrent tasks) or the error is
+        the caller's to see; closing it there would pull the handle out from
+        under the driver's own worker threads.
+        """
+        return bool(getattr(self._connection, "closed", False))
+
     async def connect(self) -> None:
         """Establish async connection to SQL Server database.
         
         Raises:
             ConnectionError: If connection fails
         """
+        async with self._lock():
+            await self._connect_locked()
+
+    async def _connect_locked(self) -> None:
+        """Open the connection; the caller holds ``_connection_lock``."""
+        if self._connection is not None:
+            # Two tasks that both saw "no connection" must not each open one.
+            return
         try:
             conn_str = self.config.build_connection_string()
-            
+
             self.log(
                 logging.INFO,
                 f"Connecting to SQL Server (async): {self.config.host}:{self.config.port}/{self.config.database}"
             )
-            
-            self._connection = await aioodbc.connect(
-                dsn=conn_str,
-                autocommit=self.config.autocommit,
-                timeout=self.config.timeout
-            )
-            
-            self.log(logging.INFO, "Async connection to SQL Server established")
-            await self.introspect_and_adapt()
-            
+
+            self._connecting = True
+            try:
+                self._connection = await aioodbc.connect(
+                    dsn=conn_str,
+                    autocommit=self.config.autocommit,
+                    timeout=self.config.timeout
+                )
+
+                self.log(logging.INFO, "Async connection to SQL Server established")
+                await self.introspect_and_adapt()
+            finally:
+                self._connecting = False
+
         except Exception as e:
             self.log(logging.DEBUG, f"Failed to connect to SQL Server: {str(e)}")
             raise ConnectionError(f"Failed to connect to SQL Server: {str(e)}") from e
     
     async def disconnect(self) -> None:
         """Close async connection to SQL Server database."""
-        if self._connection:
-            try:
-                if self.transaction_manager.is_active:
-                    await self.transaction_manager.rollback()
-                
-                await self._connection.close()
-                self._connection = None
-                self.log(logging.INFO, "Async connection to SQL Server closed")
-                
-            except Exception as e:
-                self.log(logging.WARNING, f"Error during disconnect: {str(e)}")
-                self._connection = None
-    
+        async with self._lock():
+            await self._disconnect_locked()
+
+    async def _disconnect_locked(self) -> None:
+        """Close the connection; the caller holds ``_connection_lock``.
+
+        An active transaction is rolled back first. The connection object and
+        the transaction manager are cleared in ``finally`` even when that
+        rollback fails (the usual case when the session already died): keeping
+        a dead connection installed would let the next statement run outside
+        the caller's transaction.
+        """
+        connection = self._connection
+        manager = self._transaction_manager
+        if connection is None:
+            self._connection = None
+            self._cursor = None
+            self._transaction_manager = None
+            self.log(logging.DEBUG, "Disconnect called on already closed connection")
+            return
+
+        self.log(logging.INFO, "Disconnecting from SQL Server database")
+        previous = self._disconnecting
+        self._disconnecting = True
+        try:
+            if manager is not None and manager.is_active:
+                self.log(logging.WARNING, "Active transaction detected during disconnect, rolling back")
+                try:
+                    await manager.rollback()
+                except Exception as exc:  # noqa: BLE001 - the close must still run
+                    self.log(
+                        logging.WARNING,
+                        f"Rollback during disconnect failed; the transaction outcome is "
+                        f"unknown and the manager is discarded: {exc}",
+                    )
+            await connection.close()
+            self.log(logging.INFO, "Async connection to SQL Server closed")
+        except Exception as e:
+            self.log(logging.WARNING, f"Error during disconnect: {str(e)}")
+        finally:
+            self._disconnecting = previous
+            self._connection = None
+            self._cursor = None
+            self._transaction_manager = None
+
+    async def _probe_connection(self) -> None:
+        """Run the liveness probe; raise when the session no longer answers.
+
+        aioodbc discards its underlying pyodbc connection after a
+        connection-close error, so a wrapper that already reports ``closed``
+        is treated as a failed probe instead of failing later with an
+        ``AttributeError`` from ``cursor()``.
+        """
+        if getattr(self._connection, "closed", False):
+            raise PyODBCOperationalError("08S01", "connection is closed")
+        probe, probe_params = health_check_sql(self.dialect)
+        probe_cursor = await self._connection.cursor()
+        try:
+            await probe_cursor.execute(probe, probe_params)
+            await probe_cursor.fetchone()
+        finally:
+            await probe_cursor.close()
+
     async def _get_cursor(self):
-        """Get an async database cursor.
-        
-        Returns:
-            Async database cursor object
+        """Get an async database cursor, ensuring the connection is alive.
+
+        Mirrors the synchronous pre-ping: a dead idle session is replaced
+        transparently, but never while a transaction owns it (the guard raises
+        ``ConnectionLostError`` instead).
         """
         if not self._connection:
             self.log(logging.DEBUG, "No connection, connecting...")
             await self.connect()
-        
+            return await self._connection.cursor()
+
+        if not self._connecting and not self._disconnecting:
+            try:
+                await self._probe_connection()
+            except (PyODBCError, OSError) as error:
+                self.log(logging.DEBUG, f"Connection lost, reconnecting: {str(error)}")
+                ensure_reconnect_allowed(self, "reconnect after a lost connection")
+                if not self._connection_replaceable():
+                    # Another task is still using this connection (or the
+                    # error is not a loss): replacing it would race the driver.
+                    raise
+                if not await self._reconnect():
+                    raise ConnectionError(
+                        "Failed to reconnect to SQL Server after the connection was lost"
+                    ) from error
+
         return await self._connection.cursor()
+
+    async def _reconnect(self) -> bool:
+        """Attempt to reconnect to the SQL Server instance.
+
+        Returns:
+            True if reconnection was successful, False otherwise.
+
+        Raises:
+            ConnectionLostError: If a transaction owns the connection.
+        """
+        stale = self._connection
+        async with self._lock():
+            # Another task may have replaced the connection while this one
+            # waited for the lock; reconnecting again would kill a healthy one.
+            if self._connection is not None and self._connection is not stale:
+                return True
+            return await self._reconnect_locked()
+
+    async def _reconnect_locked(self) -> bool:
+        """Replace the connection; the caller holds ``_connection_lock``."""
+        ensure_reconnect_allowed(self, "reconnect")
+        if not self._connection_replaceable():
+            self.log(
+                logging.DEBUG,
+                "Not reconnecting: the connection is still in use",
+            )
+            return False
+        try:
+            self.log(logging.INFO, "Attempting to reconnect...")
+            await self._disconnect_locked()
+            await self._connect_locked()
+            self.log(logging.INFO, "Reconnection successful")
+            return True
+        except Exception as exc:
+            self.log(logging.WARNING, f"Reconnection failed: {str(exc)}")
+            return False
 
     async def _execute_control_sql_async(self, sql: str) -> None:
         """Run a session-control statement through the mapped error path."""
@@ -331,7 +493,7 @@ class AsyncSQLServerBackend(
 
     async def set_identity_insert(self, table: str, on: bool = True) -> None:
         """Enable or disable IDENTITY_INSERT for a table (async)."""
-        sql, _params = self.dialect.format_set_identity_insert(table, on)
+        sql, _params = self.dialect.render_set_identity_insert(table, on)
         await self._execute_control_sql_async(sql)
 
     async def _get_identity_columns_async(self, table_name: str) -> Set[str]:
@@ -399,6 +561,19 @@ class AsyncSQLServerBackend(
         explain_split = self._split_explain_statement(sql)
         if explain_split is not None:
             set_clause, statement = explain_split
+            if params:
+                from rhosocial.activerecord.backend.impl.sqlserver.mixins.backend_mixin import (
+                    _inline_plan_params,
+                )
+
+                statement = _inline_plan_params(statement, params)
+                params = None
+            if set_clause.upper().startswith("STATISTICS"):
+                return await self._execute_explain_actual(
+                    statement,
+                    params,
+                    xml=set_clause.upper().endswith("XML"),
+                )
             await self._execute_control_sql_async(f"SET {set_clause} ON")
             try:
                 return await self._execute_statement(statement, params, options)
@@ -438,7 +613,7 @@ class AsyncSQLServerBackend(
         
         try:
             # Prepare parameters using adapter suggestions
-            all_suggestions = self.get_default_adapter_suggestions()
+            all_suggestions = self.suggest_data_adapters().table
             prepared_params = params
             if params:
                 param_adapters = []
@@ -483,8 +658,10 @@ class AsyncSQLServerBackend(
                         adapted_row = self.adapt_row_types(row_dict, adapters)
                         final_row = self.remap_row_columns(adapted_row, mapping)
                         data.append(final_row)
-                elif cursor.description:
-                    # Also process result when cursor has data (e.g. OUTPUT clause)
+                elif options.process_result_set is not False and cursor.description:
+                    # Auto-detect a produced result set (e.g. an OUTPUT clause) so
+                    # DML returning rows is not dropped, while an explicit False
+                    # still suppresses processing just like the synchronous path.
                     try:
                         rows = await cursor.fetchall()
                         column_names = [desc[0].strip('"') for desc in cursor.description]
@@ -523,6 +700,53 @@ class AsyncSQLServerBackend(
             await self._handle_error(e)
             raise DatabaseError(str(e)) from e
     
+    async def _execute_explain_actual(
+        self,
+        statement_sql: str,
+        params: Optional[Tuple] = None,
+        *,
+        xml: bool = False,
+    ) -> QueryResult:
+        """Execute a statement with STATISTICS on and return only the plan.
+
+        The statement's own result set comes first and the plan afterwards;
+        every set is consumed and the one that looks like a plan is returned.
+        """
+        from rhosocial.activerecord.backend.impl.sqlserver.mixins.backend_mixin import (
+            _plan_result_set,
+        )
+
+        switch = "STATISTICS XML" if xml else "STATISTICS PROFILE"
+        await self._execute_control_sql_async(f"SET {switch} ON")
+        cursor = await self._get_cursor()
+        start = time.perf_counter()
+        try:
+            params = unwrap_sensitive(params)
+            if params:
+                await cursor.execute(statement_sql, params)
+            else:
+                await cursor.execute(statement_sql)
+            collected = []
+            while True:
+                if cursor.description is not None:
+                    columns = [column[0] for column in cursor.description]
+                    collected.append((columns, await cursor.fetchall()))
+                if not await cursor.nextset():
+                    break
+            duration = time.perf_counter() - start
+            plan = None
+            for columns, rows in collected:
+                if _plan_result_set(columns):
+                    plan = (columns, rows)
+            if plan is None and collected:
+                plan = collected[-1]
+            columns, rows = plan if plan is not None else ([], [])
+            data = [dict(zip(columns, row)) for row in rows]
+            return self._build_query_result(cursor, data, duration)
+        finally:
+            await self._close_cursor_quietly_async(cursor)
+            await self._execute_control_sql_async_quietly(f"SET {switch} OFF")
+
     async def execute_many(
         self,
         sql: str,
@@ -608,6 +832,31 @@ class AsyncSQLServerBackend(
         
         return self._version
     
+    async def get_edition(self) -> str:
+        """Read the server's ``SERVERPROPERTY('Edition')`` label.
+
+        The sync ``get_edition`` in :class:`SQLServerBackendMixin` drives a
+        synchronous cursor, which does not exist on this backend, so this
+        override is the async half of the same question.
+        """
+        if not self._connection:
+            await self.connect()
+
+        try:
+            probe, probe_params = server_property_value_sql(
+                self.dialect, "Edition"
+            )
+            async with await self._get_cursor() as cursor:
+                await cursor.execute(probe, probe_params)
+                row = await cursor.fetchone()
+                if row:
+                    return row[0]
+
+        except Exception as e:
+            self.log(logging.WARNING, f"Could not determine SQL Server edition: {str(e)}")
+
+        return ""
+
     async def ping(self, reconnect: bool = True) -> bool:
         """Ping the SQL Server asynchronously.
         
@@ -616,30 +865,44 @@ class AsyncSQLServerBackend(
         
         Returns:
             True if connection is alive
+
+        Raises:
+            ConnectionLostError: If a reconnect is needed while a transaction
+                is active. The transaction owns the connection; replacing it
+                would split the caller's work across two sessions.
         """
-        try:
-            if not self._connection:
-                if reconnect:
-                    await self.connect()
-                    return True
+        async with self._lock():
+            return await self._ping_locked(reconnect)
+
+    async def _ping_locked(self, reconnect: bool) -> bool:
+        """Probe the connection; the caller holds ``_connection_lock``."""
+        if not self._connection:
+            self.log(logging.DEBUG, "No active connection during ping")
+            if not reconnect:
                 return False
-            
-            probe, probe_params = health_check_sql(self.dialect)
-            async with await self._get_cursor() as cursor:
-                await cursor.execute(probe, probe_params)
-                await cursor.fetchone()
+            ensure_reconnect_allowed(self, "ping")
+            try:
+                self.log(logging.INFO, "Reconnecting during ping")
+                await self._connect_locked()
+                return True
+            except ConnectionError as e:
+                self.log(logging.WARNING, f"Reconnection failed during ping: {str(e)}")
+                return False
+
+        try:
+            self.log(logging.DEBUG, "Testing the connection with a liveness probe")
+            await self._probe_connection()
             return True
-            
-        except Exception as e:
+
+        except (PyODBCError, OSError) as e:
             self.log(logging.WARNING, f"Ping failed: {str(e)}")
-            if reconnect:
-                try:
-                    await self.disconnect()
-                    await self.connect()
-                    return True
-                except Exception as connect_error:
-                    self.log(logging.WARNING, f"Reconnect failed: {str(connect_error)}")
-                    return False
+            if not reconnect:
+                return False
+            # Raises ConnectionLostError instead of returning False when a
+            # transaction owns the connection.
+            if await self._reconnect_locked():
+                return True
+            self.log(logging.WARNING, "Reconnection failed after ping")
             return False
     
     async def introspect_and_adapt(self) -> None:
@@ -648,13 +911,19 @@ class AsyncSQLServerBackend(
             await self.connect()
         
         actual_version = await self.get_server_version()
+        # Same empty-answer handling as the sync adapt path.
+        actual_edition = await self.get_edition() or None
         if self._version != actual_version:
             self._version = actual_version
             self._dialect = SQLServerUnicodeDialect(
                 actual_version,
                 deployment_target=self.deployment_target,
+                edition=actual_edition,
             )
             self.log(logging.INFO, f"Adapted to SQL Server version {actual_version}")
+        else:
+            # The dialect may predate this probe; record the edition on it.
+            self._dialect.edition = actual_edition
     
     async def executescript(self, sql_script: str) -> None:
         """Execute a multi-statement SQL script asynchronously.

@@ -1,0 +1,1 @@
+{"kind":"sqlserver_drop_full_text_catalog_statement","params":{"catalog_name":"x"}}
