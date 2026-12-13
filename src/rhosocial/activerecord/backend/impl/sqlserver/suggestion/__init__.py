@@ -44,7 +44,12 @@ from .partition_retention_suggestion import SQLServerPartitionRetentionSuggestio
 from .partition_split_suggestion import SQLServerPartitionSplitSuggestionMixin
 from .create_table_suggestion import SQLServerCreateTableSuggestionMixin
 from .drop_table_suggestion import SQLServerDropTableSuggestionMixin
-from .alter_table_suggestion import SQLServerAlterTableSuggestionMixin
+from .alter_column_suggestion import SQLServerAlterColumnSuggestionMixin
+from .alter_index_suggestion import SQLServerAlterIndexSuggestionMixin
+from .alter_constraint_suggestion import SQLServerAlterConstraintSuggestionMixin
+from .alter_comment_suggestion import SQLServerAlterCommentSuggestionMixin
+from .alter_sequence_suggestion import SQLServerAlterSequenceSuggestionMixin
+from .alter_table_level_suggestion import SQLServerAlterTableLevelSuggestionMixin
 from .table_reshape_suggestion import SQLServerTableReshapeSuggestionMixin
 from .partition_remove_partitioning_suggestion import (
     SQLServerPartitionRemovePartitioningSuggestionMixin,
@@ -81,7 +86,12 @@ __all__ = [
     "SQLServerPartitionSplitSuggestionMixin",
     "SQLServerCreateTableSuggestionMixin",
     "SQLServerDropTableSuggestionMixin",
-    "SQLServerAlterTableSuggestionMixin",
+    "SQLServerAlterColumnSuggestionMixin",
+    "SQLServerAlterIndexSuggestionMixin",
+    "SQLServerAlterConstraintSuggestionMixin",
+    "SQLServerAlterCommentSuggestionMixin",
+    "SQLServerAlterSequenceSuggestionMixin",
+    "SQLServerAlterTableLevelSuggestionMixin",
     "SQLServerTableReshapeSuggestionMixin",
     "SQLServerPartitionRemovePartitioningSuggestionMixin",
     "SQLServerPartitionTableDropSuggestionMixin",

@@ -99,7 +99,12 @@ from .suggestion.partition_retention_suggestion import SQLServerPartitionRetenti
 from .suggestion.partition_split_suggestion import SQLServerPartitionSplitSuggestionMixin
 from .suggestion.create_table_suggestion import SQLServerCreateTableSuggestionMixin
 from .suggestion.drop_table_suggestion import SQLServerDropTableSuggestionMixin
-from .suggestion.alter_table_suggestion import SQLServerAlterTableSuggestionMixin
+from .suggestion.alter_column_suggestion import SQLServerAlterColumnSuggestionMixin
+from .suggestion.alter_index_suggestion import SQLServerAlterIndexSuggestionMixin
+from .suggestion.alter_constraint_suggestion import SQLServerAlterConstraintSuggestionMixin
+from .suggestion.alter_comment_suggestion import SQLServerAlterCommentSuggestionMixin
+from .suggestion.alter_sequence_suggestion import SQLServerAlterSequenceSuggestionMixin
+from .suggestion.alter_table_level_suggestion import SQLServerAlterTableLevelSuggestionMixin
 from .suggestion.table_reshape_suggestion import SQLServerTableReshapeSuggestionMixin
 from .suggestion.partition_remove_partitioning_suggestion import (
     SQLServerPartitionRemovePartitioningSuggestionMixin,
@@ -257,7 +262,12 @@ class SQLServerDialect(
     SQLServerPartitionSplitSuggestionMixin,
     SQLServerCreateTableSuggestionMixin,
     SQLServerDropTableSuggestionMixin,
-    SQLServerAlterTableSuggestionMixin,
+    SQLServerAlterColumnSuggestionMixin,
+    SQLServerAlterIndexSuggestionMixin,
+    SQLServerAlterConstraintSuggestionMixin,
+    SQLServerAlterCommentSuggestionMixin,
+    SQLServerAlterSequenceSuggestionMixin,
+    SQLServerAlterTableLevelSuggestionMixin,
     SQLServerTableReshapeSuggestionMixin,
     SQLServerPartitionRemovePartitioningSuggestionMixin,
     SQLServerPartitionTableDropSuggestionMixin,
