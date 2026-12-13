@@ -108,8 +108,8 @@ class SQLServerPartitionCliAdapter:
         return Table(
             backend.dialect,
             args.table,
-            schema_name=getattr(args, "schema", None),
-            catalog_name=getattr(args, "catalog", None),
+            schema_name=args.schema,
+            catalog_name=args.catalog,
         )
 
     def make_definition(self, dialect: Any, text: str) -> Any:
@@ -449,10 +449,10 @@ def _run_extra(args: argparse.Namespace, out: TextIO) -> int:
 
 def run(args: argparse.Namespace, out: TextIO = sys.stdout) -> int:
     """Handle one ``partition`` invocation and return its exit code."""
-    if getattr(args, "is_async", False):
+    if args.is_async:
         print("partition does not support --async", file=out)
         return shared.EXIT_USAGE
-    if getattr(args, "subpartition", None):
+    if args.subpartition:
         print(
             "SQL Server has no subpartitioning; --subpartition is not supported",
             file=out,
