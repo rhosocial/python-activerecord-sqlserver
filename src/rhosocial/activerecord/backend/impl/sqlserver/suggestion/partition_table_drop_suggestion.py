@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from ....suggestion import (
+    DropTableRequest,
     PartitionOperation,
     PartitionTableDropRequest,
     PartitionTableDropSuggestion,
@@ -19,7 +20,7 @@ class SQLServerPartitionTableDropSuggestionMixin:
     def suggest_partition_table_drop(
         self, request: PartitionTableDropRequest
     ) -> PartitionTableDropSuggestion:
-        answer = self.suggest_drop_table(request)
+        answer = self.suggest_drop_table(DropTableRequest(table=request.table))
         refused = answer.status is SuggestionAnswerStatus.REFUSED
         return PartitionTableDropSuggestion(
             status=answer.status,
