@@ -85,8 +85,10 @@ class TestSuggestFunctions:
 
     def test_suggest_functions_state_is_actions(self):
         """A published catalogue is the dialect's vocabulary."""
+        from rhosocial.activerecord.backend.suggestion import SuggestionValueState
+
         dialect = SQLServerDialect(version=(16, 0, 0))
-        assert dialect.suggest_functions().state == "actions"
+        assert dialect.suggest_functions().state is SuggestionValueState.VALUED
 
     def test_suggest_functions_json_functions(self):
         """Test JSON functions are supported on SQL Server 2016+."""

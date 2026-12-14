@@ -11,24 +11,24 @@ one-action statement chain this protocol can return.
 
 A table rebuild could change the ordinal, but it moves every row and is exactly
 the kind of data-affecting multi-step strategy a suggestion must not disguise
-as a simple action. Every column-reorder point therefore answers ``False`` --
-the explicit "this backend cannot address the reorder automatically" state --
-for any old/new order, including a non-empty ``reordered_columns``.
+as a simple action. A column-reorder point with a difference therefore answers
+``refused`` with the rebuild alternative; a point whose old and new orders agree
+answers ``satisfied/absent`` -- no change is not a refusal.
 """
 
-from __future__ import annotations
-
-from dataclasses import replace
-
-from ....suggestion import (
+from rhosocial.activerecord.backend.suggestion.definitions import (
     ChangePointFallback,
+    ColumnReorderRequest,
     ColumnReorderSuggestion,
-    suggestion_property_reports,
+    SuggestionAnswerStatus,
+    SuggestionValueState,
+)
+from rhosocial.activerecord.backend.suggestion.definitions.change_plan import (
+    change_point_reports,
 )
 
 __all__ = ["SQLServerColumnReorderSuggestionMixin"]
 
-_REQUESTED = ("table_name", "old_fields", "new_fields")
 _REASON = (
     "SQL Server's disk-based ALTER TABLE has no column-position clause: ADD "
     "appends a column after all existing columns and ALTER COLUMN cannot move "
@@ -38,25 +38,43 @@ _REASON = (
 _ALTERNATIVES = (ChangePointFallback.REBUILD,)
 
 
+
+#: One immutable default: the request is frozen, so sharing it as a parameter
+#: default is safe and the signature stays free of a call.
+_DEFAULT_COLUMN_REORDER_REQUEST = ColumnReorderRequest()
+
 class SQLServerColumnReorderSuggestionMixin:
-    """Answer SQL Server's lack of a column-position clause with ``False``."""
+    """Answer SQL Server's lack of a column-position clause with a refusal."""
 
-    def suggest_column_reorder(self, point: ColumnReorderSuggestion) -> ColumnReorderSuggestion:
-        """No native column-position clause: explicitly unsupported.
+    def suggest_column_reorder(
+        self, request: ColumnReorderRequest = _DEFAULT_COLUMN_REORDER_REQUEST
+    ) -> ColumnReorderSuggestion:
+        """No native column-position clause: no change is absent, a change is refused.
 
-        The point's ``old_order`` / ``new_order`` and ``reordered_columns`` are
-        deliberately not inspected: they describe *what* changed, but SQL
-        Server offers no grammar to express the change, so the answer is the
-        same for every reorder. The live column fields and the table name are
-        named as requested so the refusal reports what a caller would need to
-        supply for a rebuild instead.
+        The request's ``old_order`` / ``new_order`` and ``reordered_columns``
+        decide whether anything changed at all. Beyond that they are not
+        inspected: SQL Server offers no grammar to express the reorder, so the
+        refusal is the same for every reorder and names the rebuild a caller
+        would need instead.
         """
-        return replace(
-            point,
-            operations=False,
+        unchanged = request.old_order == request.new_order and not request.reordered_columns
+        if unchanged:
+            return ColumnReorderSuggestion(
+                SuggestionAnswerStatus.SATISFIED,
+                SuggestionValueState.ABSENT,
+                reason="the column order is unchanged",
+                property_reports=change_point_reports(
+                    request.requested, request.requested
+                ),
+            )
+        return ColumnReorderSuggestion(
+            SuggestionAnswerStatus.REFUSED,
+            SuggestionValueState.ABSENT,
             alternatives=_ALTERNATIVES,
             reason=_REASON,
-            property_reports=suggestion_property_reports(
-                _REQUESTED, (), {name: _REASON for name in _REQUESTED}
+            property_reports=change_point_reports(
+                request.requested,
+                (),
+                {property_: _REASON for property_ in request.requested},
             ),
         )

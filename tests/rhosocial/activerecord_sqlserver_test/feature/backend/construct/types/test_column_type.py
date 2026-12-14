@@ -26,8 +26,9 @@ import uuid
 import pytest
 
 from rhosocial.activerecord.backend.suggestion import (
-    ColumnTypeSuggestion,
-    DataTypeSuggestion,
+    ColumnTypeEntry,
+    SuggestionAnswerStatus,
+    SuggestionValueState,
 )
 from rhosocial.activerecord.backend.suggestion.protocols import ColumnTypeSuggestionSupport
 from rhosocial.activerecord.backend.expression.column_types import (
@@ -137,11 +138,11 @@ class TestTableCompleteness:
         *storage* as a statement about the *operations*.
         """
         table = dialect.suggest_column_types().table
-        assert [e for e in COMMON_TYPES if table[e] is None] == []
+        assert [e for e in COMMON_TYPES if table[e].value is None] == []
 
     @pytest.mark.parametrize("entry", COMMON_TYPES, ids=_ENTRY_IDS)
     def test_every_answer_is_a_column_class(self, dialect, entry):
-        answer = dialect.suggest_column_types().table[entry]
+        answer = dialect.suggest_column_types().table[entry].value
         assert isinstance(answer, type)
         assert issubclass(answer, ColumnBase)
 
@@ -152,13 +153,13 @@ class TestTableCompleteness:
         ``FieldAccessor._select_column_class`` is the production path a model
         layer takes, so the table is only really answered if it surfaces there.
         """
-        assert resolve_column_class(dialect, entry) is dialect.suggest_column_types().table[entry]
+        assert resolve_column_class(dialect, entry) is dialect.suggest_column_types().table[entry].value
 
     def test_the_table_is_a_copy(self, dialect):
         """Mutating one answer must not corrupt the class attribute."""
         first = dialect.suggest_column_types().table
-        first[str] = NumericColumn
-        assert dialect.suggest_column_types().table[str] is StringColumn
+        first[str] = ColumnTypeEntry.valued(NumericColumn)
+        assert dialect.suggest_column_types().table[str].value is StringColumn
 
     def test_the_extra_table_is_empty(self, dialect):
         """SQL Server offers nothing beyond the framework's common types."""
@@ -204,7 +205,7 @@ class TestBaselineCells:
         ],
     )
     def test_baseline_entry(self, dialect, entry, expected):
-        assert dialect.suggest_column_types().table[entry] is expected
+        assert dialect.suggest_column_types().table[entry].value is expected
 
     def test_the_tz_form_lands_on_the_same_entry(self, dialect):
         """A tz-aware ``datetime`` is annotated as ``datetime``; nothing is refused.
@@ -219,7 +220,7 @@ class TestBaselineCells:
 
         aware = datetime.datetime(2026, 10, 9, 12, 0, tzinfo=timezone.utc)
         keys = dialect.suggest_column_types().table
-        assert resolve_column_class(dialect, type(aware)) is keys[datetime.datetime]
+        assert resolve_column_class(dialect, type(aware)) is keys[datetime.datetime].value
 
     def test_uuid_is_native_and_still_the_baseline(self, measured_dialect):
         """``UNIQUEIDENTIFIER`` is native, and the column answer is unchanged.
@@ -228,7 +229,7 @@ class TestBaselineCells:
         ``[1, 2, 3]``, restored by ``CONVERT(varchar(36), u)``) is a rendering
         fact for Phase 2b, so it must not leak into the table as a refusal.
         """
-        assert measured_dialect.suggest_column_types().table[uuid.UUID] is UUIDColumn
+        assert measured_dialect.suggest_column_types().table[uuid.UUID].value is UUIDColumn
 
 
 class TestSQLServerDeviations:
@@ -246,12 +247,12 @@ class TestSQLServerDeviations:
         declaration rather than being dropped here.
         """
         table = dialect.suggest_column_types().table
-        assert table[float] is NumericColumn
-        assert table[decimal.Decimal] is NumericColumn
+        assert table[float].value is NumericColumn
+        assert table[decimal.Decimal].value is NumericColumn
 
     def test_dict_is_json_column(self, dialect):
         """The χ route: ``NVARCHAR(MAX)`` plus the 2016 function family."""
-        assert dialect.suggest_column_types().table[dict] is JSONColumn
+        assert dialect.suggest_column_types().table[dict].value is JSONColumn
 
     @pytest.mark.parametrize(
         "entry", [list, tuple, set, frozenset], ids=["list", "tuple", "set", "frozenset"]
@@ -262,12 +263,12 @@ class TestSQLServerDeviations:
         ``ArrayColumn``'s whole surface is ``array_length`` / ``unnest`` over a
         *native* array -- a column this server cannot declare at all.
         """
-        assert dialect.suggest_column_types().table[entry] is JSONColumn
+        assert dialect.suggest_column_types().table[entry].value is JSONColumn
 
     def test_no_entry_answers_array_column(self, dialect):
         """The portable baseline says ``ArrayColumn`` for the containers; SQL Server may not."""
         table = dialect.suggest_column_types().table
-        assert [e for e, cls in table.items() if cls is ArrayColumn] == []
+        assert [e for e, entry in table.items() if entry.value is ArrayColumn] == []
 
     def test_timedelta_is_an_interval(self, dialect):
         """There is no interval *type*; a span exists only as ``DATEDIFF``.
@@ -275,7 +276,7 @@ class TestSQLServerDeviations:
         The class names the value, so the stored count of seconds does not
         make it a number, and no numeric arithmetic is promised.
         """
-        assert dialect.suggest_column_types().table[datetime.timedelta] is IntervalColumn
+        assert dialect.suggest_column_types().table[datetime.timedelta].value is IntervalColumn
 
     def test_the_complex_families_answer_the_core_classes(self, dialect):
         table = dialect.suggest_column_types().table
@@ -288,7 +289,7 @@ class TestSQLServerDeviations:
             (MacAddress, MacAddressColumn),
             (IPAddress, IPAddressColumn),
         ):
-            assert table[entry] is klass
+            assert table[entry].value is klass
 
 
 class TestColumnClassResolution:
@@ -370,7 +371,7 @@ class TestTheUnadaptedDialectAnswers:
     """A dialect built without a version answers rather than raising."""
 
     def test_the_table_needs_no_version(self):
-        assert SQLServerDialect().suggest_column_types().table[dict] is JSONColumn
+        assert SQLServerDialect().suggest_column_types().table[dict].value is JSONColumn
 
 
 class TestTheUnicodeDialectInheritsTheSameAnswers:
@@ -396,7 +397,7 @@ class TestTheUnicodeDialectInheritsTheSameAnswers:
 def test_the_summary_table_reads_the_way_the_spec_writes_it():
     """One test that states the whole answer, so a diff is legible at a glance."""
     table = SQLServerDialect(version=SQL_SERVER_2022).suggest_column_types().table
-    summary = {entry.__name__: _answer_name(table[entry]) for entry in COMMON_TYPES}
+    summary = {entry.__name__: _answer_name(table[entry].value) for entry in COMMON_TYPES}
     assert summary == {
         "bool": "BooleanColumn",
         "int": "IntegerColumn",
@@ -432,7 +433,7 @@ def test_the_three_measured_servers_agree_item_for_item():
     answers = []
     for version in _MEASURED_VERSIONS:
         table = SQLServerDialect(version=version).suggest_column_types().table
-        answers.append({e.__name__: _answer_name(cls) for e, cls in table.items()})
+        answers.append({e.__name__: _answer_name(entry.value) for e, entry in table.items()})
     assert answers[0] == answers[1] == answers[2]
 
 
@@ -441,24 +442,26 @@ class _NotASuggestedType:
 
 
 class TestSuggestionVerdict:
-    """``verdict`` separates unpublished, listed and unlisted headings."""
+    """``verdict`` reports one key's status/state pair, absent when unlisted."""
 
-    def test_unpublished_wins_before_the_table_is_read(self, dialect):
-        column = ColumnTypeSuggestion(table={str: StringColumn}, published=False)
-        assert column.verdict(str) == "unpublished"
-        assert column.verdict(_NotASuggestedType) == "unpublished"
-
-        data_type = DataTypeSuggestion(table={}, published=False)
-        assert data_type.verdict(int) == "unpublished"
-
-    def test_a_published_column_table_answers_listed_and_unlisted(self, dialect):
+    def test_an_unlisted_key_is_absent_not_refused(self, dialect):
         suggestion = dialect.suggest_column_types()
-        assert suggestion.published is True
-        assert suggestion.verdict(str) == "listed"
-        assert suggestion.verdict(_NotASuggestedType) == "unlisted"
+        assert suggestion.verdict(str) == (
+            SuggestionAnswerStatus.SATISFIED,
+            SuggestionValueState.VALUED,
+        )
+        assert suggestion.verdict(_NotASuggestedType) == (
+            SuggestionAnswerStatus.SATISFIED,
+            SuggestionValueState.ABSENT,
+        )
 
-    def test_a_published_data_type_table_answers_listed_and_unlisted(self, dialect):
+    def test_a_data_type_table_answers_listed_and_unlisted(self, dialect):
         suggestion = dialect.suggest_data_types()
-        assert suggestion.published is True
-        assert suggestion.verdict(int) == "listed"
-        assert suggestion.verdict(_NotASuggestedType) == "unlisted"
+        assert suggestion.verdict(int) == (
+            SuggestionAnswerStatus.SATISFIED,
+            SuggestionValueState.VALUED,
+        )
+        assert suggestion.verdict(_NotASuggestedType) == (
+            SuggestionAnswerStatus.SATISFIED,
+            SuggestionValueState.ABSENT,
+        )

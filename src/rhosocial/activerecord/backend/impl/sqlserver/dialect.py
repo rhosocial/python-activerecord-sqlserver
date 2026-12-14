@@ -120,6 +120,7 @@ from .suggestion.partition_scheme_change_suggestion import (
 )
 from .suggestion.dml_returning_suggestion import SQLServerDMLReturningSuggestionMixin
 from .suggestion.batch_limits_suggestion import SQLServerBatchLimitsSuggestionMixin
+from .suggestion.index_type_suggestion import SQLServerIndexTypeSuggestionMixin
 from .mixins.introspection import SQLServerIntrospectionMixin
 from .mixins.sequence import SQLServerSequenceMixin
 from .mixins.pivot import SQLServerPivotMixin
@@ -285,6 +286,9 @@ class SQLServerDialect(
     # The bound-parameter budget one statement may carry. A static engine fact,
     # answered ahead of every core mixin like the suggestions above.
     SQLServerBatchLimitsSuggestionMixin,
+    # The index access-method catalogue. No core mixin answers this question, so
+    # it sits with the other pure suggestion answers.
+    SQLServerIndexTypeSuggestionMixin,
     # The bases below come in bundles: a backend mixin, then the core bundle
     # it stands in for. The backend's answer has to come first -- a mixin
     # placed after the class it overrides never wins -- so a new mixin goes

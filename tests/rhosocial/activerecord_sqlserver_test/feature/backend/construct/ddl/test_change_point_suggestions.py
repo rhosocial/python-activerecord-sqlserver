@@ -55,9 +55,15 @@ from rhosocial.activerecord.backend.impl.sqlserver.expression.query_parts.partit
 from rhosocial.activerecord.backend.impl.sqlserver.expression.objects.index import SQLServerIndexDefinition
 from rhosocial.activerecord.backend.suggestion import (
     ChangePointFallback,
+    ColumnReorderRequest,
     ColumnReorderSuggestion,
+    PartitionSchemeChangeRequest,
     PartitionSchemeChangeSuggestion,
+    SuggestionAnswerStatus,
+    SuggestionValueState,
+    TableConstraintChangeRequest,
     TableConstraintChangeSuggestion,
+    TableIndexChangeRequest,
     TableIndexChangeSuggestion,
 )
 from rhosocial.activerecord.backend.suggestion.protocols import (
@@ -86,15 +92,15 @@ def _freeze(value):
 _SUGGESTION_PACKAGE = "rhosocial.activerecord.backend.impl.sqlserver.suggestion"
 
 CASES = (
-    ("column_reorder", ColumnReorderSuggestion, ColumnReorderSuggestionSupport,
+    ("column_reorder", ColumnReorderRequest, ColumnReorderSuggestionSupport,
      "suggest_column_reorder", "column_reorder_suggestion"),
-    ("table_constraint_change", TableConstraintChangeSuggestion,
+    ("table_constraint_change", TableConstraintChangeRequest,
      TableConstraintChangeSuggestionSupport, "suggest_table_constraint_change",
      "table_constraint_change_suggestion"),
-    ("table_index_change", TableIndexChangeSuggestion,
+    ("table_index_change", TableIndexChangeRequest,
      TableIndexChangeSuggestionSupport, "suggest_table_index_change",
      "table_index_change_suggestion"),
-    ("partition_scheme_change", PartitionSchemeChangeSuggestion,
+    ("partition_scheme_change", PartitionSchemeChangeRequest,
      PartitionSchemeChangeSuggestionSupport, "suggest_partition_scheme_change",
      "partition_scheme_change_suggestion"),
 )
@@ -153,8 +159,8 @@ def _assert_data_preserved(operations, live="events"):
 
 
 def _constraint_point(table_name="events", old=(), new=()):
-    """A change point as core builds it: frozen projections plus live declarations."""
-    return TableConstraintChangeSuggestion(
+    """A change point request as core builds it: frozen projections plus live declarations."""
+    return TableConstraintChangeRequest(
         table_name=table_name,
         old_constraints=tuple(_freeze(value) for value in old),
         new_constraints=tuple(_freeze(value) for value in new),
@@ -164,13 +170,21 @@ def _constraint_point(table_name="events", old=(), new=()):
 
 
 def _index_point(table_name="events", old=(), new=()):
-    return TableIndexChangeSuggestion(
+    return TableIndexChangeRequest(
         table_name=table_name,
         old_indexes=tuple(_freeze(value) for value in old),
         new_indexes=tuple(_freeze(value) for value in new),
         old_index_declarations=tuple(old),
         new_index_declarations=tuple(new),
     )
+
+
+_ANSWERS = {
+    ColumnReorderRequest: ColumnReorderSuggestion,
+    TableConstraintChangeRequest: TableConstraintChangeSuggestion,
+    TableIndexChangeRequest: TableIndexChangeSuggestion,
+    PartitionSchemeChangeRequest: PartitionSchemeChangeSuggestion,
+}
 
 
 class TestProtocolRegistration:
@@ -182,27 +196,28 @@ class TestProtocolRegistration:
             assert callable(getattr(dialect, method))
             assert callable(getattr(unicode_dialect, method))
 
-    def test_answers_are_frozen_tri_state_values(self, dialect):
-        for _label, cls, _protocol, method, _module in CASES:
-            answer = getattr(dialect, method)(cls())
-            assert isinstance(answer, cls)
+    def test_answers_are_frozen_values_with_the_shared_vocabulary(self, dialect):
+        for _label, request_cls, _protocol, method, _module in CASES:
+            answer = getattr(dialect, method)(request_cls())
+            assert isinstance(answer, _ANSWERS[request_cls])
             assert dataclasses.is_dataclass(answer)
             with pytest.raises(dataclasses.FrozenInstanceError):
-                answer.operations = False
-            assert answer.state in {"actions", "unaddressable", "absent"}
+                answer.operations = ()
+            assert isinstance(answer.status, SuggestionAnswerStatus)
+            assert isinstance(answer.state, SuggestionValueState)
 
 
 class TestColumnReorder:
     def test_no_native_column_position_clause(self, dialect):
-        point = ColumnReorderSuggestion(
+        point = ColumnReorderRequest(
             table_name="events",
             old_order=("id", "created_at"),
             new_order=("created_at", "id"),
             reordered_columns=("id", "created_at"),
         )
         answer = dialect.suggest_column_reorder(point)
-        assert answer.operations is False
-        assert answer.state == "unaddressable"
+        assert answer.status is SuggestionAnswerStatus.REFUSED
+        assert answer.status is SuggestionAnswerStatus.REFUSED
 
     def test_false_is_documented_against_the_alter_table_grammar(self):
         evidence = _docstring("column_reorder_suggestion")
@@ -213,19 +228,23 @@ class TestColumnReorder:
 
     def test_refusal_does_not_depend_on_the_order_shapes(self, dialect):
         for old_order, new_order in (
-            ((), ()),
             (("a",), ("b", "a")),
             (("a", "b", "c"), ("c", "b", "a")),
         ):
-            point = ColumnReorderSuggestion(
+            point = ColumnReorderRequest(
                 old_order=old_order,
                 new_order=new_order,
                 reordered_columns=new_order,
             )
-            assert dialect.suggest_column_reorder(point).operations is False
+            assert dialect.suggest_column_reorder(point).status is SuggestionAnswerStatus.REFUSED
+
+    def test_an_unchanged_order_is_absent_not_refused(self, dialect):
+        answer = dialect.suggest_column_reorder(ColumnReorderRequest())
+        assert answer.status is SuggestionAnswerStatus.SATISFIED
+        assert answer.state is SuggestionValueState.ABSENT
 
     def test_refusal_points_at_a_rebuild_and_keeps_the_prose(self, dialect):
-        point = ColumnReorderSuggestion(
+        point = ColumnReorderRequest(
             table_name="events",
             old_order=("id", "created_at"),
             new_order=("created_at", "id"),
@@ -241,35 +260,23 @@ class TestRefusalReports:
 
     REQUESTED = {
         "column_reorder": ("table_name", "old_fields", "new_fields"),
-        "table_constraint_change": (
-            "table_name",
-            "old_constraint_declarations",
-            "new_constraint_declarations",
-        ),
-        "table_index_change": (
-            "table_name",
-            "old_index_declarations",
-            "new_index_declarations",
-        ),
-        "partition_scheme_change": (
-            "table_name",
-            "old_partition_declaration",
-            "new_partition_declaration",
-        ),
+        "table_constraint_change": ("table_name", "old_constraints", "new_constraints"),
+        "table_index_change": ("table_name", "old_indexes", "new_indexes"),
+        "partition_scheme_change": ("table_name", "old_partition", "new_partition"),
     }
 
     def _refused_point(self):
         return {
-            "column_reorder": ColumnReorderSuggestion(
+            "column_reorder": ColumnReorderRequest(
                 table_name="events",
                 old_order=("id", "created_at"),
                 new_order=("created_at", "id"),
                 reordered_columns=("id",),
             ),
-            "table_constraint_change": TableConstraintChangeSuggestion(
+            "table_constraint_change": TableConstraintChangeRequest(
                 table_name="events", old_constraints=(("repr", "x"),)
             ),
-            "table_index_change": TableIndexChangeSuggestion(
+            "table_index_change": TableIndexChangeRequest(
                 table_name="events",
                 new_indexes=(
                     (
@@ -279,7 +286,7 @@ class TestRefusalReports:
                     ),
                 ),
             ),
-            "partition_scheme_change": PartitionSchemeChangeSuggestion(
+            "partition_scheme_change": PartitionSchemeChangeRequest(
                 table_name="events",
                 old_partition=TestPartitionSchemeChange.OLD,
                 new_partition=TestPartitionSchemeChange.NEW,
@@ -290,8 +297,8 @@ class TestRefusalReports:
         methods = {label: method for label, _cls, _protocol, method, _module in CASES}
         for label, point in self._refused_point().items():
             answer = getattr(dialect, methods[label])(point)
-            assert answer.state == "unaddressable", label
-            assert answer.operations is False, label
+            assert answer.status is SuggestionAnswerStatus.REFUSED, label
+            assert answer.status is SuggestionAnswerStatus.REFUSED, label
             assert answer.alternatives and all(
                 isinstance(item, ChangePointFallback) for item in answer.alternatives
             ), label
@@ -315,9 +322,9 @@ class TestTableConstraintChange:
             dialect, branch=TableUniqueConstraint(dialect, ["created_at"]), name="uq_created"
         )
         answer = dialect.suggest_table_constraint_change(
-            TableConstraintChangeSuggestion(table_name="events", new_constraints=(constraint,))
+            TableConstraintChangeRequest(table_name="events", new_constraints=(constraint,))
         )
-        assert answer.state == "actions"
+        assert answer.state is SuggestionValueState.VALUED
         assert len(answer.operations) == 1
         statement = answer.operations[0]
         assert isinstance(statement, AlterTableStatement)
@@ -330,11 +337,11 @@ class TestTableConstraintChange:
 
     def test_drop_chain_exact_sql(self, dialect):
         answer = dialect.suggest_table_constraint_change(
-            TableConstraintChangeSuggestion(
+            TableConstraintChangeRequest(
                 table_name="events", old_constraints=("uq_created",)
             )
         )
-        assert answer.state == "actions"
+        assert answer.state is SuggestionValueState.VALUED
         statement = answer.operations[0]
         assert isinstance(statement.action, DropTableConstraintAction)
         assert statement.to_sql() == (
@@ -347,7 +354,7 @@ class TestTableConstraintChange:
             dialect, branch=TableUniqueConstraint(dialect, ["created_at"]), name="uq_created"
         )
         answer = dialect.suggest_table_constraint_change(
-            TableConstraintChangeSuggestion(
+            TableConstraintChangeRequest(
                 table_name="events",
                 old_constraints=("uq_created",),
                 new_constraints=(constraint,),
@@ -362,7 +369,7 @@ class TestTableConstraintChange:
 
     def test_refusal_points_at_a_rebuild_and_keeps_the_prose(self, dialect):
         answer = dialect.suggest_table_constraint_change(
-            TableConstraintChangeSuggestion(
+            TableConstraintChangeRequest(
                 table_name="events", old_constraints=(("repr", "x"),)
             )
         )
@@ -378,32 +385,32 @@ class TestTableConstraintChange:
              ("name", "uq_created")),
         )
         answer = dialect.suggest_table_constraint_change(
-            TableConstraintChangeSuggestion(table_name="events", new_constraints=(frozen,))
+            TableConstraintChangeRequest(table_name="events", new_constraints=(frozen,))
         )
-        assert answer.operations is False
+        assert answer.status is SuggestionAnswerStatus.REFUSED
         reason = _docstring("table_constraint_change_suggestion")
         assert "branch" in reason and "class" in reason
         assert "ALTER TABLE" in reason
 
     def test_no_difference_is_absent_and_missing_name_is_unsupported(self, dialect):
         assert dialect.suggest_table_constraint_change(
-            TableConstraintChangeSuggestion(old_constraints=("uq",), new_constraints=("uq",))
-        ).operations is None
+            TableConstraintChangeRequest(old_constraints=("uq",), new_constraints=("uq",))
+        ).status is SuggestionAnswerStatus.SATISFIED
         assert dialect.suggest_table_constraint_change(
-            TableConstraintChangeSuggestion(table_name="events", old_constraints=(("repr", "x"),))
-        ).operations is False
+            TableConstraintChangeRequest(table_name="events", old_constraints=(("repr", "x"),))
+        ).status is SuggestionAnswerStatus.REFUSED
         assert dialect.suggest_table_constraint_change(
-            TableConstraintChangeSuggestion(old_constraints=("uq",))
-        ).operations is False
+            TableConstraintChangeRequest(old_constraints=("uq",))
+        ).status is SuggestionAnswerStatus.REFUSED
 
 
 class TestTableIndexChange:
     def test_create_chain_exact_sql(self, dialect):
         index = IndexDefinition(dialect, name="ix_created", columns=["created_at"])
         answer = dialect.suggest_table_index_change(
-            TableIndexChangeSuggestion(table_name="events", new_indexes=(index,))
+            TableIndexChangeRequest(table_name="events", new_indexes=(index,))
         )
-        assert answer.state == "actions"
+        assert answer.state is SuggestionValueState.VALUED
         statement = answer.operations[0]
         assert isinstance(statement, CreateIndexStatement)
         assert not isinstance(statement, AlterTableStatement)
@@ -422,7 +429,7 @@ class TestTableIndexChange:
             include_columns=["tenant_id"],
         )
         answer = dialect.suggest_table_index_change(
-            TableIndexChangeSuggestion(table_name="events", new_indexes=(index,))
+            TableIndexChangeRequest(table_name="events", new_indexes=(index,))
         )
         assert answer.operations[0].to_sql() == (
             "CREATE UNIQUE NONCLUSTERED INDEX [ix_created] ON [events] ([created_at]) "
@@ -432,9 +439,9 @@ class TestTableIndexChange:
 
     def test_drop_chain_exact_sql(self, dialect):
         answer = dialect.suggest_table_index_change(
-            TableIndexChangeSuggestion(table_name="events", old_indexes=("ix_created",))
+            TableIndexChangeRequest(table_name="events", old_indexes=("ix_created",))
         )
-        assert answer.state == "actions"
+        assert answer.state is SuggestionValueState.VALUED
         assert isinstance(answer.operations[0], DropIndexStatement)
         assert answer.operations[0].to_sql() == (
             "DROP INDEX [ix_created] ON [events]",
@@ -444,7 +451,7 @@ class TestTableIndexChange:
     def test_drop_before_create_and_no_alter_table_index_actions(self, dialect):
         index = IndexDefinition(dialect, name="ix_created", columns=["created_at"])
         answer = dialect.suggest_table_index_change(
-            TableIndexChangeSuggestion(
+            TableIndexChangeRequest(
                 table_name="events", old_indexes=("ix_created",), new_indexes=(index,)
             )
         )
@@ -464,7 +471,7 @@ class TestTableIndexChange:
     def test_frozen_projection_rebuilds_a_plain_index(self, dialect):
         frozen = ("params", (("columns", ("created_at",)), ("name", "ix_created")))
         answer = dialect.suggest_table_index_change(
-            TableIndexChangeSuggestion(table_name="events", new_indexes=(frozen,))
+            TableIndexChangeRequest(table_name="events", new_indexes=(frozen,))
         )
         assert answer.operations[0].to_sql() == (
             "CREATE INDEX [ix_created] ON [events] ([created_at])",
@@ -478,28 +485,28 @@ class TestTableIndexChange:
              ("partial_condition", ("repr", "ComparisonPredicate"))),
         )
         assert dialect.suggest_table_index_change(
-            TableIndexChangeSuggestion(table_name="events", new_indexes=(partial,))
-        ).operations is False
+            TableIndexChangeRequest(table_name="events", new_indexes=(partial,))
+        ).status is SuggestionAnswerStatus.REFUSED
         hash_index = SQLServerIndexDefinition(
             dialect, name="ix_hash", columns=["created_at"], hash_index=True, bucket_count=1024
         )
         assert dialect.suggest_table_index_change(
-            TableIndexChangeSuggestion(table_name="events", new_indexes=(hash_index,))
-        ).operations is False
+            TableIndexChangeRequest(table_name="events", new_indexes=(hash_index,))
+        ).status is SuggestionAnswerStatus.REFUSED
         not_exists = ("params", (("columns", ("created_at",)), ("name", "ix_created"),
                                  ("if_not_exists", True)))
         assert dialect.suggest_table_index_change(
-            TableIndexChangeSuggestion(table_name="events", new_indexes=(not_exists,))
-        ).operations is False
+            TableIndexChangeRequest(table_name="events", new_indexes=(not_exists,))
+        ).status is SuggestionAnswerStatus.REFUSED
 
     def test_no_difference_is_absent(self, dialect):
         assert dialect.suggest_table_index_change(
-            TableIndexChangeSuggestion(old_indexes=("ix",), new_indexes=("ix",))
-        ).operations is None
+            TableIndexChangeRequest(old_indexes=("ix",), new_indexes=("ix",))
+        ).status is SuggestionAnswerStatus.SATISFIED
 
     def test_refusal_points_at_a_separate_statement_and_keeps_the_prose(self, dialect):
         answer = dialect.suggest_table_index_change(
-            TableIndexChangeSuggestion(table_name="events", old_indexes=(("repr", "x"),))
+            TableIndexChangeRequest(table_name="events", old_indexes=(("repr", "x"),))
         )
         assert answer.alternatives == (ChangePointFallback.SEPARATE_STATEMENT,)
         assert "create or drop the index manually with CREATE INDEX / DROP INDEX" in answer.reason
@@ -521,12 +528,12 @@ class TestPartitionSchemeChange:
     def test_real_change_is_unaddressable(self, dialect):
         # The old chain switched partition 1 out to [events_stage] and never
         # switched it back, emptying the live table. It is not a safe answer.
-        point = PartitionSchemeChangeSuggestion(
+        point = PartitionSchemeChangeRequest(
             table_name="events", old_partition=self.OLD, new_partition=self.NEW
         )
         answer = dialect.suggest_partition_scheme_change(point)
-        assert answer.operations is False
-        assert answer.state == "unaddressable"
+        assert answer.status is SuggestionAnswerStatus.REFUSED
+        assert answer.status is SuggestionAnswerStatus.REFUSED
 
     def test_refusal_documents_switch_semantics_and_the_missing_switch_back(self):
         reason = _docstring("partition_scheme_change_suggestion")
@@ -542,11 +549,11 @@ class TestPartitionSchemeChange:
         )
         for new in variants:
             answer = dialect.suggest_partition_scheme_change(
-                PartitionSchemeChangeSuggestion(
+                PartitionSchemeChangeRequest(
                     table_name="events", old_partition=self.OLD, new_partition=new
                 )
             )
-            assert answer.operations is False
+            assert answer.status is SuggestionAnswerStatus.REFUSED
 
     def test_edition_gate_is_honest(self):
         standard = SQLServerDialect((16, 0, 0), edition="Standard Edition")
@@ -555,20 +562,20 @@ class TestPartitionSchemeChange:
         assert standard.supports_table_partitioning() is False
         assert standard.supports_automatic_partitioning() is False
         answer = standard.suggest_partition_scheme_change(
-            PartitionSchemeChangeSuggestion(
+            PartitionSchemeChangeRequest(
                 table_name="events", old_partition=self.OLD, new_partition=self.NEW
             )
         )
-        assert answer.operations is False
+        assert answer.status is SuggestionAnswerStatus.REFUSED
 
     def test_version_floor_is_honest(self):
         old_server = SQLServerDialect((9, 0, 0))
         answer = old_server.suggest_partition_scheme_change(
-            PartitionSchemeChangeSuggestion(
+            PartitionSchemeChangeRequest(
                 table_name="events", old_partition=self.OLD, new_partition=self.NEW
             )
         )
-        assert answer.operations is False
+        assert answer.status is SuggestionAnswerStatus.REFUSED
 
     def test_clause_level_projection_is_unsupported_with_reason(self, dialect):
         # A model's frozen partition clause names a scheme and a key column
@@ -579,9 +586,9 @@ class TestPartitionSchemeChange:
              ("keys", ("created_at",))),
         )
         answer = dialect.suggest_partition_scheme_change(
-            PartitionSchemeChangeSuggestion(table_name="events", new_partition=clause)
+            PartitionSchemeChangeRequest(table_name="events", new_partition=clause)
         )
-        assert answer.operations is False
+        assert answer.status is SuggestionAnswerStatus.REFUSED
         reason = _docstring("partition_scheme_change_suggestion")
         assert "Enterprise" in reason and "2008" in reason
         assert "SWITCH" in reason and "rebuild/migration" in reason
@@ -590,23 +597,23 @@ class TestPartitionSchemeChange:
         for missing in ("function", "data_type", "boundaries", "scheme", "stage_table"):
             new = {k: v for k, v in self.NEW.items() if k != missing}
             answer = dialect.suggest_partition_scheme_change(
-                PartitionSchemeChangeSuggestion(
+                PartitionSchemeChangeRequest(
                     table_name="events", old_partition=self.OLD, new_partition=new
                 )
             )
-            assert answer.operations is False
+            assert answer.status is SuggestionAnswerStatus.REFUSED
 
     def test_no_change_is_absent(self, dialect):
         answer = dialect.suggest_partition_scheme_change(
-            PartitionSchemeChangeSuggestion(
+            PartitionSchemeChangeRequest(
                 table_name="events", old_partition=self.OLD, new_partition=dict(self.OLD)
             )
         )
-        assert answer.operations is None
+        assert answer.status is SuggestionAnswerStatus.SATISFIED
 
     def test_refusal_points_at_a_rebuild_and_keeps_the_prose(self, dialect):
         answer = dialect.suggest_partition_scheme_change(
-            PartitionSchemeChangeSuggestion(
+            PartitionSchemeChangeRequest(
                 table_name="events", old_partition=self.OLD, new_partition=self.NEW
             )
         )
@@ -646,7 +653,7 @@ class TestEnrichedChangePointContext:
         for branch, body in cases:
             declaration = TableConstraint(dialect, branch=branch, name="c1")
             answer = dialect.suggest_table_constraint_change(_constraint_point(new=(declaration,)))
-            assert answer.state == "actions"
+            assert answer.state is SuggestionValueState.VALUED
             assert len(answer.operations) == 1
             statement = answer.operations[0]
             assert statement.action is not None
@@ -707,7 +714,7 @@ class TestEnrichedChangePointContext:
             answer = dialect.suggest_table_constraint_change(
                 _constraint_point(new=(declaration,))
             )
-            assert answer.operations is False
+            assert answer.status is SuggestionAnswerStatus.REFUSED
 
     def test_enriched_declaration_with_a_different_name_is_not_reused(self, dialect):
         frozen = TableConstraint(
@@ -716,12 +723,12 @@ class TestEnrichedChangePointContext:
         other = TableConstraint(
             dialect, branch=TableUniqueConstraint(dialect, ["id"]), name="other"
         )
-        point = TableConstraintChangeSuggestion(
+        point = TableConstraintChangeRequest(
             table_name="events",
             new_constraints=(_freeze(frozen),),
             new_constraint_declarations=(other,),
         )
-        assert dialect.suggest_table_constraint_change(point).operations is False
+        assert dialect.suggest_table_constraint_change(point).status is SuggestionAnswerStatus.REFUSED
 
     def test_enriched_create_spells_clustered_unique_and_include(self, dialect):
         index = IndexDefinition(
@@ -733,7 +740,7 @@ class TestEnrichedChangePointContext:
             include_columns=["tenant_id"],
         )
         answer = dialect.suggest_table_index_change(_index_point(new=(index,)))
-        assert answer.state == "actions"
+        assert answer.state is SuggestionValueState.VALUED
         statement = answer.operations[0]
         assert isinstance(statement, CreateIndexStatement)
         assert statement.to_sql() == (
@@ -790,14 +797,14 @@ class TestEnrichedChangePointContext:
         )
         for declaration in unsupported:
             answer = dialect.suggest_table_index_change(_index_point(new=(declaration,)))
-            assert answer.operations is False
+            assert answer.status is SuggestionAnswerStatus.REFUSED
 
     def test_enriched_full_column_definitions_do_not_change_reorder_refusal(self, dialect):
         fields = {
             "id": ColumnDefinition(dialect, "id", IntegerType(dialect)),
             "created_at": ColumnDefinition(dialect, "created_at", IntegerType(dialect)),
         }
-        point = ColumnReorderSuggestion(
+        point = ColumnReorderRequest(
             table_name="events",
             old_order=("id", "created_at"),
             new_order=("created_at", "id"),
@@ -807,13 +814,13 @@ class TestEnrichedChangePointContext:
         )
         for server in (dialect, SQLServerUnicodeDialect((16, 0, 0))):
             answer = server.suggest_column_reorder(point)
-            assert answer.operations is False
-            assert answer.state == "unaddressable"
+            assert answer.status is SuggestionAnswerStatus.REFUSED
+            assert answer.status is SuggestionAnswerStatus.REFUSED
 
     def test_enriched_partition_declarations_stay_unaddressable(self, dialect):
         old = PartitionClause(dialect, "RANGE", [ExprColumn(dialect, "created_at")])
         new = PartitionClause(dialect, "RANGE", [ExprColumn(dialect, "id")])
-        point = PartitionSchemeChangeSuggestion(
+        point = PartitionSchemeChangeRequest(
             table_name="events",
             old_partition=_freeze(old),
             new_partition=_freeze(new),
@@ -827,17 +834,17 @@ class TestEnrichedChangePointContext:
             SQLServerDialect((9, 0, 0)),
         ):
             answer = server.suggest_partition_scheme_change(point)
-            assert answer.operations is False
-            assert answer.state == "unaddressable"
+            assert answer.status is SuggestionAnswerStatus.REFUSED
+            assert answer.status is SuggestionAnswerStatus.REFUSED
         # Enrichment does not turn an unchanged projection into an action.
-        unchanged = PartitionSchemeChangeSuggestion(
+        unchanged = PartitionSchemeChangeRequest(
             table_name="events",
             old_partition=_freeze(old),
             new_partition=_freeze(old),
             old_partition_declaration=old,
             new_partition_declaration=new,
         )
-        assert dialect.suggest_partition_scheme_change(unchanged).operations is None
+        assert dialect.suggest_partition_scheme_change(unchanged).status is SuggestionAnswerStatus.SATISFIED
 
 
 class TestSuggestionChainSafety:
@@ -847,23 +854,23 @@ class TestSuggestionChainSafety:
 
     def test_no_answer_leaves_live_table_data_outside(self, dialect):
         points = (
-            ColumnReorderSuggestion(
+            ColumnReorderRequest(
                 table_name=self.LIVE,
                 old_order=("id", "created_at"),
                 new_order=("created_at", "id"),
                 reordered_columns=("id",),
             ),
-            TableConstraintChangeSuggestion(
+            TableConstraintChangeRequest(
                 table_name=self.LIVE,
                 old_constraints=("uq_created",),
                 new_constraints=("uq_created_2",),
             ),
-            TableIndexChangeSuggestion(
+            TableIndexChangeRequest(
                 table_name=self.LIVE,
                 old_indexes=("ix_created",),
                 new_indexes=(IndexDefinition(dialect, name="ix_created", columns=["created_at"]),),
             ),
-            PartitionSchemeChangeSuggestion(
+            PartitionSchemeChangeRequest(
                 table_name=self.LIVE,
                 old_partition=TestPartitionSchemeChange.OLD,
                 new_partition=TestPartitionSchemeChange.NEW,
@@ -887,7 +894,7 @@ class TestSuggestionChainSafety:
         old_partition = PartitionClause(dialect, "RANGE", [ExprColumn(dialect, "created_at")])
         new_partition = PartitionClause(dialect, "RANGE", [ExprColumn(dialect, "id")])
         points = (
-            ColumnReorderSuggestion(
+            ColumnReorderRequest(
                 table_name=self.LIVE,
                 old_order=("id", "created_at"),
                 new_order=("created_at", "id"),
@@ -897,7 +904,7 @@ class TestSuggestionChainSafety:
             ),
             _constraint_point(self.LIVE, new=(constraint,)),
             _index_point(self.LIVE, old=("ix_retired",), new=(index,)),
-            PartitionSchemeChangeSuggestion(
+            PartitionSchemeChangeRequest(
                 table_name=self.LIVE,
                 old_partition=_freeze(old_partition),
                 new_partition=_freeze(new_partition),

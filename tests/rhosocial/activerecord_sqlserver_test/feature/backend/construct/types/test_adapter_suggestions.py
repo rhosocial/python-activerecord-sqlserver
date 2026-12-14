@@ -26,7 +26,6 @@ from rhosocial.activerecord.backend.adapters import (
 )
 from rhosocial.activerecord.backend.impl.sqlserver.backend import SQLServerBackend
 from rhosocial.activerecord.backend.impl.sqlserver.config import SQLServerConnectionConfig
-from rhosocial.activerecord.backend.suggestion import DataAdapterSuggestion
 
 NEUTRAL_FAMILIES = (Geometry, Vector, BitString, Range, Multirange, MacAddress, IPAddress)
 
@@ -64,14 +63,14 @@ class TestDefaultAdapterSuggestions:
     def test_backend_overrides_win_over_core_defaults(self, backend):
         """SQL Server's own targets replace the core defaults per type."""
         suggestions = backend.suggest_data_adapters().table
-        assert suggestions[bool][1] is bool
-        assert suggestions[datetime][1] is datetime
-        assert suggestions[Decimal][1] is Decimal
+        assert suggestions[bool].value[1] is bool
+        assert suggestions[datetime].value[1] is datetime
+        assert suggestions[Decimal].value[1] is Decimal
 
     def test_complex_types_map_to_string_storage(self, backend):
         suggestions = backend.suggest_data_adapters().table
         for py_type in (uuid.UUID, dict, list):
-            _, db_type = suggestions[py_type]
+            _, db_type = suggestions[py_type].value
             assert db_type is str
 
     def test_neutral_families_map_to_text_carriers(self, backend):
@@ -79,7 +78,7 @@ class TestDefaultAdapterSuggestions:
         suggestions = backend.suggest_data_adapters().table
         for py_type in NEUTRAL_FAMILIES:
             assert py_type in suggestions, f"missing neutral suggestion for {py_type}"
-            _, db_type = suggestions[py_type]
+            _, db_type = suggestions[py_type].value
             assert db_type is str
 
     def test_each_call_returns_a_new_table(self, backend):
@@ -98,17 +97,32 @@ class _NotASuggestedAdapterType:
 
 
 class TestAdapterSuggestionVerdict:
-    """``verdict`` reports the publication state before the table lookup."""
+    """``verdict`` reports the entry's status/state pair for one type."""
 
-    def test_unpublished_answers_unpublished_for_any_type(self, backend):
-        suggestion = DataAdapterSuggestion(
-            table=backend.suggest_data_adapters().table, published=False
+    def test_unlisted_answers_absent(self, backend):
+        from rhosocial.activerecord.backend.suggestion import (
+            SuggestionAnswerStatus,
+            SuggestionValueState,
         )
-        assert suggestion.verdict(datetime) == "unpublished"
-        assert suggestion.verdict(_NotASuggestedAdapterType) == "unpublished"
 
-    def test_a_published_table_answers_listed_and_unlisted(self, backend):
         suggestion = backend.suggest_data_adapters()
-        assert suggestion.published is True
-        assert suggestion.verdict(datetime) == "listed"
-        assert suggestion.verdict(_NotASuggestedAdapterType) == "unlisted"
+        assert suggestion.verdict(_NotASuggestedAdapterType) == (
+            SuggestionAnswerStatus.SATISFIED,
+            SuggestionValueState.ABSENT,
+        )
+
+    def test_a_listed_table_answers_valued_and_absent(self, backend):
+        from rhosocial.activerecord.backend.suggestion import (
+            SuggestionAnswerStatus,
+            SuggestionValueState,
+        )
+
+        suggestion = backend.suggest_data_adapters()
+        assert suggestion.verdict(datetime) == (
+            SuggestionAnswerStatus.SATISFIED,
+            SuggestionValueState.VALUED,
+        )
+        assert suggestion.verdict(_NotASuggestedAdapterType) == (
+            SuggestionAnswerStatus.SATISFIED,
+            SuggestionValueState.ABSENT,
+        )

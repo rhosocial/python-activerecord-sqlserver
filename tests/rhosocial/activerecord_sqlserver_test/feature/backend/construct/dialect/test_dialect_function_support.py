@@ -15,9 +15,11 @@ class TestFunctionSupportBasic:
         assert isinstance(result, frozenset)
         assert len(result) > 0
 
-    def test_suggest_functions_state_is_actions(self):
+    def test_suggest_functions_state_is_valued(self):
+        from rhosocial.activerecord.backend.suggestion import SuggestionValueState
+
         dialect = SQLServerDialect(SQL_SERVER_2022)
-        assert dialect.suggest_functions().state == "actions"
+        assert dialect.suggest_functions().state is SuggestionValueState.VALUED
 
     def test_suggest_functions_names_are_strings(self):
         dialect = SQLServerDialect(SQL_SERVER_2022)

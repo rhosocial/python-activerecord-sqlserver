@@ -25,29 +25,28 @@ function -- which cannot be dropped while the live table still uses them. A
 chain that only switches out and then drops the old objects would empty the
 live table and break its dependencies; it is data-affecting and incomplete.
 
-The point carries only declaration projections (names, boundaries, filegroups
+The request carries only declaration projections (names, boundaries, filegroups
 and a stage-table *name*), with no evidence that the stage table exists, is
 empty or is structurally identical, and no nodes to rebuild or rename the live
 table. The suggestion contract cannot carry that plan, so a real change is
-answered ``False`` -- the explicit "this backend cannot address it
-automatically" state -- rather than an unsafe partial chain. An unchanged
-projection answers ``None`` (no action).
+refused with the rebuild alternative rather than given an unsafe partial chain.
+An unchanged projection answers ``satisfied/absent`` (no action).
 """
 
-from __future__ import annotations
-
-from dataclasses import replace
-
-from ....suggestion import (
+from rhosocial.activerecord.backend.suggestion.definitions import (
     ChangePointFallback,
+    PartitionSchemeChangeRequest,
     PartitionSchemeChangeSuggestion,
-    suggestion_property_reports,
+    SuggestionAnswerStatus,
+    SuggestionValueState,
+)
+from rhosocial.activerecord.backend.suggestion.definitions.change_plan import (
+    change_point_reports,
 )
 from ._change_common import projection_params
 
 __all__ = ["SQLServerPartitionSchemeChangeSuggestionMixin"]
 
-_REQUESTED = ("table_name", "old_partition_declaration", "new_partition_declaration")
 _REASON = (
     "A scheme change needs a data-preserving rebuild: build the destination on "
     "the new scheme, switch the staged data back in, replace the live table, "
@@ -59,29 +58,44 @@ _REASON = (
 _ALTERNATIVES = (ChangePointFallback.REBUILD,)
 
 
+
+#: One immutable default: the request is frozen, so sharing it as a parameter
+#: default is safe and the signature stays free of a call.
+_DEFAULT_PARTITION_SCHEME_CHANGE_REQUEST = PartitionSchemeChangeRequest()
+
 class SQLServerPartitionSchemeChangeSuggestionMixin:
     """Refuse scheme changes the suggestion contract cannot carry safely."""
 
     def suggest_partition_scheme_change(
-        self, point: PartitionSchemeChangeSuggestion
+        self,
+        request: PartitionSchemeChangeRequest = _DEFAULT_PARTITION_SCHEME_CHANGE_REQUEST,
     ) -> PartitionSchemeChangeSuggestion:
-        """Answer ``False`` for a change, ``None`` when nothing changed.
+        """Refuse a change, answer ``absent`` when nothing changed.
 
         The old/new projections are read only to distinguish "no action" from
         "unaddressable": a chain that switches data out of the live table
         without an explicit SWITCH-back would lose the table's data, so no
         combination of declaration fields can make one safe.
         """
-        old_params = projection_params(point.old_partition)
-        new_params = projection_params(point.new_partition)
-        if old_params and old_params == new_params:
-            return PartitionSchemeChangeSuggestion(operations=None)
-        return replace(
-            point,
-            operations=False,
+        old_params = projection_params(request.old_partition)
+        new_params = projection_params(request.new_partition)
+        if old_params == new_params:
+            return PartitionSchemeChangeSuggestion(
+                SuggestionAnswerStatus.SATISFIED,
+                SuggestionValueState.ABSENT,
+                reason="the partitioning scheme is unchanged",
+                property_reports=change_point_reports(
+                    request.requested, request.requested
+                ),
+            )
+        return PartitionSchemeChangeSuggestion(
+            SuggestionAnswerStatus.REFUSED,
+            SuggestionValueState.ABSENT,
             alternatives=_ALTERNATIVES,
             reason=_REASON,
-            property_reports=suggestion_property_reports(
-                _REQUESTED, (), {name: _REASON for name in _REQUESTED}
+            property_reports=change_point_reports(
+                request.requested,
+                (),
+                {property_: _REASON for property_ in request.requested},
             ),
         )

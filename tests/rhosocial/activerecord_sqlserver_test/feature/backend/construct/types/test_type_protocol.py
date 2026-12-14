@@ -261,9 +261,10 @@ class TestSuggestedDataTypes:
 
     def test_values_are_type_classes(self, dialect):
         suggested = dialect.suggest_substitute_types().mapping
-        for name, cls in suggested.items():
+        for name, entry in suggested.items():
+            cls = entry.value
             assert isinstance(cls, type) and issubclass(cls, DataType), (
-                f"suggest_substitute_types().mapping[{name!r}] = {cls!r} is not a DataType class"
+                f"suggest_substitute_types().mapping[{name!r}].value = {cls!r} is not a DataType class"
             )
 
     def test_keys_disjoint_from_supported(self, dialect):
@@ -285,7 +286,8 @@ class TestSuggestedDataTypes:
         """
         supported = _supported(dialect)
         suggested = dialect.suggest_substitute_types().mapping
-        for key, substitute in sorted(suggested.items()):
+        for key, entry in sorted(suggested.items()):
+            substitute = entry.value
             assert substitute.name in supported, (
                 f"suggest_substitute_types().mapping[{key!r}] is {substitute.__name__}, "
                 f"whose name {substitute.name!r} this dialect does not render"
@@ -323,12 +325,12 @@ class TestSuggestedDataTypes:
         followed.  Pointing at ``SQLServerUniqueIdentifierType`` is the answer
         D9 asks for: a class whose own ``name`` *is* rendered by this dialect.
         """
-        assert dialect.suggest_substitute_types().mapping["uuid"] is SQLServerUniqueIdentifierType
+        assert dialect.suggest_substitute_types().mapping["uuid"].value is SQLServerUniqueIdentifierType
 
     def test_jsonb_substitute_is_json_because_sql_server_has_one_json(self, dialect):
         """``jsonb`` is PostgreSQL's binary JSON; SQL Server has no such split."""
-        assert dialect.suggest_substitute_types().mapping["jsonb"] is JsonType
-        assert dialect.suggest_substitute_types().mapping["array"] is JsonType
+        assert dialect.suggest_substitute_types().mapping["jsonb"].value is JsonType
+        assert dialect.suggest_substitute_types().mapping["array"].value is JsonType
 
 
 class TestSpellingGates:

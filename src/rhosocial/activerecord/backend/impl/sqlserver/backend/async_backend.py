@@ -663,8 +663,8 @@ class AsyncSQLServerBackend(
                 param_adapters = []
                 for param_value in params:
                     py_type = type(param_value)
-                    suggestion = all_suggestions.get(py_type)
-                    param_adapters.append(suggestion)
+                    entry = all_suggestions.get(py_type)
+                    param_adapters.append(None if entry is None else entry.value)
                 prepared_params = self.prepare_parameters(params, param_adapters)
             
             async with await self._get_cursor() as cursor:

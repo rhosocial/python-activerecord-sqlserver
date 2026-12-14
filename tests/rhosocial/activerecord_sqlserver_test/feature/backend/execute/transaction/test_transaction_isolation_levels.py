@@ -14,6 +14,7 @@ from rhosocial.activerecord.backend.errors import (
 )
 from rhosocial.activerecord.backend.options import ExecutionOptions
 from rhosocial.activerecord.backend.schema import StatementType
+from rhosocial.activerecord.backend.suggestion import IsolationVerdict
 from rhosocial.activerecord.backend.transaction import IsolationLevel
 
 DDL_OPTIONS = ExecutionOptions(stmt_type=StatementType.DDL)
@@ -149,10 +150,9 @@ class TestTransactionIsolation:
         assert sqlserver_dialect.supports_isolation_level_snapshot() is True
 
         suggestion = sqlserver_dialect.suggest_isolation_levels()
-        assert suggestion.published is True
         assert suggestion.levels == CLAIMED_LEVELS
         for level in CLAIMED_LEVELS:
-            assert suggestion.verdict(level) == "listed", level
+            assert suggestion.verdict(level) is IsolationVerdict.LISTED, level
 
     @pytest.mark.parametrize("level", CLAIMED_LEVELS)
     def test_level_is_accepted_and_applied(

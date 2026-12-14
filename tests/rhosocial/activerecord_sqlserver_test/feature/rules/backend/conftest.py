@@ -42,14 +42,10 @@ def registry() -> ExpressionRegistry:
     return SQLSERVER_EXPRESSION_REGISTRY
 
 
-SUGGESTION_BASELINE = {
-    "SUG-01": frozenset(
-        {
-            "create_table_layout_suggestion.py::state=actions",
-            "function_suggestion.py::state=actions",
-        }
-    ),
-}
+#: No suggestion-shape violations are pinned: the layout and function answers
+#: now carry the shared status/state vocabulary instead of a private
+#: ``state="actions"`` string.
+SUGGESTION_BASELINE = {}
 
 
 @pytest.fixture

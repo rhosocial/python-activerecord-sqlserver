@@ -102,8 +102,8 @@ def test_suggestion_does_not_point_at_a_type_this_dialect_renders():
     """A suggestion exists precisely for types the dialect cannot render."""
     dialect = _dialect()
     suggestions = dialect.suggest_substitute_types().mapping
-    assert suggestions["uuid"] is SQLServerUniqueIdentifierType
-    assert suggestions["uuid"].name != "uuid"
+    assert suggestions["uuid"].value is SQLServerUniqueIdentifierType
+    assert suggestions["uuid"].value.name != "uuid"
 
 
 def test_introspection_round_trips():

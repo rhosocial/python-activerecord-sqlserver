@@ -8,16 +8,29 @@ states the empty extra answer.
 """
 
 from rhosocial.activerecord.backend.suggestion.definitions import (
+    SpecificColumnTypeRequest,
     SpecificColumnTypeSuggestion,
 )
+from rhosocial.activerecord.backend.suggestion.definitions.type_suggestion import (
+    type_property_reports,
+)
 
+
+
+#: One immutable default: the request is frozen, so sharing it as a parameter
+#: default is safe and the signature stays free of a call.
+_DEFAULT_SPECIFIC_COLUMN_TYPE_REQUEST = SpecificColumnTypeRequest()
 
 class SQLServerSpecificColumnTypeSuggestionMixin:
     """The empty half of SQL Server's column-type answer."""
 
-    def suggest_specific_column_types(self) -> SpecificColumnTypeSuggestion:
+    def suggest_specific_column_types(
+        self,
+        request: SpecificColumnTypeRequest = _DEFAULT_SPECIFIC_COLUMN_TYPE_REQUEST,
+    ) -> SpecificColumnTypeSuggestion:
         """No backend-owned specific column types."""
-        return SpecificColumnTypeSuggestion(table={})
+        reports = type_property_reports(request.requested, request.requested)
+        return SpecificColumnTypeSuggestion.from_table({}, request, reports)
 
 
 __all__ = ["SQLServerSpecificColumnTypeSuggestionMixin"]

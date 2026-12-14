@@ -10,14 +10,28 @@ reads the other. The answer table itself stays in
 
 Every call returns a fresh table: the values are the classes in that table,
 and a caller mutating the answer cannot corrupt what the next lookup reads.
+Every framework-committed key is answered with a class, so no entry of this
+table is a refusal.
 """
 
 from rhosocial.activerecord.backend.suggestion.definitions import (
+    ColumnTypeEntry,
+    ColumnTypeRequest,
     ColumnTypeSuggestion,
+)
+from rhosocial.activerecord.backend.suggestion.definitions.type_suggestion import (
+    type_property_reports,
 )
 
 from .specific_column_type_suggestion import SQLServerSpecificColumnTypeSuggestionMixin
 
+__all__ = ["SQLServerColumnTypeSuggestionMixin"]
+
+
+
+#: One immutable default: the request is frozen, so sharing it as a parameter
+#: default is safe and the signature stays free of a call.
+_DEFAULT_COLUMN_TYPE_REQUEST = ColumnTypeRequest()
 
 class SQLServerColumnTypeSuggestionMixin(SQLServerSpecificColumnTypeSuggestionMixin):
     """SQL Server's full, framework-committed column-type table.
@@ -36,7 +50,9 @@ class SQLServerColumnTypeSuggestionMixin(SQLServerSpecificColumnTypeSuggestionMi
     which this class inherits so the old composed mixin keeps both methods.
     """
 
-    def suggest_column_types(self) -> ColumnTypeSuggestion:
+    def suggest_column_types(
+        self, request: ColumnTypeRequest = _DEFAULT_COLUMN_TYPE_REQUEST
+    ) -> ColumnTypeSuggestion:
         """The column class each common Python type means on SQL Server.
 
         A fresh copy per call, so a caller mutating the answer cannot corrupt
@@ -49,7 +65,9 @@ class SQLServerColumnTypeSuggestionMixin(SQLServerSpecificColumnTypeSuggestionMi
         """
         from ..mixins.column_type import SQLSERVER_COLUMN_TYPES
 
-        return ColumnTypeSuggestion(table=dict(SQLSERVER_COLUMN_TYPES))
-
-
-__all__ = ["SQLServerColumnTypeSuggestionMixin"]
+        entries = {
+            python_type: ColumnTypeEntry.valued(column_class)
+            for python_type, column_class in SQLSERVER_COLUMN_TYPES.items()
+        }
+        reports = type_property_reports(request.requested, request.requested)
+        return ColumnTypeSuggestion.from_table(entries, request, reports)
