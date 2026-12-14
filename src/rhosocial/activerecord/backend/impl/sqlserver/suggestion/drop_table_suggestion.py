@@ -36,7 +36,7 @@ class SQLServerDropTableSuggestionMixin:
     external one gets an explicit drop after the table.
     """
 
-    def suggest_drop_table(self, request) -> DropTableSuggestion:
+    def suggest_drop_table(self, request: DropTableRequest) -> DropTableSuggestion:
         # The partition table-drop adapter reuses this method with a
         # PartitionTableDropRequest, which carries no DROP TABLE options.
         table = request.table
@@ -80,9 +80,7 @@ class SQLServerDropTableSuggestionMixin:
         )
         transactional = self.supports_transactional_ddl()
         dispositions = (
-            sequence_dispositions(self, owned_sequences, external_sequences)
-            if supported
-            else ()
+            sequence_dispositions(self, owned_sequences, external_sequences) if supported else ()
         )
         steps = ()
         if supported and has_plan_facts(request):
@@ -106,9 +104,7 @@ class SQLServerDropTableSuggestionMixin:
         )
         return DropTableSuggestion(
             status=(
-                SuggestionAnswerStatus.SATISFIED
-                if supported
-                else SuggestionAnswerStatus.REFUSED
+                SuggestionAnswerStatus.SATISFIED if supported else SuggestionAnswerStatus.REFUSED
             ),
             state=SuggestionValueState.VALUED if supported else SuggestionValueState.ABSENT,
             alternatives=(

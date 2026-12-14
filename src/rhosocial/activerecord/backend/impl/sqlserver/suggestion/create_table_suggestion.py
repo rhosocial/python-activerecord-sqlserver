@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from ....expression.objects import Table
 from ....suggestion import (
+    CreateTableRequest,
     CreateTableSuggestion,
     PartitionProperty,
     SuggestionAnswerStatus,
@@ -36,7 +37,7 @@ class SQLServerCreateTableSuggestionMixin:
     a requested ``SEQUENCE`` can need an object before the table.
     """
 
-    def suggest_create_table(self, request) -> CreateTableSuggestion:
+    def suggest_create_table(self, request: CreateTableRequest) -> CreateTableSuggestion:
         table = request.table
         supported = isinstance(table, Table) and self.supports_create_table()
         partition_names = {str(item) for item in PartitionProperty}
