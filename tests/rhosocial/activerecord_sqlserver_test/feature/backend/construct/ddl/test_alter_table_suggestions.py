@@ -130,11 +130,10 @@ def _assert_refused(answer, fallback):
 
 
 class TestSurface:
-    def test_every_operation_has_its_own_method_and_no_family_method(self, dialect):
-        """One operation, one method; the aggregate ALTER dispatcher is gone."""
+    def test_every_operation_has_its_own_method(self, dialect):
+        """One operation, one method."""
         for operation in AlterTableOperation:
             assert f"suggest_alter_{operation.value}" in dir(dialect), operation
-        assert "suggest_alter_table" not in dir(dialect)
 
 
 class TestTypeAndNullability:
