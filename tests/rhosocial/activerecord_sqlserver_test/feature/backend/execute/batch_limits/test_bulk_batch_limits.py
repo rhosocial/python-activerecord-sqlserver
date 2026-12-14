@@ -15,11 +15,14 @@ documented.
 from typing import Optional
 
 import pytest
-
-from rhosocial.activerecord.backend.impl.sqlserver.backend import SQLServerBackend
-from rhosocial.activerecord.backend.suggestion import BatchLimitsSuggestion
+from rhosocial.activerecord.backend.suggestion import (
+    BatchLimitsSuggestion,
+    BatchOperationKind,
+)
 from rhosocial.activerecord.field import IntegerPKMixin
 from rhosocial.activerecord.model import ActiveRecord
+
+from rhosocial.activerecord.backend.impl.sqlserver.backend import SQLServerBackend
 
 TABLE = "bulk_batch_limit_rows"
 
@@ -65,20 +68,27 @@ def batch_model(sqlserver_backend_single, batch_table):
 
 
 def _stub_limits(monkeypatch, model, max_parameters):
-    """Cap the batch on the dialect class, as a backend cap would."""
+    """Cap the batch on the dialect class, as a backend cap would.
+
+    The stub keeps the typed request the framework asks with, so each test can
+    assert which operation and parameter width the batch was sized for.
+    """
     dialect = model.backend().dialect
-    monkeypatch.setattr(
-        type(dialect),
-        "suggest_batch_limits",
-        lambda self: BatchLimitsSuggestion(max_parameters=max_parameters),
-    )
+    requests = []
+
+    def suggest(self, request=None):
+        requests.append(request)
+        return BatchLimitsSuggestion(max_parameters=max_parameters)
+
+    monkeypatch.setattr(type(dialect), "suggest_batch_limits", suggest)
+    return requests
 
 
 class TestBulkCreateChunking:
     def test_rows_are_chunked_at_the_parameter_limit(self, batch_model, monkeypatch):
         # Three columns per row (the generated id is not sent), a cap of six:
         # two rows per statement.
-        _stub_limits(monkeypatch, batch_model, 6)
+        requests = _stub_limits(monkeypatch, batch_model, 6)
 
         backend = batch_model.backend()
         calls = []
@@ -94,6 +104,8 @@ class TestBulkCreateChunking:
         batch_model.bulk_create(records)
 
         assert calls == [2, 2, 1]
+        assert [request.operation for request in requests] == [BatchOperationKind.INSERT]
+        assert [request.parameters_per_row for request in requests] == [3]
         assert [record.name for record in records] == [f"row-{i}" for i in range(5)]
         assert all(record.id is not None for record in records)
 
@@ -127,7 +139,7 @@ class TestDeclaredCeiling:
 class TestBulkDeleteChunking:
     def test_chunks_keep_one_snapshot_per_record(self, batch_model, monkeypatch):
         # One key parameter per row, a cap of two: two rows per statement.
-        _stub_limits(monkeypatch, batch_model, 2)
+        requests = _stub_limits(monkeypatch, batch_model, 2)
 
         backend = batch_model.backend()
         calls = []
@@ -147,6 +159,8 @@ class TestBulkDeleteChunking:
 
         assert affected == 5
         assert len(calls) == 3
+        assert [request.operation for request in requests] == [BatchOperationKind.DELETE]
+        assert [request.parameters_per_row for request in requests] == [1]
         assert all(record.deleted_snapshot is not None for record in records)
         assert [record.deleted_snapshot.fields["name"] for record in records] == [
             f"row-{i}" for i in range(5)
