@@ -84,6 +84,16 @@ def _stub_limits(monkeypatch, model, max_parameters):
     return requests
 
 
+def _sizing_requests(requests):
+    """The batch-sizing requests, excluding execution's statement-scale checks.
+
+    Every executed statement also asks for statement-scale advice, carrying the
+    rendered SQL length. Batch sizing runs before anything is rendered, so its
+    request is the one without a SQL length.
+    """
+    return [request for request in requests if request is not None and request.sql_length is None]
+
+
 class TestBulkCreateChunking:
     def test_rows_are_chunked_at_the_parameter_limit(self, batch_model, monkeypatch):
         # Three columns per row (the generated id is not sent), a cap of six:
@@ -104,8 +114,10 @@ class TestBulkCreateChunking:
         batch_model.bulk_create(records)
 
         assert calls == [2, 2, 1]
-        assert [request.operation for request in requests] == [BatchOperationKind.INSERT]
-        assert [request.parameters_per_row for request in requests] == [3]
+        sizing = _sizing_requests(requests)
+        assert [(request.operation, request.parameters_per_row) for request in sizing] == [
+            (BatchOperationKind.INSERT, 3)
+        ]
         assert [record.name for record in records] == [f"row-{i}" for i in range(5)]
         assert all(record.id is not None for record in records)
 
@@ -159,8 +171,10 @@ class TestBulkDeleteChunking:
 
         assert affected == 5
         assert len(calls) == 3
-        assert [request.operation for request in requests] == [BatchOperationKind.DELETE]
-        assert [request.parameters_per_row for request in requests] == [1]
+        sizing = _sizing_requests(requests)
+        assert [(request.operation, request.parameters_per_row) for request in sizing] == [
+            (BatchOperationKind.DELETE, 1)
+        ]
         assert all(record.deleted_snapshot is not None for record in records)
         assert [record.deleted_snapshot.fields["name"] for record in records] == [
             f"row-{i}" for i in range(5)
