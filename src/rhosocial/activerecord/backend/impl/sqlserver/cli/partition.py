@@ -295,6 +295,62 @@ def _render_rows(rows: Iterable[Dict[str, Any]], fmt: str, out: TextIO) -> int:
     return shared.EXIT_ACTION
 
 
+#: SQL Server reports partition storage in 8 KiB pages (``used_page_count``).
+_PAGE_BYTES = 8192
+
+
+def _partition_records(rows: Iterable[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Turn ``range`` catalogue rows into the shared partition view's records.
+
+    The normaliser reads several catalogue spellings, so the structured
+    ``bound`` and the flat ``lower``/``upper``/``values`` fields are both
+    filled: a backend that reports one shape still renders.  ``size_bytes`` is
+    the page count converted, because SQL Server reports pages rather than
+    bytes.
+    """
+    records: List[Dict[str, Any]] = []
+    for row in rows:
+        pages = row.get("used_page_count")
+        lower = row.get("low_boundary")
+        upper = row.get("high_boundary")
+        records.append(
+            {
+                "partition_name": str(row.get("partition_number")),
+                "partition_method": "RANGE",
+                "bound": {"lower": lower, "upper": upper},
+                "lower": lower,
+                "upper": upper,
+                "values": [],
+                "row_count": row.get("row_count"),
+                "size_bytes": (
+                    int(pages) * _PAGE_BYTES if isinstance(pages, (int, float)) else None
+                ),
+            }
+        )
+    return records
+
+
+def _render_partition_rows(rows: Iterable[Dict[str, Any]], out: TextIO) -> int:
+    """Print a partition listing through the shared rich view.
+
+    Falls back to the aligned plain-text table when rich -- or a core without
+    the partition renderer -- is unavailable, so the listing is never lost.
+    """
+    rows = list(rows)
+    try:
+        from rhosocial.activerecord.backend.output_rich import RichOutputProvider
+        from rich.console import Console
+    except ImportError:
+        return _render_rows(rows, "table", out)
+    provider = RichOutputProvider(Console(file=out))
+    try:
+        display = provider.display_partitions
+    except AttributeError:
+        return _render_rows(rows, "table", out)
+    display(_partition_records(rows), title="Partitions")
+    return shared.EXIT_ACTION
+
+
 def _apply(
     backend: Any,
     args: argparse.Namespace,
@@ -387,7 +443,10 @@ def _range(args: argparse.Namespace, backend: Any, out: TextIO) -> int:
     statement = SQLServerPartitionRangeQueryStatement(
         backend.dialect, table_name=args.table, schema=args.schema
     )
-    return _render_rows(_query(backend, statement), args.format, out)
+    rows = _query(backend, statement)
+    if args.format == "json":
+        return _render_rows(rows, "json", out)
+    return _render_partition_rows(rows, out)
 
 
 def _boundary(args: argparse.Namespace, backend: Any, out: TextIO) -> int:

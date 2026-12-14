@@ -290,3 +290,49 @@ def test_async_is_refused():
     code, output = run_cli(["partition", "status", "--async"])
     assert code == shared.EXIT_USAGE
     assert "--async" in output
+
+
+def test_partition_records_normalise_catalogue_rows():
+    records = partition_mod._partition_records(
+        [
+            {
+                "partition_number": 2,
+                "low_boundary": "2026-01-01",
+                "high_boundary": "2026-02-01",
+                "row_count": 7,
+                "used_page_count": 3,
+            }
+        ]
+    )
+
+    assert records == [
+        {
+            "partition_name": "2",
+            "partition_method": "RANGE",
+            "bound": {"lower": "2026-01-01", "upper": "2026-02-01"},
+            "lower": "2026-01-01",
+            "upper": "2026-02-01",
+            "values": [],
+            "row_count": 7,
+            "size_bytes": 3 * 8192,
+        }
+    ]
+
+
+def test_range_listing_renders_the_shared_partition_view():
+    out = io.StringIO()
+    code = partition_mod._render_partition_rows(
+        [
+            {
+                "partition_number": 1,
+                "low_boundary": None,
+                "high_boundary": "2026-01-01",
+                "row_count": 2,
+                "used_page_count": 1,
+            }
+        ],
+        out,
+    )
+
+    assert code == shared.EXIT_ACTION
+    assert "1" in out.getvalue()
