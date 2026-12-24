@@ -252,6 +252,9 @@ SQLSERVER_INTROSPECTION_REFUSED = [
 # ever satisfies one by accident, the negative test fails and forces a conscious
 # decision (move to SQLSERVER_PROTOCOLS or revert).
 SQLSERVER_NOT_IMPLEMENTED = [
+    # SQL Server has no INSERT OR IGNORE/REPLACE spelling; the core node
+    # refuses the modifier instead of rendering a plain INSERT.
+    dialect_protocols.InsertOrClauseSupport,
     # --- Intentional non-support ---
     # SQL Server has no standalone COMMENT ON statement; comments use
     # sp_addextendedproperty (not modelled as a COMMENT ON expression).
