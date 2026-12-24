@@ -108,7 +108,7 @@ from rhosocial.activerecord.backend.suggestion.protocols import (
     PartitionTableDropSuggestionSupport,
     PartitionTruncateSuggestionSupport,
 )
-from rhosocial.activerecord.base.derivation import _TableDeriver
+from rhosocial.activerecord.base.derivation import TableDeriver
 
 #: One row per operation: request class, protocol, value class. Spelled out
 #: instead of resolved from a name so a renamed class fails at import time.
@@ -309,7 +309,7 @@ def test_protocol_presence_and_resolution_agree(dialect, operation):
     assert offered == (operation in _IMPLEMENTED), operation
 
     request = request_class(strategy=PartitionStrategy.RANGE)
-    resolution = _TableDeriver.partition_suggestion_outcome(dialect, request)
+    resolution = TableDeriver.partition_suggestion_outcome(dialect, request)
     assert resolution.implemented is offered, operation
     if offered:
         assert type(resolution.answer) is value_class
@@ -447,7 +447,7 @@ def test_split_and_merge_refuse_without_enterprise_features():
         PartitionSplitRequest(strategy=PartitionStrategy.RANGE, table=plan),
         PartitionMergeRequest(strategy=PartitionStrategy.RANGE, table=plan),
     ):
-        resolution = _TableDeriver.partition_suggestion_outcome(standard, request)
+        resolution = TableDeriver.partition_suggestion_outcome(standard, request)
         assert resolution.implemented is True
         assert resolution.answer.status is SuggestionAnswerStatus.REFUSED
     # add and drop are the split/merge chains, so the edition gate reaches them too.
@@ -458,6 +458,6 @@ def test_split_and_merge_refuse_without_enterprise_features():
         ),
     ):
         assert (
-            _TableDeriver.partition_suggestion_outcome(standard, request).answer.status
+            TableDeriver.partition_suggestion_outcome(standard, request).answer.status
             is SuggestionAnswerStatus.REFUSED
         )

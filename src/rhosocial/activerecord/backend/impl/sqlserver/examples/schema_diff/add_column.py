@@ -9,7 +9,7 @@ Supported versions: SQL Server 2012+
 
 
 def main():
-    from rhosocial.activerecord.base.derivation import _TableDeriver  # noqa: E402
+    from rhosocial.activerecord.base.derivation import TableDeriver  # noqa: E402
 
     import os
     from rhosocial.activerecord.backend.impl.sqlserver.backend import SQLServerBackend
@@ -46,10 +46,10 @@ def main():
     # Baseline table: ID, NAME
     expr = CreateTableStatement(
         dialect=dialect, table=users, columns=[
-            ColumnDefinition(dialect, "id", _TableDeriver.integer_auto_increment_parts(dialect, IntegerType())[0],
+            ColumnDefinition(dialect, "id", TableDeriver.integer_auto_increment_parts(dialect, IntegerType())[0],
                 constraints=[
                     ColumnConstraint(dialect, branch=ColumnPrimaryKeyConstraint(dialect)),
-                ], attributes=_TableDeriver.integer_auto_increment_parts(dialect, IntegerType())[1]),
+                ], attributes=TableDeriver.integer_auto_increment_parts(dialect, IntegerType())[1]),
             ColumnDefinition(dialect, "name", VarCharType(dialect, length=100)),
         ]
     )
