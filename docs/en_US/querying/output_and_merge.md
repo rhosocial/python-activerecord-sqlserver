@@ -119,3 +119,13 @@ style hints are available through `mixins/table_hint.py` and
 (`supports_explain_format_text()` / `supports_explain_format_xml()`) answering
 for the supported forms; the other format switches and the option switches
 (`verbose` / `costs` / `buffers` / `timing` / `settings` / `wal`) are `False`.
+
+An `EXPLAIN` answer is a `SQLServerExplainResult`, and that class is a
+`BaseExplainResult` subclass: `raw_rows`, `sql` and `duration` are the fields
+the shared contract declares, so `isinstance(result, BaseExplainResult)` holds
+and a consumer gated on the base type sees the answer. Beside them the result
+carries its parsed rows (`rows`, each a `SQLServerExplainRow`) and, when the
+server sends one, the plan XML in `xml_plan`. It classifies no index usage:
+SQL Server answers a plan as XML (or as `STATISTICS PROFILE` rows), and reading
+that shape for a coverage verdict is a step of its own, so the result is not an
+`ExplainIndexUsage` implementation.

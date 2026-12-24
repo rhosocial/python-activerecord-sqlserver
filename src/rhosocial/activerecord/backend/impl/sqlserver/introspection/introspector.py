@@ -591,11 +591,24 @@ class SQLServerIntrospectorMixin(SQLServerNodeBuilderMixin, IntrospectorMixin):
     ) -> List[IndexInfo]:
         """Fold the one-row-per-column answer into one record per index.
 
-        ``extra`` carries the three facts core's ``IndexInfo`` has no slot
-        for: the catalogue's own ``type_desc`` spelling, and the two flags
-        that decide whether the engine still treats the index as usable
-        (``is_disabled`` and ``is_hypothetical``). ``filter_definition``
-        lands on the declared ``filter_condition`` slot.
+        ``columns`` carries the key first and the INCLUDE columns after it.
+        Key entries keep the catalogue's ``key_ordinal`` in
+        ``ordinal_position`` and are ordered by it, so the key sequence is the
+        engine's own. INCLUDE entries -- ``is_included_column`` set, or
+        ``key_ordinal`` 0 on a row that does not carry the flag -- are marked
+        ``IndexColumnInfo.is_included`` and keep the ordinal the catalogue
+        gives them: an INCLUDE column is a leaf copy, not a key, so folding it
+        into the key sequence (or renumbering it into it) would invent an
+        ordering the engine does not have. ``is_descending_key`` is read from
+        the same row either way.
+
+        ``is_visible`` is false for an index the catalogue reports disabled or
+        hypothetical: those are the two states in which the optimizer will not
+        choose it. ``filter_definition`` lands on the declared
+        ``filter_condition`` slot, and ``extra`` keeps the three facts core's
+        ``IndexInfo`` has no slot of its own for -- the catalogue's
+        ``type_desc`` spelling, the raw ``is_disabled``/``is_hypothetical``
+        flags and ``has_filter`` -- which ``list_index_states`` reads.
         """
         type_map = {
             "CLUSTERED": IndexType.BTREE,
@@ -603,10 +616,14 @@ class SQLServerIntrospectorMixin(SQLServerNodeBuilderMixin, IntrospectorMixin):
             "HEAP": IndexType.BTREE,
         }
         index_map: Dict[str, IndexInfo] = {}
+        key_columns: Dict[str, List[IndexColumnInfo]] = {}
+        included_columns: Dict[str, List[IndexColumnInfo]] = {}
         for row in rows:
             idx_name = row.get("index_name", "")
             if idx_name not in index_map:
                 idx_type_str = (row.get("index_type") or "").upper()
+                disabled = self._as_flag(row.get("is_disabled")) is True
+                hypothetical = self._as_flag(row.get("is_hypothetical")) is True
                 index_map[idx_name] = IndexInfo(
                     name=idx_name,
                     table_name=table_name,
@@ -615,6 +632,7 @@ class SQLServerIntrospectorMixin(SQLServerNodeBuilderMixin, IntrospectorMixin):
                     is_primary=bool(row.get("is_primary_key")),
                     index_type=type_map.get(idx_type_str, IndexType.BTREE),
                     filter_condition=row.get("filter_definition"),
+                    is_visible=not (disabled or hypothetical),
                     columns=[],
                     extra={
                         "index_type": idx_type_str,
@@ -625,11 +643,28 @@ class SQLServerIntrospectorMixin(SQLServerNodeBuilderMixin, IntrospectorMixin):
                         "has_filter": self._as_flag(row.get("has_filter")),
                     },
                 )
-            index_map[idx_name].columns.append(IndexColumnInfo(
+                key_columns[idx_name] = []
+                included_columns[idx_name] = []
+            position = row.get("column_position")
+            ordinal_position = int(position) if position is not None else 0
+            is_included = self._as_flag(row.get("is_included_column"))
+            if is_included is None:
+                # A row without the flag -- an older catalogue projection or a
+                # test double -- still says "not a key column" with ordinal 0.
+                is_included = ordinal_position == 0
+            entry = IndexColumnInfo(
                 name=row.get("column_name", ""),
-                ordinal_position=int(row.get("column_position", 1)),
+                ordinal_position=ordinal_position,
                 is_descending=bool(row.get("is_descending_key")),
-            ))
+                is_included=is_included,
+            )
+            bucket = included_columns[idx_name] if is_included else key_columns[idx_name]
+            bucket.append(entry)
+        for idx_name, info in index_map.items():
+            info.columns.extend(
+                sorted(key_columns[idx_name], key=lambda column: column.ordinal_position)
+            )
+            info.columns.extend(included_columns[idx_name])
         return list(index_map.values())
 
     def parse_foreign_keys(

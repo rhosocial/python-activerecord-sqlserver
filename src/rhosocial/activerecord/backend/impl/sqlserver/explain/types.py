@@ -1,8 +1,12 @@
 # src/rhosocial/activerecord/backend/impl/sqlserver/explain/types.py
 """SQL Server EXPLAIN result type definitions."""
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any, Dict, List, Optional
+
+from pydantic import Field
+
+from rhosocial.activerecord.backend.explain.types import BaseExplainResult
 
 
 @dataclass
@@ -44,15 +48,22 @@ class SQLServerEstimateRow:
     avg_row_size: Optional[int] = None
 
 
-@dataclass
-class SQLServerExplainResult:
+class SQLServerExplainResult(BaseExplainResult):
     """Result of EXPLAIN query.
-    
+
     SQL Server provides execution plans in multiple formats:
     - Estimated plan: SET SHOWPLAN_XML ON
     - Actual plan: SET STATISTICS PROFILE ON
     - XML format: sys.dm_exec_query_plan
-    
+
+    This is a :class:`~rhosocial.activerecord.backend.explain.types.
+    BaseExplainResult` subclass, so the three fields the base declares --
+    ``raw_rows``, ``sql`` and ``duration`` -- are the contract every EXPLAIN
+    consumer sees, and the result carries this backend's parsed rows beside
+    them. Index-usage analysis is deliberately absent: SQL Server answers a
+    plan as XML, and classifying that shape is a step of its own, not
+    something a ``STATISTICS PROFILE`` row can settle.
+
     Attributes:
         raw_rows: Raw result rows from the EXPLAIN query
         sql: Original SQL query
@@ -62,15 +73,12 @@ class SQLServerExplainResult:
         estimated_cost: Total estimated cost
         missing_indexes: Suggested indexes for optimization
     """
-    
-    raw_rows: List[Dict[str, Any]]
-    sql: str
-    duration: float
-    rows: List[SQLServerExplainRow] = field(default_factory=list)
+
+    rows: List[SQLServerExplainRow] = Field(default_factory=list)
     xml_plan: Optional[str] = None
     estimated_cost: Optional[float] = None
     missing_indexes: Optional[List[Dict[str, Any]]] = None
-    
+
     def get_summary(self) -> Dict[str, Any]:
         """Get a summary of the execution plan.
         

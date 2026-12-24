@@ -589,12 +589,23 @@ class SQLServerIntrospectionMixin(SQLServerNodeBuilderMixin):
                 self._col("name", "c", alias="column_name"),
                 self._col("key_ordinal", "ic", alias="column_position"),
                 self._col("is_descending_key", "ic"),
+                # ``is_included_column`` separates an INCLUDE column -- stored
+                # in the index leaf, ``key_ordinal`` 0, not part of the key or
+                # its ordering -- from a real key column. Without it the two
+                # are indistinguishable and the parser folds the leaf copies
+                # into the key sequence.
+                self._col("is_included_column", "ic"),
+                # ``index_column_id`` is a tie-breaker, not a fact the parser
+                # reports: INCLUDE rows all carry ``key_ordinal`` 0, so it is
+                # what keeps their order the same from one read to the next.
+                self._col("index_column_id", "ic"),
                 # ``is_disabled`` and ``is_hypothetical`` are the two ways an
                 # index can be present in the catalogue but not answer a
                 # query; ``filter_definition`` is the predicate a filtered
-                # index applies. None of the three has a slot on core's
-                # ``IndexInfo``, so they ride the row and ``list_index_states``
-                # maps them onto ``IndexState.usable`` / ``predicate``.
+                # index applies. The two flags decide ``IndexInfo.is_visible``
+                # and, with ``filter_definition``, also ride ``extra`` so
+                # ``list_index_states`` can map them onto
+                # ``IndexState.usable`` / ``predicate``.
                 self._col("is_disabled", "i"),
                 self._col("is_hypothetical", "i"),
                 self._col("has_filter", "i"),
@@ -606,7 +617,11 @@ class SQLServerIntrospectionMixin(SQLServerNodeBuilderMixin):
                 self._eq(self._col("name", "t"), self._lit(table_name)),
                 IsNullPredicate(self._node_dialect, self._col("name", "i"), is_not=True),
             ),
-            order_by=[self._col("name", "i"), self._col("key_ordinal", "ic")],
+            order_by=[
+                self._col("name", "i"),
+                self._col("key_ordinal", "ic"),
+                self._col("index_column_id", "ic"),
+            ],
         )
 
     def format_foreign_key_query_statement(
