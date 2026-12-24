@@ -12,11 +12,15 @@ The capability probes for rename stay ``False`` (core's actions carry no table
 for the column form, so they cannot express ``sp_rename``); the statements here
 are the honest carrier. The default probe is separate and True because the
 action carries everything the clause needs.
+
+The rename statement validates itself where it is built -- its kind, its names
+and its column address -- so the formatter here only renders the fields it is
+given.
 """
 
 from typing import Tuple, TYPE_CHECKING
 
-from ..expression.statements.rename import RENAME_OBJECT_KINDS, SQLServerRenameObjectStatement
+from ..expression.statements.rename import SQLServerRenameObjectStatement
 from ..expression.operators.default_constraint import SQLServerAddDefaultConstraintAction
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -45,36 +49,24 @@ class SQLServerDDLExtrasMixin:
     ) -> Tuple[str, tuple]:
         """Render ``EXEC sp_rename N'old', N'new', N'kind'``.
 
-        Validation lives here: the kind must be one of the documented words,
-        both names must be non-empty, and a column rename's old address must be
-        dotted (``schema.table.column``) because ``sp_rename`` resolves the
-        column through the table. Arguments are DDL literals, so they are inlined
-        with their quotes doubled.
+        Every decision lives where the statement is built: the kind must be one
+        of the documented words, both names must be non-empty, and a column
+        rename's old name must be the three-part ``schema.table.column``
+        address ``sp_rename`` resolves the column through. This formatter
+        renders the fields it is handed. Arguments are DDL literals, so they are
+        inlined with their quotes doubled.
         """
         if not isinstance(expr, SQLServerRenameObjectStatement):
             raise TypeError(
                 "format_rename_object_statement requires a "
                 f"SQLServerRenameObjectStatement, got {type(expr).__name__}"
             )
-        kind = expr.kind.upper() if isinstance(expr.kind, str) else expr.kind
-        if kind not in RENAME_OBJECT_KINDS:
-            raise ValueError(
-                f"unknown sp_rename object kind {expr.kind!r}; expected one of "
-                f"{RENAME_OBJECT_KINDS}"
-            )
-        old = self._rename_literal(expr.old_name, "old_name")
-        new = self._rename_literal(expr.new_name, "new_name")
-        if kind == "COLUMN" and old.count(".") < 2:
-            raise ValueError(
-                "sp_rename renames a column through its table: pass the dotted "
-                "address 'schema.table.column' as old_name"
-            )
-        return f"EXEC sp_rename {old}, {new}, {self._rename_literal(kind, 'kind')}", ()
+        old = self._rename_literal(expr.old_name)
+        new = self._rename_literal(expr.new_name)
+        return f"EXEC sp_rename {old}, {new}, {self._rename_literal(expr.kind)}", ()
 
-    def _rename_literal(self, value: object, field: str) -> str:
+    def _rename_literal(self, value: str) -> str:
         """Quote one ``sp_rename`` argument as an ``N'...'`` literal."""
-        if not isinstance(value, str) or not value.strip():
-            raise ValueError(f"sp_rename {field} must be a non-empty string")
         return "N'" + value.replace("'", "''") + "'"
 
     def format_add_default_constraint_action(

@@ -13,21 +13,23 @@ one renderer:
   build the node and call the same formatter. A node handed here directly and
   a node built from its parts therefore render through exactly one method.
 
-Still-missing capabilities (temporal DDL, indexed views, SELECT INTO)
-raise ``UnsupportedFeatureError`` with a clear message instead of
-silently returning a stub.
+Still-missing capabilities (temporal DDL, indexed views) raise
+``UnsupportedFeatureError`` with a clear message instead of silently returning
+a stub.
 """
 
 from typing import TYPE_CHECKING, Any, List, Optional, Tuple
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.expression.objects import Index, Table, View
+from rhosocial.activerecord.backend.expression.sources.query_sources import (
+    SetOperation,
+    ValuesExpression,
+)
 
 from ..suggestion.string_concatenation_suggestion import (
     SQLServerStringConcatenationSuggestionMixin,
 )
-
-from .dql import SQLServerDQLMixin
 
 if TYPE_CHECKING:
     from ..expression.operators.dml import SQLServerSelectIntoExpression
@@ -427,46 +429,106 @@ class SQLServerProtocolSupportMixin(SQLServerStringConcatenationSuggestionMixin)
         SQL Syntax:
             SELECT ... INTO [new_table] FROM ... WHERE ...
 
-        The target table is taken from ``expr.select_into_table``.
-        The INTO clause is inserted between the select list and the FROM
-        clause of the fully rendered query.
+        The target table is taken from ``expr.select_into_table``. T-SQL puts
+        the INTO clause between the select list and the FROM clause, so the
+        statement is composed from its own parts rather than patched after
+        rendering: the projection is rendered with the INTO clause attached to
+        it, then the clauses that follow the projection are rendered. The
+        boundary between the two is what the node's clauses *are*, never a
+        position searched for in the text.
         """
-        into_table = expr.select_into_table
-        if not into_table:
-            raise ValueError(
-                "select_into_table is required for SELECT INTO"
-            )
+        if self.strict_validation:
+            expr.validate(strict=True)
+        if not expr.select_into_table:
+            raise ValueError("select_into_table is required for SELECT INTO")
 
-        # Render the underlying SELECT through core's DQL formatter, skipping
-        # the SQL Server override that dispatched here: ``expr.to_sql()``
-        # would re-enter this formatter and recurse forever.
-        full_sql, params = super(SQLServerDQLMixin, self).format_query_statement(expr)
-        select_head = self._format_select_head(expr)
-        if full_sql.startswith(select_head):
-            tail = full_sql[len(select_head):]
-        else:
-            from_index = full_sql.find(" FROM ")
-            if from_index == -1:
-                raise UnsupportedFeatureError(
-                    self.name,
-                    "SELECT INTO without FROM clause",
-                    "SELECT INTO requires a FROM source.",
-                )
-            select_head = full_sql[:from_index]
-            tail = full_sql[from_index:]
+        head_sql, head_params = self.format_select_into_head(expr)
+        tail_sql, tail_params = self.format_query_tail(expr)
+        return f"{head_sql}{tail_sql}", tuple(head_params + tail_params)
 
-        into_sql = f"INTO {self.qualified_object_name(Table, into_table)}"
-        return f"{select_head} {into_sql}{tail}", tuple(params)
+    def format_select_into_head(self, expr: "SQLServerSelectIntoExpression") -> Tuple[str, tuple]:
+        """Render the SELECT projection with the INTO clause after it.
 
-    def _format_select_head(self, expr: Any) -> str:
-        """Render the SELECT head (modifier + select list) of a query.
-
-        Mirrors the core ``DQLMixin.format_query_statement`` head so the
-        rendered statement can be split at the same boundary.
+        The projection is rendered item by item, so the INTO clause lands
+        exactly where T-SQL wants it -- right after the last select item --
+        without the rendered text being taken apart again.
         """
-        select_parts = [item.to_sql()[0] for item in expr.select]
-        modifier = f" {expr.select_modifier.value}" if expr.select_modifier else ""
-        return f"SELECT{modifier} " + ", ".join(select_parts)
+        select_parts: List[str] = []
+        params: List[Any] = []
+        for item in expr.select:
+            item_sql, item_params = item.to_sql()
+            select_parts.append(item_sql)
+            params.extend(item_params)
+        modifier = f" {expr.select_modifier.keyword}" if expr.select_modifier else ""
+        target = self.qualified_object_name(Table, expr.select_into_table)
+        return f"SELECT{modifier} {', '.join(select_parts)} INTO {target}", params
+
+    def format_query_tail(self, expr: "SQLServerSelectIntoExpression") -> Tuple[str, tuple]:
+        """Render the clauses a query carries after its projection.
+
+        The generic query formatter writes projection and tail in one pass,
+        which leaves no place for the INTO clause; this renders the tail
+        alone so the two halves can be put together in T-SQL's order. Each
+        clause object renders itself, so a clause the dialect spells its own
+        way (OFFSET/FETCH here) keeps that spelling.
+
+        Bind parameters follow the clauses' order in the statement, so the
+        placeholders in the text and the values in the tuple line up.
+        """
+        tail_parts: List[str] = []
+        params: List[Any] = []
+
+        from_sql, from_params = self.format_from_clause_source(expr.from_)
+        if from_sql:
+            tail_parts.append(from_sql)
+            params.extend(from_params)
+        for clause in (
+            expr.where,
+            expr.group_by_having,
+            expr.qualify,
+            expr.order_by,
+            expr.limit_offset,
+            expr.for_update,
+        ):
+            if clause is None:
+                continue
+            clause_sql, clause_params = clause.to_sql()
+            if clause_sql:
+                tail_parts.append(f" {clause_sql}")
+                params.extend(clause_params)
+        return "".join(tail_parts), params
+
+    def format_from_clause_source(self, source: Any) -> Tuple[str, tuple]:
+        """Render the FROM clause from a query's source value.
+
+        The source is a name, one source expression, or a list of them; a
+        VALUES list and a set operation need parentheses to stand as a
+        source. What arrives here decides which of those it is.
+        """
+        if not source:
+            return "", []
+        if isinstance(source, str):
+            return f" FROM {self.format_identifier(source)}", []
+        if isinstance(source, list):
+            parts: List[str] = []
+            params: List[Any] = []
+            for item in source:
+                item_sql, item_params = self.format_from_source(item)
+                parts.append(item_sql)
+                params.extend(item_params)
+            return f" FROM {', '.join(parts)}", params
+        source_sql, source_params = self.format_from_source(source)
+        return f" FROM {source_sql}", source_params
+
+    def format_from_source(self, source: Any) -> Tuple[str, tuple]:
+        """Render one FROM source, parenthesising the ones that need it."""
+        if isinstance(source, str):
+            return self.format_identifier(source), []
+        source_sql, source_params = source.to_sql()
+        needs_parens = isinstance(source, (SetOperation, ValuesExpression)) and source.alias is None
+        if needs_parens:
+            source_sql = f"({source_sql})"
+        return source_sql, source_params
 
     def render_openjson_expression(
         self,
