@@ -102,9 +102,17 @@ from .statements.ddl.graph import (
 )
 from .operators.alter_column import SQLServerAlterColumn
 from .operators.default_constraint import SQLServerAddDefaultConstraintAction
+from .objects.index import SQLServerIndexDefinition
 from .query_parts.partition import (
+    SQLServerPartitionByRangeClause,
     SQLServerPartitionFunctionExpression,
     SQLServerPartitionSchemeExpression,
+    SQLServerPartitionFunctionSplitExpression,
+    SQLServerPartitionFunctionMergeExpression,
+    SQLServerPartitionSchemeNextUsedExpression,
+    SQLServerSwitchPartitionExpression,
+    SQLServerDropPartitionFunctionExpression,
+    SQLServerDropPartitionSchemeExpression,
 )
 
 __all__ = [
@@ -169,6 +177,16 @@ __all__ = [
     "SQLServerEdgeConstraint",
     "SQLServerAlterColumn",
     "SQLServerAddDefaultConstraintAction",
+    "SQLServerIndexDefinition",
+    "SQLServerPartitionByRangeClause",
     "SQLServerPartitionFunctionExpression",
     "SQLServerPartitionSchemeExpression",
+    "SQLServerPartitionFunctionSplitExpression",
+    "SQLServerPartitionFunctionMergeExpression",
+    "SQLServerPartitionSchemeNextUsedExpression",
+    "SQLServerSwitchPartitionExpression",
+    "SQLServerDropPartitionFunctionExpression",
+    "SQLServerDropPartitionSchemeExpression",
 ]
+
+
