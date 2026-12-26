@@ -10,6 +10,7 @@ if TYPE_CHECKING:
         CreateSchemaStatement,
         DropSchemaStatement,
     )
+    from ..expression.statements.schema import SQLServerAlterSchemaTransferStatement
 
 
 class SQLServerSchemaMixin:
@@ -120,4 +121,28 @@ class SQLServerSchemaMixin:
                 )
             parts.append("IF EXISTS")
         parts.append(expr.schema.to_sql()[0])
+        return " ".join(parts), ()
+
+    def format_alter_schema_transfer_statement(
+        self, expr: "SQLServerAlterSchemaTransferStatement"
+    ) -> Tuple[str, tuple]:
+        """Format `ALTER SCHEMA ... TRANSFER ...` for SQL Server.
+
+        SQL syntax:
+            ALTER SCHEMA target_schema TRANSFER [ <entity_type> :: ] securable_name
+        """
+        expr.validate()
+
+        target_schema = self.format_identifier(expr.target_schema)
+        object_name = self.format_identifier(expr.object_name)
+        if expr.object_schema:
+            securable = f"{self.format_identifier(expr.object_schema)}.{object_name}"
+        else:
+            securable = object_name
+
+        parts = ["ALTER SCHEMA", target_schema, "TRANSFER"]
+        if expr.object_type:
+            entity_type = " ".join(expr.object_type.upper().split())
+            parts.append(f"{entity_type}::")
+        parts.append(securable)
         return " ".join(parts), ()

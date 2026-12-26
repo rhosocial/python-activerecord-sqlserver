@@ -1167,6 +1167,12 @@ class SQLServerDialect(
             parts.append(where_sql)
             all_params.extend(where_params)
 
+        with_options = getattr(expr, "with_options", None)
+        if with_options is not None:
+            items = with_options.to_with_items()
+            if items:
+                parts.append(f"WITH ({', '.join(items)})")
+
         return " ".join(parts), tuple(all_params)
 
     # --- SQL Server-specific format overrides ---

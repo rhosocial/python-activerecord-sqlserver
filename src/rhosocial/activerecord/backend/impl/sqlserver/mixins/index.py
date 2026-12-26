@@ -38,11 +38,16 @@ class SQLServerIndexMixin:
         return True
 
     def format_alter_index_statement(self, expr: "SQLServerAlterIndexStatement") -> Tuple[str, tuple]:
-        """Format ``ALTER INDEX ... REBUILD|REORGANIZE|DISABLE`` for SQL Server.
+        """Format ``ALTER INDEX ...`` for SQL Server.
 
-        SQL syntax:
+        SQL syntax (subset implemented as typed options):
             ALTER INDEX { index_name | ALL } ON <object>
-                { REBUILD | DISABLE | REORGANIZE [ PARTITION = number ] }
+                { REBUILD [ PARTITION = n ] [ WITH ( <rebuild_option> [ ,...n ] ) ]
+                | REORGANIZE [ PARTITION = n ] [ WITH ( <reorganize_option> [ ,...n ] ) ]
+                | DISABLE
+                | RESUME [ WITH ( <resumable_option> [ ,...n ] ) ]
+                | PAUSE
+                | ABORT }
 
         The ``ALL`` target is emitted as the keyword, not as a quoted identifier.
         """
@@ -62,4 +67,17 @@ class SQLServerIndexMixin:
         parts = ["ALTER INDEX", index_sql, "ON", table_sql, action]
         if expr.partition is not None:
             parts.append(f"PARTITION = {expr.partition}")
+
+        options = None
+        if action == "REBUILD":
+            options = expr.rebuild_options
+        elif action == "REORGANIZE":
+            options = expr.reorganize_options
+        elif action == "RESUME":
+            options = expr.resume_options
+
+        if options is not None:
+            items = options.to_with_items()
+            if items:
+                parts.append(f"WITH ({', '.join(items)})")
         return " ".join(parts), ()

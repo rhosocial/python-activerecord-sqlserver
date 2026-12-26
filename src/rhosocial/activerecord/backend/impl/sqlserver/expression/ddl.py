@@ -65,11 +65,18 @@ from rhosocial.activerecord.backend.expression.statements.ddl_type import (
 )
 
 from .statements.create_table import SQLServerCreateTableStatement
+from .statements.create_index import (
+    SQLServerCreateIndexOptions,
+    SQLServerCreateIndexStatement,
+)
 from .statements.table_options import SQLServerCreateTableOptions
 from .statements.rename import SQLServerRenameObjectStatement
 from .statements.columnstore import SQLServerColumnstoreIndexStatement
 from .statements.alter_index import (
     ALTER_INDEX_ACTIONS,
+    SQLServerAlterIndexRebuildOptions,
+    SQLServerAlterIndexReorganizeOptions,
+    SQLServerAlterIndexResumeOptions,
     SQLServerAlterIndexStatement,
 )
 from .statements.fulltext import (
@@ -77,6 +84,10 @@ from .statements.fulltext import (
     SQLServerDropFullTextCatalogStatement,
     SQLServerCreateFullTextIndexStatement,
     SQLServerDropFullTextIndexStatement,
+)
+from .statements.schema import (
+    ALTER_SCHEMA_TRANSFER_ENTITY_TYPES,
+    SQLServerAlterSchemaTransferStatement,
 )
 from .functions.spatial import SQLServerCreateSpatialIndexStatement
 from .statements.extended_property import SQLServerExtendedPropertyWriteStatement
@@ -141,12 +152,19 @@ __all__ = [
     "ColumnAlterOperation",
     "CreateIndexStatement",
     "DropIndexStatement",
+    "SQLServerCreateIndexOptions",
+    "SQLServerCreateIndexStatement",
     "ALTER_INDEX_ACTIONS",
+    "SQLServerAlterIndexRebuildOptions",
+    "SQLServerAlterIndexReorganizeOptions",
+    "SQLServerAlterIndexResumeOptions",
     "SQLServerAlterIndexStatement",
     "CreateViewStatement",
     "DropViewStatement",
     "CreateSchemaStatement",
     "DropSchemaStatement",
+    "ALTER_SCHEMA_TRANSFER_ENTITY_TYPES",
+    "SQLServerAlterSchemaTransferStatement",
     "CreateSequenceStatement",
     "DropSequenceStatement",
     "AlterSequenceStatement",
