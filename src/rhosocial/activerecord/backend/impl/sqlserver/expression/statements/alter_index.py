@@ -1,4 +1,4 @@
-﻿# src/rhosocial/activerecord/backend/impl/sqlserver/expression/statements/alter_index.py
+# src/rhosocial/activerecord/backend/impl/sqlserver/expression/statements/alter_index.py
 """SQL Server ALTER INDEX maintenance statement.
 
 SQL Server maintains indexes with ``ALTER INDEX`` rather than bespoke

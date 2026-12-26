@@ -1,4 +1,4 @@
-﻿# src/rhosocial/activerecord/backend/impl/sqlserver/expression/ddl.py
+# src/rhosocial/activerecord/backend/impl/sqlserver/expression/ddl.py
 """SQL Server migration-facing DDL surface.
 
 Re-exports base DDL statements/actions and SQL Server-specific DDL statements.

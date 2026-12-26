@@ -1,4 +1,4 @@
-﻿# src/rhosocial/activerecord/backend/impl/sqlserver/expression/statements/schema.py
+# src/rhosocial/activerecord/backend/impl/sqlserver/expression/statements/schema.py
 """SQL Server schema DDL statements."""
 
 from typing import Optional, TYPE_CHECKING

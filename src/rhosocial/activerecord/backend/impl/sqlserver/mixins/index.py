@@ -1,4 +1,4 @@
-﻿# src/rhosocial/activerecord/backend/impl/sqlserver/mixins/index.py
+# src/rhosocial/activerecord/backend/impl/sqlserver/mixins/index.py
 """SQL Server index capability declarations and ALTER INDEX formatting."""
 
 from typing import Tuple, TYPE_CHECKING

@@ -1,4 +1,4 @@
-﻿# src/rhosocial/activerecord/backend/impl/sqlserver/expression/statements/create_index.py
+# src/rhosocial/activerecord/backend/impl/sqlserver/expression/statements/create_index.py
 """SQL Server CREATE INDEX statement with typed WITH options."""
 
 from dataclasses import dataclass
