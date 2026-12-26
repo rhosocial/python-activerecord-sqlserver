@@ -1,4 +1,13 @@
-# src/rhosocial/activerecord/backend/impl/sqlserver/mixins/index.py
+﻿# src/rhosocial/activerecord/backend/impl/sqlserver/mixins/index.py
+"""SQL Server index capability declarations and ALTER INDEX formatting."""
+
+from typing import Tuple, TYPE_CHECKING
+
+from rhosocial.activerecord.backend.expression.objects import Index, Table
+
+if TYPE_CHECKING:
+    from ..expression.statements.alter_index import SQLServerAlterIndexStatement
+
 from .version_constants import SQL_SERVER_2016
 
 
@@ -27,3 +36,30 @@ class SQLServerIndexMixin:
     def supports_fulltext_index(self) -> bool:
         """SQL Server supports FULLTEXT indexes."""
         return True
+
+    def format_alter_index_statement(self, expr: "SQLServerAlterIndexStatement") -> Tuple[str, tuple]:
+        """Format ``ALTER INDEX ... REBUILD|REORGANIZE|DISABLE`` for SQL Server.
+
+        SQL syntax:
+            ALTER INDEX { index_name | ALL } ON <object>
+                { REBUILD | DISABLE | REORGANIZE [ PARTITION = number ] }
+
+        The ``ALL`` target is emitted as the keyword, not as a quoted identifier.
+        """
+        expr.validate()
+
+        action = expr.action.upper()
+        if isinstance(expr.index_name, str) and expr.index_name.strip().upper() == "ALL":
+            index_sql = "ALL"
+        else:
+            index_sql = self.qualified_object_name(Index, expr.index_name)
+
+        if expr.schema:
+            table_sql = self.qualified_object_name(Table, expr.table_name, schema_name=expr.schema)
+        else:
+            table_sql = self.qualified_object_name_from_dotted(Table, expr.table_name)
+
+        parts = ["ALTER INDEX", index_sql, "ON", table_sql, action]
+        if expr.partition is not None:
+            parts.append(f"PARTITION = {expr.partition}")
+        return " ".join(parts), ()

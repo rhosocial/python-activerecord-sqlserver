@@ -68,12 +68,17 @@ from .statements.create_table import SQLServerCreateTableStatement
 from .statements.table_options import SQLServerCreateTableOptions
 from .statements.rename import SQLServerRenameObjectStatement
 from .statements.columnstore import SQLServerColumnstoreIndexStatement
+from .statements.alter_index import (
+    ALTER_INDEX_ACTIONS,
+    SQLServerAlterIndexStatement,
+)
 from .statements.fulltext import (
     SQLServerCreateFullTextCatalogStatement,
     SQLServerDropFullTextCatalogStatement,
     SQLServerCreateFullTextIndexStatement,
     SQLServerDropFullTextIndexStatement,
 )
+from .functions.spatial import SQLServerCreateSpatialIndexStatement
 from .statements.extended_property import SQLServerExtendedPropertyWriteStatement
 from .statements.constraint_state import (
     SQLServerCheckConstraintStatement,
@@ -113,6 +118,7 @@ from .query_parts.partition import (
     SQLServerSwitchPartitionExpression,
     SQLServerDropPartitionFunctionExpression,
     SQLServerDropPartitionSchemeExpression,
+    SQLServerPartitionRangeDirection,
 )
 
 __all__ = [
@@ -135,6 +141,8 @@ __all__ = [
     "ColumnAlterOperation",
     "CreateIndexStatement",
     "DropIndexStatement",
+    "ALTER_INDEX_ACTIONS",
+    "SQLServerAlterIndexStatement",
     "CreateViewStatement",
     "DropViewStatement",
     "CreateSchemaStatement",
@@ -159,6 +167,7 @@ __all__ = [
     "SQLServerDropFullTextCatalogStatement",
     "SQLServerCreateFullTextIndexStatement",
     "SQLServerDropFullTextIndexStatement",
+    "SQLServerCreateSpatialIndexStatement",
     "SQLServerExtendedPropertyWriteStatement",
     "SQLServerCheckConstraintStatement",
     "SQLServerNocheckConstraintStatement",
@@ -187,6 +196,7 @@ __all__ = [
     "SQLServerSwitchPartitionExpression",
     "SQLServerDropPartitionFunctionExpression",
     "SQLServerDropPartitionSchemeExpression",
+    "SQLServerPartitionRangeDirection",
 ]
 
 

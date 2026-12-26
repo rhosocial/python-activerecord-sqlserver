@@ -16,7 +16,9 @@ _EXPORTS = {
     'List': 'rhosocial.activerecord.backend.impl.sqlserver.expression.statements.create_table',
     'Optional': 'rhosocial.activerecord.backend.impl.sqlserver.expression.statements.constraint_state',
     'RENAME_OBJECT_KINDS': 'rhosocial.activerecord.backend.impl.sqlserver.expression.statements.rename',
+    'ALTER_INDEX_ACTIONS': 'rhosocial.activerecord.backend.impl.sqlserver.expression.statements.alter_index',
     'SQLServerAliasTypeDefinition': 'rhosocial.activerecord.backend.impl.sqlserver.expression.statements.ddl.type',
+    'SQLServerAlterIndexStatement': 'rhosocial.activerecord.backend.impl.sqlserver.expression.statements.alter_index',
     'SQLServerCheckConstraintStatement': 'rhosocial.activerecord.backend.impl.sqlserver.expression.statements.constraint_state',
     'SQLServerClrTypeDefinition': 'rhosocial.activerecord.backend.impl.sqlserver.expression.statements.ddl.type',
     'SQLServerColumnstoreIndexStatement': 'rhosocial.activerecord.backend.impl.sqlserver.expression.statements.columnstore',
@@ -46,6 +48,7 @@ _EXPORTS = {
 }
 
 __all__ = [
+    'ALTER_INDEX_ACTIONS',
     'Any',
     'BaseExpression',
     'ColumnDefinition',
@@ -56,6 +59,7 @@ __all__ = [
     'List',
     'Optional',
     'RENAME_OBJECT_KINDS',
+    'SQLServerAlterIndexStatement',
     'SQLServerCheckConstraintStatement',
     'SQLServerColumnstoreIndexStatement',
     'SQLServerCreateFullTextCatalogStatement',

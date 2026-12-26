@@ -66,7 +66,9 @@ from .sources import (
     SQLServerShortestPathExpression,
 )
 from .statements import (
+    ALTER_INDEX_ACTIONS,
     SQLServerAliasTypeDefinition,
+    SQLServerAlterIndexStatement,
     SQLServerCheckConstraintStatement,
     SQLServerClrTypeDefinition,
     SQLServerColumnstoreIndexStatement,
@@ -133,6 +135,8 @@ __all__ = [
     "SQLServerAlterColumn",
     "SQLServerIndexDefinition",
     "SQLServerCreateTableStatement",
+    "ALTER_INDEX_ACTIONS",
+    "SQLServerAlterIndexStatement",
     "SQLServerColumnstoreIndexStatement",
     "SQLServerCheckConstraintStatement",
     "SQLServerNocheckConstraintStatement",
