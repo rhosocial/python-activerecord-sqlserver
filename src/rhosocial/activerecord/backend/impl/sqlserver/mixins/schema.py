@@ -141,8 +141,8 @@ class SQLServerSchemaMixin:
             securable = object_name
 
         parts = ["ALTER SCHEMA", target_schema, "TRANSFER"]
-        if expr.object_type:
-            entity_type = " ".join(expr.object_type.upper().split())
+        entity_type = expr.canonical_object_type
+        if entity_type is not None:
             parts.append(f"{entity_type}::")
         parts.append(securable)
         return " ".join(parts), ()

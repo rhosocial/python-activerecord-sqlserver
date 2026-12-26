@@ -72,21 +72,20 @@ class SQLServerCreateIndexOptions:
                 raise ValueError(
                     f"data_compression must be one of {sorted(_DATA_COMPRESSION_VALUES)}, got {self.data_compression!r}"
                 )
-        for name in (
-            "pad_index",
-            "sort_in_tempdb",
-            "ignore_dup_key",
-            "statistics_norecompute",
-            "statistics_incremental",
-            "drop_existing",
-            "online",
-            "resumable",
-            "allow_row_locks",
-            "allow_page_locks",
-            "optimize_for_sequential_key",
-            "xml_compression",
+        for name, value in (
+            ("pad_index", self.pad_index),
+            ("sort_in_tempdb", self.sort_in_tempdb),
+            ("ignore_dup_key", self.ignore_dup_key),
+            ("statistics_norecompute", self.statistics_norecompute),
+            ("statistics_incremental", self.statistics_incremental),
+            ("drop_existing", self.drop_existing),
+            ("online", self.online),
+            ("resumable", self.resumable),
+            ("allow_row_locks", self.allow_row_locks),
+            ("allow_page_locks", self.allow_page_locks),
+            ("optimize_for_sequential_key", self.optimize_for_sequential_key),
+            ("xml_compression", self.xml_compression),
         ):
-            value = getattr(self, name)
             if value is not None and not isinstance(value, bool):
                 raise TypeError(f"{name} must be a bool")
 

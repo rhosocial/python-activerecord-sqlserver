@@ -1167,7 +1167,9 @@ class SQLServerDialect(
             parts.append(where_sql)
             all_params.extend(where_params)
 
-        with_options = getattr(expr, "with_options", None)
+        from .expression.statements.create_index import SQLServerCreateIndexStatement
+
+        with_options = expr.with_options if isinstance(expr, SQLServerCreateIndexStatement) else None
         if with_options is not None:
             items = with_options.to_with_items()
             if items:

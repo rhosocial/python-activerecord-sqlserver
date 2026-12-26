@@ -49,6 +49,19 @@ class SQLServerAlterSchemaTransferStatement(BaseExpression):
         self.object_schema = object_schema
         self.object_type = object_type
 
+    @property
+    def canonical_object_type(self) -> Optional[str]:
+        if self.object_type is None:
+            return None
+        if not isinstance(self.object_type, str):
+            raise TypeError("object_type must be a string")
+        candidate = self.object_type.strip().upper()
+        if candidate not in ALTER_SCHEMA_TRANSFER_ENTITY_TYPES:
+            raise ValueError(
+                f"object_type must be one of {ALTER_SCHEMA_TRANSFER_ENTITY_TYPES}, got {self.object_type!r}"
+            )
+        return candidate
+
     def validate(self, strict: bool = True) -> None:
         if not strict:
             return
@@ -62,11 +75,7 @@ class SQLServerAlterSchemaTransferStatement(BaseExpression):
         if self.object_type is not None:
             if not isinstance(self.object_type, str) or not self.object_type.strip():
                 raise ValueError("object_type must be a non-empty string when provided")
-            normalized = " ".join(self.object_type.upper().split())
-            if normalized not in ALTER_SCHEMA_TRANSFER_ENTITY_TYPES:
-                raise ValueError(
-                    f"object_type must be one of {ALTER_SCHEMA_TRANSFER_ENTITY_TYPES}, got {self.object_type!r}"
-                )
+            self.canonical_object_type
 
     @property
     def format_method(self) -> str:

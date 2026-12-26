@@ -90,18 +90,17 @@ class SQLServerAlterIndexRebuildOptions:
                 raise ValueError(
                     f"data_compression must be one of {sorted(_DATA_COMPRESSION_VALUES)}, got {self.data_compression!r}"
                 )
-        for name in (
-            "online",
-            "sort_in_tempdb",
-            "pad_index",
-            "allow_row_locks",
-            "allow_page_locks",
-            "ignore_dup_key",
-            "statistics_norecompute",
-            "resumable",
-            "xml_compression",
+        for name, value in (
+            ("online", self.online),
+            ("sort_in_tempdb", self.sort_in_tempdb),
+            ("pad_index", self.pad_index),
+            ("allow_row_locks", self.allow_row_locks),
+            ("allow_page_locks", self.allow_page_locks),
+            ("ignore_dup_key", self.ignore_dup_key),
+            ("statistics_norecompute", self.statistics_norecompute),
+            ("resumable", self.resumable),
+            ("xml_compression", self.xml_compression),
         ):
-            value = getattr(self, name)
             if value is not None and not isinstance(value, bool):
                 raise TypeError(f"{name} must be a bool")
 
@@ -145,8 +144,10 @@ class SQLServerAlterIndexReorganizeOptions:
     compress_all_row_groups: Optional[bool] = None
 
     def validate(self) -> None:
-        for name in ("lob_compaction", "compress_all_row_groups"):
-            value = getattr(self, name)
+        for name, value in (
+            ("lob_compaction", self.lob_compaction),
+            ("compress_all_row_groups", self.compress_all_row_groups),
+        ):
             if value is not None and not isinstance(value, bool):
                 raise TypeError(f"{name} must be a bool")
 
