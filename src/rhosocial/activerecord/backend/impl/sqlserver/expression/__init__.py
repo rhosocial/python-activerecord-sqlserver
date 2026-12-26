@@ -159,3 +159,6 @@ __all__ = [
     "SQLServerContainsPredicate",
     "SQLServerFreetextPredicate",
 ]
+
+from . import ddl  # migration-facing DDL surface
+
