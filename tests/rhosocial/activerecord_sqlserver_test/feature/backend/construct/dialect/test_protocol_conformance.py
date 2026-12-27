@@ -165,6 +165,8 @@ SQLSERVER_PROTOCOLS = [
     dialect_protocols.ReturningDeleteSupport,
     suggestion_protocols.FunctionSuggestionSupport,
     dialect_protocols.SetOperationSupport,
+    dialect_protocols.NamedArgumentSupport,
+    dialect_protocols.OperatorPredicateSupport,
     dialect_protocols.TemporalTableSupport,
     dialect_protocols.TransactionControlSupport,
     # SQL Server holds DDL inside a transaction; SQLServerTransactionalDDLMixin
