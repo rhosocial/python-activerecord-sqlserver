@@ -338,20 +338,15 @@ class TestDialectTruncate:
 
 
 class TestDialectLateral:
-    """LATERAL (CROSS/OUTER APPLY) formatting tests."""
+    """LATERAL renders as an APPLY join: the join clause spells the APPLY."""
 
     @pytest.fixture
     def dialect(self):
         return SQLServerDialect(SQL_SERVER_2022)
 
     @staticmethod
-    def _lateral(dialect, join_type):
-        """A LateralExpression over a one-row query, as core builds it.
-
-        The formatter takes the node, not the pieces it is made of: that is
-        what ``LateralExpression.to_sql()`` passes, and the previous signature
-        made every LateralExpression on SQL Server raise TypeError.
-        """
+    def _lateral(dialect):
+        """A lateral source over a one-row query, aliased by the node itself."""
         from rhosocial.activerecord.backend.expression.value_types.parameter import Parameter
         from rhosocial.activerecord.backend.expression.sources.subquery import Subquery
         from rhosocial.activerecord.backend.expression.objects import Table
@@ -365,28 +360,83 @@ class TestDialectLateral:
         query = QueryStatement(
             dialect, select=[Parameter(dialect, 1)], from_=Table(dialect, "items")
         )
-        return LateralExpression(
-            dialect, Subquery(dialect, query), join_type=join_type, alias="i"
+        return LateralExpression(dialect, Subquery(dialect, query), alias="i")
+
+    @staticmethod
+    def _join(dialect, right, join_type):
+        from rhosocial.activerecord.backend.expression.objects import Table
+        from rhosocial.activerecord.backend.expression.query_parts import JoinClause
+        from rhosocial.activerecord.backend.expression.sources import NamedRelationRef
+
+        return JoinClause(
+            dialect,
+            left_table=NamedRelationRef(dialect, Table(dialect, "orders")),
+            right_table=right,
+            join_type=join_type,
         )
 
-    def test_cross_apply(self, dialect):
-        sql, params = dialect.format_lateral_expression(
-            self._lateral(dialect, "INNER")
-        )
-        assert "CROSS APPLY" in sql
-        assert "AS [i]" in sql
+    def test_inner_and_cross_map_to_cross_apply(self, dialect):
+        from rhosocial.activerecord.backend.expression.query_parts import JoinType
 
-    def test_outer_apply(self, dialect):
-        sql, params = dialect.format_lateral_expression(
-            self._lateral(dialect, "LEFT JOIN")
-        )
-        assert "OUTER APPLY" in sql
-        assert "AS [i]" in sql
+        for join_type in (JoinType.CROSS, JoinType.INNER, JoinType.JOIN):
+            sql, params = self._join(dialect, self._lateral(dialect), join_type).to_sql()
+            assert "CROSS APPLY" in sql
+            assert "AS [i]" in sql
+            assert "LATERAL" not in sql
+            assert params == (1,)
 
-    def test_renders_through_to_sql(self, dialect):
-        """The node renders, which is the assertion the old signature broke."""
-        sql, _ = self._lateral(dialect, "INNER").to_sql()
-        assert "CROSS APPLY" in sql
+    def test_left_maps_to_outer_apply(self, dialect):
+        from rhosocial.activerecord.backend.expression.query_parts import JoinType
+
+        for join_type in (JoinType.LEFT, JoinType.LEFT_OUTER):
+            sql, params = self._join(dialect, self._lateral(dialect), join_type).to_sql()
+            assert "OUTER APPLY" in sql
+            assert "AS [i]" in sql
+            assert params == (1,)
+
+    def test_right_full_straight_have_no_apply_form(self, dialect):
+        from rhosocial.activerecord.backend.expression.query_parts import JoinType
+
+        for join_type in (
+            JoinType.RIGHT, JoinType.RIGHT_OUTER,
+            JoinType.FULL, JoinType.FULL_OUTER, JoinType.STRAIGHT,
+        ):
+            with pytest.raises(ValueError, match="APPLY"):
+                self._join(dialect, self._lateral(dialect), join_type).to_sql()
+
+    def test_natural_and_condition_are_refused(self, dialect):
+        from rhosocial.activerecord.backend.expression import Column, ComparisonPredicate
+        from rhosocial.activerecord.backend.expression.objects import Table
+        from rhosocial.activerecord.backend.expression.query_parts import JoinClause
+        from rhosocial.activerecord.backend.expression.sources import NamedRelationRef
+
+        lateral = self._lateral(dialect)
+        condition = ComparisonPredicate(
+            dialect, "eq", Column(dialect, "id", table="orders"), Column(dialect, "order_id")
+        )
+        with pytest.raises(ValueError, match="NATURAL"):
+            JoinClause(
+                dialect,
+                left_table=NamedRelationRef(dialect, Table(dialect, "orders")),
+                right_table=lateral,
+                join_type="cross",
+                natural=True,
+            ).to_sql()
+        with pytest.raises(ValueError, match="ON/USING"):
+            JoinClause(
+                dialect,
+                left_table=NamedRelationRef(dialect, Table(dialect, "orders")),
+                right_table=lateral,
+                join_type="inner",
+                condition=condition,
+            ).to_sql()
+
+    def test_lateral_source_alone_is_refused(self, dialect):
+        """A lateral is only legal as the right operand of an APPLY join."""
+        from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
+
+        with pytest.raises(UnsupportedFeatureError, match="APPLY"):
+            self._lateral(dialect).to_sql()
 
 
 class TestDialectSetOperation:

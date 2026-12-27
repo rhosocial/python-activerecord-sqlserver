@@ -429,33 +429,46 @@ class TestRenderingSnapshots:
         assert d.render_top_n_clause(5, percentage=True) == ("TOP 5 PERCENT", ())
 
     def test_lateral_renders_as_apply(self):
-        from rhosocial.activerecord.backend.expression.value_types.parameter import Parameter
-        from rhosocial.activerecord.backend.expression.sources.subquery import Subquery
+        from rhosocial.activerecord.backend.expression import Column, QueryStatement, Subquery
+        from rhosocial.activerecord.backend.expression.query_parts import JoinClause, JoinType
+        from rhosocial.activerecord.backend.expression.sources import NamedRelationRef
         from rhosocial.activerecord.backend.expression.objects import Table
         from rhosocial.activerecord.backend.expression.sources.query_sources import (
             LateralExpression,
         )
-        from rhosocial.activerecord.backend.expression.statements.dql import (
-            QueryStatement,
-        )
 
         d = SQLServerDialect((16, 0, 0))
 
-        def lateral(join_type):
-            # The formatter takes the LateralExpression node, which is what
-            # to_sql() passes; it no longer takes the node's pieces.
-            query = QueryStatement(
-                d, select=[Parameter(d, 1)], from_=Table(d, "items")
-            )
-            return LateralExpression(
-                d, Subquery(d, query), join_type=join_type, alias="x"
-            )
+        # A lateral source is a plain row source; the join clause spells the
+        # APPLY, mapped from the join type member.
+        lateral = LateralExpression(
+            d,
+            Subquery(
+                d,
+                QueryStatement(
+                    d,
+                    select=[Column(d, "item_id")],
+                    from_=Table(d, "items"),
+                ),
+            ),
+            alias="x",
+        )
 
-        cross = d.format_lateral_expression(lateral("INNER"))
-        outer = d.format_lateral_expression(lateral("LEFT"))
-        assert cross[0].startswith("CROSS APPLY (")
+        cross = JoinClause(
+            d,
+            left_table=NamedRelationRef(d, Table(d, "orders")),
+            right_table=lateral,
+            join_type=JoinType.INNER,
+        ).to_sql()
+        outer = JoinClause(
+            d,
+            left_table=NamedRelationRef(d, Table(d, "orders")),
+            right_table=lateral,
+            join_type=JoinType.LEFT,
+        ).to_sql()
+        assert cross[0].startswith("[orders] CROSS APPLY (")
         assert cross[0].endswith(") AS [x]")
-        assert outer[0].startswith("OUTER APPLY (")
+        assert outer[0].startswith("[orders] OUTER APPLY (")
         assert outer[0].endswith(") AS [x]")
 
 
