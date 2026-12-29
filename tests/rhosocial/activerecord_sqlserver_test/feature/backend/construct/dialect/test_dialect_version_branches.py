@@ -481,10 +481,15 @@ class TestGroupingAndUpsertBasics:
         with pytest.raises(UnsupportedFeatureError):
             d.format_grouping_clause(GroupingClause(d, "PIVOT", []))
 
-    def test_upsert_targets_merge_syntax(self):
+    def test_upsert_is_merge_not_a_conflict_clause(self):
         for version in VERSIONS.values():
             d = SQLServerDialect(version)
-            assert d.get_upsert_syntax_type() == "MERGE"
+            assert d.supports_upsert() is True
+            assert d.supports_on_conflict_clause() is False
+            assert d.supports_on_conflict_target() is False
+            assert d.supports_on_conflict_do_nothing() is False
+            assert d.supports_on_conflict_do_update() is False
+            assert d.supports_on_conflict_update_where() is False
 
     def test_sequence_ddl_snapshots(self):
         from rhosocial.activerecord.backend.expression.objects import Sequence

@@ -19,6 +19,21 @@ class SQLServerUpsertMixin:
             raise UnsupportedFeatureError(self.name, "UPSERT")  # type: ignore[attr-defined]
         return True
 
-    def get_upsert_syntax_type(self) -> str:
-        """Return 'MERGE' for SQL Server."""
-        return "MERGE"
+    def supports_on_conflict_clause(self) -> bool:
+        """False: SQL Server has no ON CONFLICT clause; upsert is MERGE."""
+        return False
+
+    def supports_on_conflict_target(self) -> bool:
+        return False
+
+    def supports_on_conflict_do_nothing(self) -> bool:
+        return False
+
+    def supports_on_conflict_do_update(self) -> bool:
+        return False
+
+    def supports_on_conflict_update_where(self) -> bool:
+        return False
+
+    def supports_multiple_on_conflict_clauses(self) -> bool:
+        return False
