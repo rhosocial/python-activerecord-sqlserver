@@ -58,6 +58,7 @@ from .partition_table_drop_suggestion import SQLServerPartitionTableDropSuggesti
 from .dml_returning_suggestion import SQLServerDMLReturningSuggestionMixin
 from .batch_limits_suggestion import SQLServerBatchLimitsSuggestionMixin
 from .index_type_suggestion import SQLServerIndexTypeSuggestionMixin
+from .upsert_suggestion import SQLServerUpsertSuggestionMixin
 
 __all__ = [
     "SQLServerPartitionSuggestionBase",
@@ -99,4 +100,5 @@ __all__ = [
     "SQLServerDMLReturningSuggestionMixin",
     "SQLServerBatchLimitsSuggestionMixin",
     "SQLServerIndexTypeSuggestionMixin",
+    "SQLServerUpsertSuggestionMixin",
 ]

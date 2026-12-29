@@ -121,6 +121,7 @@ from .suggestion.partition_scheme_change_suggestion import (
 from .suggestion.dml_returning_suggestion import SQLServerDMLReturningSuggestionMixin
 from .suggestion.batch_limits_suggestion import SQLServerBatchLimitsSuggestionMixin
 from .suggestion.index_type_suggestion import SQLServerIndexTypeSuggestionMixin
+from .suggestion.upsert_suggestion import SQLServerUpsertSuggestionMixin
 from .mixins.introspection import SQLServerIntrospectionMixin
 from .mixins.sequence import SQLServerSequenceMixin
 from .mixins.pivot import SQLServerPivotMixin
@@ -289,6 +290,11 @@ class SQLServerDialect(
     # The index access-method catalogue. No core mixin answers this question, so
     # it sits with the other pure suggestion answers.
     SQLServerIndexTypeSuggestionMixin,
+    # What an INSERT does when the row already exists. SQL Server has no
+    # conflict clause -- the intent is a separate MERGE statement -- so this
+    # answer refuses every table request and sits with the other refusals,
+    # ahead of every core mixin.
+    SQLServerUpsertSuggestionMixin,
     # The bases below come in bundles: a backend mixin, then the core bundle
     # it stands in for. The backend's answer has to come first -- a mixin
     # placed after the class it overrides never wins -- so a new mixin goes
