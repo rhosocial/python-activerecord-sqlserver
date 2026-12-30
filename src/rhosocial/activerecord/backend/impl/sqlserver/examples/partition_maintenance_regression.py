@@ -32,7 +32,11 @@ from enum import Enum
 from typing import Any, Callable, Iterable, List, Optional, Sequence, Tuple
 
 from rhosocial.activerecord.backend.expression.objects import Table
-from rhosocial.activerecord.backend.expression.statements import IndexDefinition
+from rhosocial.activerecord.backend.expression.statements import (
+    IndexDefinition,
+    TableConstraint,
+    TableForeignKeyConstraint,
+)
 from rhosocial.activerecord.backend.expression.types import IntegerType
 from rhosocial.activerecord.backend.suggestion import (
     ColumnShape,
@@ -406,7 +410,15 @@ def _run_table_lifecycle(backend, dialect, apply: bool) -> None:
                     kind=ConstraintKind.FOREIGN_KEY,
                     name="fk_ar_partition_regression_user",
                     columns=("user_id",),
-                    references="users(id)",
+                    declaration=TableConstraint(
+                        dialect,
+                        branch=TableForeignKeyConstraint(
+                            dialect,
+                            columns=["user_id"],
+                            references=(Table(dialect, "users"), ["id"]),
+                        ),
+                        name="fk_ar_partition_regression_user",
+                    ),
                 ),
             ),
             comments=CommentShape(table=True, columns=("payload",)),

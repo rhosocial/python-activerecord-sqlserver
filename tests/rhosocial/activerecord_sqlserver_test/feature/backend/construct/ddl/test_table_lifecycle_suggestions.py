@@ -7,6 +7,10 @@ table (no child tables) and joins DDL in the surrounding transaction.
 """
 
 from rhosocial.activerecord.backend.expression.objects import Table
+from rhosocial.activerecord.backend.expression.statements import (
+    TableConstraint,
+    TableForeignKeyConstraint,
+)
 from rhosocial.activerecord.backend.expression.types import IntegerType
 from rhosocial.activerecord.backend.impl.sqlserver.dialect import SQLServerDialect
 from rhosocial.activerecord.backend.suggestion import (
@@ -88,7 +92,15 @@ class TestCreatePlan:
                         kind=ConstraintKind.FOREIGN_KEY,
                         name="fk_orders_user",
                         columns=("user_id",),
-                        references="users(id)",
+                        declaration=TableConstraint(
+                            dialect,
+                            branch=TableForeignKeyConstraint(
+                                dialect,
+                                columns=["user_id"],
+                                references=(Table(dialect, "users"), ["id"]),
+                            ),
+                            name="fk_orders_user",
+                        ),
                     ),
                 ),
             )
