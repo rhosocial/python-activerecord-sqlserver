@@ -1,7 +1,10 @@
 # src/rhosocial/activerecord/backend/impl/sqlserver/protocols/type.py
 """SQL Server user-defined TYPE protocol."""
 
-from typing import Any, Protocol, Tuple, runtime_checkable
+from typing import TYPE_CHECKING, Protocol, Tuple, runtime_checkable
+
+if TYPE_CHECKING:  # pragma: no cover
+    from ..expression.statements.ddl.type import SQLServerRenameTypeStatement
 
 from rhosocial.activerecord.backend.dialect.protocols import (
     CreateTypeSupport,
@@ -26,7 +29,7 @@ class SQLServerUserDefinedTypeSupport(CreateTypeSupport, DropTypeSupport, Protoc
     def supports_drop_type_restrict(self) -> bool: ...
     def supports_rename_type(self) -> bool: ...
     def supports_memory_optimized_table_types(self) -> bool: ...
-    def format_rename_type_statement(self, expr: Any) -> Tuple[str, tuple]: ...
+    def format_rename_type_statement(self, expr: "SQLServerRenameTypeStatement") -> Tuple[str, tuple]: ...
 
 
 __all__ = ["SQLServerUserDefinedTypeSupport"]

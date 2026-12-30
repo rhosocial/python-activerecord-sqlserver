@@ -194,6 +194,7 @@ if TYPE_CHECKING:
     from .expression.query_parts.option_hint import SQLServerOptionHintClause
     from rhosocial.activerecord.backend.expression.functions import (
         ArrayOperation,
+        ExistsPredicate,
         OrderedSetAggregation,
     )
     from rhosocial.activerecord.backend.expression.statements import MatchClause
@@ -624,7 +625,7 @@ class SQLServerDialect(
 
         return SQLServerSchemaDiffer()
 
-    def format_exists_predicate(self, expr: Any) -> Tuple[str, tuple]:
+    def format_exists_predicate(self, expr: "ExistsPredicate") -> Tuple[str, tuple]:
         """Render a scalar ``EXISTS`` as T-SQL ``CASE WHEN ... THEN 1 ELSE 0 END``.
 
         Core's ``exists()`` uses ``ExistsPredicate`` as an aliased scalar select
