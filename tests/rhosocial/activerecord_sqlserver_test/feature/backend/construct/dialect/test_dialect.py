@@ -70,7 +70,9 @@ class TestDialect:
 
     def test_format_limit_offset_none(self, dialect: SQLServerDialect):
         """Test when both limit and offset are None."""
-        sql, params = dialect.render_limit_offset()
+        from rhosocial.activerecord.backend.expression.query_parts import LimitOffsetClause
+
+        sql, params = dialect.format_limit_offset_clause(LimitOffsetClause(dialect))
         assert sql == ""
         assert params == ()
 

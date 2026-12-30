@@ -274,7 +274,7 @@ def _cell(value: Any) -> str:
     return str(value)
 
 
-def _render_rows(rows: Iterable[Dict[str, Any]], fmt: str, out: TextIO) -> int:
+def _format_rows(rows: Iterable[Dict[str, Any]], fmt: str, out: TextIO) -> int:
     """Print catalogue rows as JSON or as an aligned plain-text table."""
     rows = list(rows)
     if fmt == "json":
@@ -330,7 +330,7 @@ def _partition_records(rows: Iterable[Dict[str, Any]]) -> List[Dict[str, Any]]:
     return records
 
 
-def _render_partition_rows(rows: Iterable[Dict[str, Any]], out: TextIO) -> int:
+def _format_partition_rows(rows: Iterable[Dict[str, Any]], out: TextIO) -> int:
     """Print a partition listing through the shared rich view.
 
     Falls back to the aligned plain-text table when rich -- or a core without
@@ -341,12 +341,12 @@ def _render_partition_rows(rows: Iterable[Dict[str, Any]], out: TextIO) -> int:
         from rhosocial.activerecord.backend.output_rich import RichOutputProvider
         from rich.console import Console
     except ImportError:
-        return _render_rows(rows, "table", out)
+        return _format_rows(rows, "table", out)
     provider = RichOutputProvider(Console(file=out))
     try:
         display = provider.display_partitions
     except AttributeError:
-        return _render_rows(rows, "table", out)
+        return _format_rows(rows, "table", out)
     display(_partition_records(rows), title="Partitions")
     return shared.EXIT_ACTION
 
@@ -396,7 +396,7 @@ def _function_drop(args: argparse.Namespace, backend: Any, out: TextIO) -> int:
 
 def _function_list(args: argparse.Namespace, backend: Any, out: TextIO) -> int:
     statement = SQLServerPartitionFunctionQueryStatement(backend.dialect, function_name=args.name)
-    return _render_rows(_query(backend, statement), args.format, out)
+    return _format_rows(_query(backend, statement), args.format, out)
 
 
 def _scheme_create(args: argparse.Namespace, backend: Any, out: TextIO) -> int:
@@ -419,7 +419,7 @@ def _scheme_list(args: argparse.Namespace, backend: Any, out: TextIO) -> int:
     statement = SQLServerPartitionSchemeQueryStatement(
         backend.dialect, scheme_name=args.name, function_name=args.function
     )
-    return _render_rows(_query(backend, statement), args.format, out)
+    return _format_rows(_query(backend, statement), args.format, out)
 
 
 def _next_used(args: argparse.Namespace, backend: Any, out: TextIO) -> int:
@@ -436,7 +436,7 @@ def _table_list(args: argparse.Namespace, backend: Any, out: TextIO) -> int:
         schema=args.schema,
         scheme_name=args.scheme,
     )
-    return _render_rows(_query(backend, statement), args.format, out)
+    return _format_rows(_query(backend, statement), args.format, out)
 
 
 def _range(args: argparse.Namespace, backend: Any, out: TextIO) -> int:
@@ -445,8 +445,8 @@ def _range(args: argparse.Namespace, backend: Any, out: TextIO) -> int:
     )
     rows = _query(backend, statement)
     if args.format == "json":
-        return _render_rows(rows, "json", out)
-    return _render_partition_rows(rows, out)
+        return _format_rows(rows, "json", out)
+    return _format_partition_rows(rows, out)
 
 
 def _boundary(args: argparse.Namespace, backend: Any, out: TextIO) -> int:

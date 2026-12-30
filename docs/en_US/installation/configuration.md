@@ -44,7 +44,7 @@ config can be logged safely.
 
 ## Connection string fields
 
-`build_connection_string()` produces a semicolon-delimited ODBC string. The
+`create_connection_string()` produces a semicolon-delimited ODBC string. The
 fields map as follows:
 
 | Field | Default | ODBC key / effect |

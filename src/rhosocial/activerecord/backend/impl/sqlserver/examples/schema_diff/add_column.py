@@ -60,11 +60,11 @@ def main():
         SyncSchemaSnapshotBuilder, SchemaDiffer,
     )
 
-    builder = SyncSchemaSnapshotBuilder(
+    creator = SyncSchemaSnapshotBuilder(
         introspector=backend.introspector,
         dialect=dialect,
     )
-    snap_before = builder.build()
+    snap_before = creator.build()
 
     # Add a column
     alter = AlterTableStatement(
@@ -74,7 +74,7 @@ def main():
     sql, params = alter.to_sql()
     backend.execute(sql, params)
 
-    snap_after = builder.build()
+    snap_after = creator.build()
 
     from rhosocial.activerecord.backend.impl.sqlserver.schema import SQLServerSchemaDiffer
     differ = SQLServerSchemaDiffer()

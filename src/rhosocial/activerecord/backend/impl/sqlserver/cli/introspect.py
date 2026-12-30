@@ -954,7 +954,7 @@ def _serialize_for_output(obj: Any) -> Any:
     return str(obj)
 
 
-def _render(provider, sections: List[Tuple[str, Any]]) -> None:
+def _format_sections(provider, sections: List[Tuple[str, Any]]) -> None:
     """Render each section through the configured output provider."""
     for title, value in sections:
         data = _serialize_for_output(value)
@@ -985,7 +985,7 @@ def _handle_introspect_sync(args, backend: SQLServerBackend, provider):
                     file=sys.stderr,
                 )
             sections.extend(_value_sections(method, kwargs, value))
-        _render(provider, sections)
+        _format_sections(provider, sections)
 
     except ConnectionError as e:
         provider.display_connection_error(e)
@@ -1020,7 +1020,7 @@ async def _handle_introspect_async(args, backend, provider):
                     file=sys.stderr,
                 )
             sections.extend(_value_sections(method, kwargs, value))
-        _render(provider, sections)
+        _format_sections(provider, sections)
 
     except ConnectionError as e:
         provider.display_connection_error(e)

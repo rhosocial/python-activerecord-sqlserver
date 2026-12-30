@@ -1,5 +1,5 @@
 # src/rhosocial/activerecord/backend/impl/sqlserver/mixins/dql.py
-from typing import Optional, Tuple, TYPE_CHECKING
+from typing import Tuple, TYPE_CHECKING
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from .version_constants import SQL_SERVER_2012
@@ -28,37 +28,6 @@ class SQLServerDQLMixin:
     def supports_nulls_first_last(self) -> bool:
         """SQL Server does not support explicit NULLS FIRST/LAST ordering."""
         return False
-
-    def render_limit_offset(
-        self,
-        limit: Optional[int] = None,
-        offset: Optional[int] = None
-    ) -> Tuple[str, tuple]:
-        """
-        Format LIMIT/OFFSET as OFFSET FETCH for SQL Server 2012+.
-
-        SQL Server 2012+ uses OFFSET FETCH syntax for pagination.
-        Note: ORDER BY is required when using OFFSET FETCH.
-        """
-        if limit is None and offset is None:
-            return "", ()
-
-        if self.version < SQL_SERVER_2012:
-            raise UnsupportedFeatureError(
-                self.name,
-                "OFFSET FETCH pagination",
-                "SQL Server 2012+ required for OFFSET FETCH. Use ROW_NUMBER() for older versions."
-            )
-
-        sql_parts = []
-
-        offset_val = offset or 0
-        sql_parts.append(f"OFFSET {offset_val} ROWS")
-
-        if limit is not None:
-            sql_parts.append(f"FETCH NEXT {limit} ROWS ONLY")
-
-        return " ".join(sql_parts), ()
 
     def format_limit_offset_clause(self, expr: "LimitOffsetClause") -> Tuple[str, tuple]:
         """Format LIMIT/OFFSET clause for SQL Server using OFFSET FETCH syntax."""

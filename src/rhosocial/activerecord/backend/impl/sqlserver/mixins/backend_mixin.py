@@ -490,7 +490,7 @@ class SQLServerBackendMixin(
         self._execute_control_sql(f"SET NOCOUNT {state}")
 
     def set_identity_insert(self, table: str, on: bool = True) -> None:
-        sql, _params = self.dialect.render_set_identity_insert(table, on)
+        sql, _params = self.dialect.format_set_identity_insert(table, on)
         self._execute_control_sql(sql)
 
     def get_scope_identity(self) -> Optional[int]:
@@ -633,7 +633,7 @@ class SQLServerBackendMixin(
             unique.setdefault(key, adapter)
         return [unique[key] for key in sorted(unique)]
 
-    def _build_query_result(self, cursor, data, duration: float):
+    def _create_query_result(self, cursor, data, duration: float):
         from rhosocial.activerecord.backend.result import QueryResult
 
         if data is not None:

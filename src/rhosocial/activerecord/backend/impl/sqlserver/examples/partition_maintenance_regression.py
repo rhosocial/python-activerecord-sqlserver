@@ -276,7 +276,7 @@ def _run(backend, dialect, steps: Iterable[Step], apply: bool) -> Summary:
     return summary
 
 
-def _render_statement(statement: Any) -> str:
+def _preview_statement(statement: Any) -> str:
     """Render one planned statement, or say who materialises it."""
     if statement is None:
         return "<statement built by the derivation layer>"
@@ -300,7 +300,7 @@ def _print_table_plan(label: str, answer: Any) -> None:
     for position, step in enumerate(answer.steps, start=1):
         target = f" target={step.target}" if step.target else ""
         print(f"    step {position}: {step.role.value}{target}")
-        print(f"      {_render_statement(step.statement)}")
+        print(f"      {_preview_statement(step.statement)}")
     for report in answer.property_reports:
         mark = "honoured" if report.honoured else "refused"
         reason = f" -- {report.reason}" if report.reason else ""
@@ -336,7 +336,7 @@ def _print_generated_key(answer: Any, prelude_note: str) -> None:
     prelude = [step for step in answer.steps if step.role.value == "generated_key_object"]
     print(
         "      prelude step: "
-        + (_render_statement(prelude[0].statement) if prelude else prelude_note)
+        + (_preview_statement(prelude[0].statement) if prelude else prelude_note)
     )
 
 

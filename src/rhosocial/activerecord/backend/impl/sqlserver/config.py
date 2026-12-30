@@ -54,7 +54,7 @@ class SQLServerConnectionConfig(ConnectionConfig):
         )
         
         # Get connection string
-        conn_str = config.build_connection_string()
+        conn_str = config.create_connection_string()
     """
     
     host: str = "localhost"
@@ -100,10 +100,10 @@ class SQLServerConnectionConfig(ConnectionConfig):
             self.encrypt = self.encrypt_connection
             self.encrypt_connection = None
 
-    def build_connection_string(self) -> str:
-        """Build ODBC connection string from configuration.
+    def create_connection_string(self) -> str:
+        """Create the ODBC connection string from the configuration.
         
-        Constructs an ODBC connection string suitable for use with pyodbc.
+        Assembles an ODBC connection string suitable for use with pyodbc.
         
         Returns:
             ODBC connection string
@@ -114,7 +114,7 @@ class SQLServerConnectionConfig(ConnectionConfig):
             ...     database="mydb",
             ...     trusted_connection=True
             ... )
-            >>> config.build_connection_string()
+            >>> config.create_connection_string()
             "DRIVER={ODBC Driver 17 for SQL Server};SERVER=localhost,1433;DATABASE=mydb;Trusted_Connection=yes;Encrypt=yes;TrustServerCertificate=no;Connection Timeout=30"
         """
         parts = []

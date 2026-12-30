@@ -60,20 +60,25 @@ class TestDialectPagination:
         assert "FETCH NEXT 20 ROWS ONLY" in sql
 
     def test_limit_offset_no_limit(self, dialect):
-        sql, params = dialect.render_limit_offset(limit=None, offset=5)
-        assert "OFFSET 5 ROWS" in sql
-        assert "FETCH" not in sql
+        from rhosocial.activerecord.backend.expression.query_parts import LimitOffsetClause
+
+        with pytest.raises(ValueError, match="OFFSET clause requires LIMIT"):
+            LimitOffsetClause(dialect, limit=None, offset=5)
 
     def test_limit_offset_none(self, dialect):
-        sql, params = dialect.render_limit_offset()
+        from rhosocial.activerecord.backend.expression.query_parts import LimitOffsetClause
+
+        sql, params = dialect.format_limit_offset_clause(LimitOffsetClause(dialect))
         assert sql == ""
         assert params == ()
 
     def test_old_version_raises(self, dialect):
-        old = SQLServerDialect((10, 0, 0))
         from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
+        from rhosocial.activerecord.backend.expression.query_parts import LimitOffsetClause
+
+        old = SQLServerDialect((10, 0, 0))
         with pytest.raises(UnsupportedFeatureError):
-            old.render_limit_offset(limit=10, offset=0)
+            old.format_limit_offset_clause(LimitOffsetClause(old, limit=10, offset=0))
 
 
 class TestDialectDML:
@@ -620,24 +625,6 @@ class TestDialectFullText:
         expr = FulltextMatch(dialect, ["title"], "search term", mode="English")
         sql, params = dialect.format_fulltext_match(expr)
         assert "LANGUAGE" in sql
-
-
-class TestDialectTop:
-    """TOP n clause formatting tests."""
-
-    @pytest.fixture
-    def dialect(self):
-        return SQLServerDialect(SQL_SERVER_2022)
-
-    def test_top_n(self, dialect):
-        result, params = dialect.render_top_n_clause(10)
-        assert result == "TOP 10"
-        assert params == ()
-
-    def test_top_n_percent(self, dialect):
-        result, params = dialect.render_top_n_clause(50, percentage=True)
-        assert result == "TOP 50 PERCENT"
-        assert params == ()
 
 
 class TestDialectCTE:

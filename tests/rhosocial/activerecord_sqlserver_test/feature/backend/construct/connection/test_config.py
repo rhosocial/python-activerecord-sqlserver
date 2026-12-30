@@ -24,7 +24,7 @@ class TestConnectionConfig:
         assert config.username == "sa"
         assert config.password == "Password123!"
 
-    def test_build_connection_string(self):
+    def test_create_connection_string(self):
         """Test connection string building."""
         config = SQLServerConnectionConfig(
             host="localhost",
@@ -34,14 +34,14 @@ class TestConnectionConfig:
             password="Password123!",
             driver="ODBC Driver 17 for SQL Server",
         )
-        conn_str = config.build_connection_string()
+        conn_str = config.create_connection_string()
         assert "DRIVER={ODBC Driver 17 for SQL Server}" in conn_str
         assert "SERVER=localhost,1433" in conn_str
         assert "DATABASE=test_db" in conn_str
         assert "UID=sa" in conn_str
         assert "PWD=Password123!" in conn_str
 
-    def test_build_connection_string_legacy_driver(self):
+    def test_create_connection_string_legacy_driver(self):
         """Test connection string with legacy SQL Server driver."""
         config = SQLServerConnectionConfig(
             host="localhost",
@@ -51,7 +51,7 @@ class TestConnectionConfig:
             password="Password123!",
             driver="SQL Server",
         )
-        conn_str = config.build_connection_string()
+        conn_str = config.create_connection_string()
         assert "DRIVER={SQL Server}" in conn_str
         assert "Encrypt=" not in conn_str
 
@@ -62,7 +62,7 @@ class TestConnectionConfig:
             database="test_db",
             trusted_connection=True,
         )
-        conn_str = config.build_connection_string()
+        conn_str = config.create_connection_string()
         assert "Trusted_Connection=yes" in conn_str
 
     def test_encrypt_options(self):
@@ -76,7 +76,7 @@ class TestConnectionConfig:
             encrypt=True,
             trust_server_certificate=True,
         )
-        conn_str = config.build_connection_string()
+        conn_str = config.create_connection_string()
         assert "Encrypt=yes" in conn_str
         assert "TrustServerCertificate=yes" in conn_str
 

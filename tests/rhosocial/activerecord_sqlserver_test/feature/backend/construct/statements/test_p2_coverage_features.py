@@ -111,64 +111,6 @@ class TestMemoryOptimizedTables:
         assert SQLServerDialect(SQL_SERVER_2014).supports_memory_optimized_tables() is True
         assert SQLServerDialect(SQL_SERVER_2012).supports_memory_optimized_tables() is False
 
-    def test_format_memory_optimized_option_schema_only(self, dialect):
-        assert dialect.render_memory_optimized_option() == (
-            "WITH (MEMORY_OPTIMIZED = ON, DURABILITY = SCHEMA_ONLY)"
-        )
-
-    def test_format_memory_optimized_option_schema_and_data(self, dialect):
-        assert dialect.render_memory_optimized_option("SCHEMA_AND_DATA") == (
-            "WITH (MEMORY_OPTIMIZED = ON, DURABILITY = SCHEMA_AND_DATA)"
-        )
-
-    def test_format_memory_optimized_option_case_insensitive(self, dialect):
-        assert dialect.render_memory_optimized_option("schema_only") == (
-            "WITH (MEMORY_OPTIMIZED = ON, DURABILITY = SCHEMA_ONLY)"
-        )
-
-    def test_format_memory_optimized_option_invalid_durability(self, dialect):
-        with pytest.raises(ValueError):
-            dialect.render_memory_optimized_option("DURABLE")
-
-    def test_memory_optimized_option_gate_below_2014(self):
-        d = SQLServerDialect(SQL_SERVER_2012)
-        with pytest.raises(UnsupportedFeatureError) as exc_info:
-            d.render_memory_optimized_option()
-        assert exc_info.value.feature_name == "memory-optimized tables"
-        assert "2014+" in exc_info.value.suggestion
-
-    def test_hash_index_definition(self, dialect):
-        assert dialect.render_hash_index_definition(["id"], 100000) == (
-            "NONCLUSTERED HASH ([id]) WITH (BUCKET_COUNT = 100000)"
-        )
-
-    def test_hash_index_definition_named(self, dialect):
-        assert dialect.render_hash_index_definition(["id"], 100000, name="ix") == (
-            "INDEX [ix] NONCLUSTERED HASH ([id]) WITH (BUCKET_COUNT = 100000)"
-        )
-
-    def test_hash_index_definition_unique(self, dialect):
-        assert dialect.render_hash_index_definition(
-            ["id", "name"], 20000, name="ux", unique=True
-        ) == (
-            "UNIQUE INDEX [ux] NONCLUSTERED HASH ([id], [name]) WITH (BUCKET_COUNT = 20000)"
-        )
-
-    def test_hash_index_definition_validation(self, dialect):
-        with pytest.raises(ValueError):
-            dialect.render_hash_index_definition([], 100000)
-        with pytest.raises(ValueError):
-            dialect.render_hash_index_definition(["id"], 0)
-        with pytest.raises(ValueError):
-            dialect.render_hash_index_definition(["id"], None)
-
-    def test_hash_index_gate_below_2014(self):
-        d = SQLServerDialect(SQL_SERVER_2012)
-        with pytest.raises(UnsupportedFeatureError) as exc_info:
-            d.render_hash_index_definition(["id"], 100000)
-        assert "NONCLUSTERED HASH index" in exc_info.value.feature_name
-        assert "2014+" in exc_info.value.suggestion
-
     def test_create_table_with_memory_optimized(self, dialect):
         sql, params = self._create_table(dialect).to_sql()
         assert sql == (
@@ -235,6 +177,10 @@ class TestMemoryOptimizedTables:
             self._create_table(d, hash_indexes={"ix": (["id"], 100000)}).to_sql()
         assert "NONCLUSTERED HASH index" in exc_info.value.feature_name
 
+    def test_create_table_with_memory_optimized_invalid_durability(self, dialect):
+        with pytest.raises(ValueError):
+            self._create_table(dialect, durability="DURABLE").to_sql()
+
     def test_create_table_without_memory_optimized_unchanged(self, dialect):
         sql, _ = self._create_table(dialect, memory_optimized=False).to_sql()
         assert sql == "CREATE TABLE [t] ([id] INT PRIMARY KEY)"
@@ -259,17 +205,38 @@ class TestIndexedView:
     def test_protocol_conformance(self, dialect):
         assert isinstance(dialect, SQLServerIndexedViewSupport)
 
-    def test_format_create_indexed_view_statement(self, dialect):
-        sql, params = dialect.render_create_indexed_view_statement(self._view(dialect))
+    def test_format_indexed_view_statement(self, dialect):
+        from rhosocial.activerecord.backend.expression import (
+            CreateViewStatement,
+            ViewOptions,
+        )
+
+        view = CreateViewStatement(
+            dialect,
+            View(dialect, "v"),
+            _make_query(dialect),
+            options=ViewOptions(schemabinding=True),
+        )
+        sql, params = view.to_sql()
         assert sql == (
             "CREATE VIEW [v] WITH SCHEMABINDING AS SELECT [id], [name] FROM [users]"
         )
         assert params == ()
 
     def test_indexed_view_with_column_aliases(self, dialect):
-        view = self._view(dialect, columns=("id",))
-        view.column_aliases = ["uid"]
-        sql, _ = dialect.render_create_indexed_view_statement(view)
+        from rhosocial.activerecord.backend.expression import (
+            CreateViewStatement,
+            ViewOptions,
+        )
+
+        view = CreateViewStatement(
+            dialect,
+            View(dialect, "v"),
+            _make_query(dialect, ("id",)),
+            column_aliases=["uid"],
+            options=ViewOptions(schemabinding=True),
+        )
+        sql, _ = view.to_sql()
         assert sql == (
             "CREATE VIEW [v] ([uid]) WITH SCHEMABINDING AS SELECT [id] FROM [users]"
         )

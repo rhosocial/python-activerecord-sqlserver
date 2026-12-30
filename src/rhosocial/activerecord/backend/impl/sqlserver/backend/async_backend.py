@@ -332,7 +332,7 @@ class AsyncSQLServerBackend(
             # Two tasks that both saw "no connection" must not each open one.
             return
         try:
-            conn_str = self.config.build_connection_string()
+            conn_str = self.config.create_connection_string()
 
             self.log(
                 logging.INFO,
@@ -537,7 +537,7 @@ class AsyncSQLServerBackend(
 
     async def set_identity_insert(self, table: str, on: bool = True) -> None:
         """Enable or disable IDENTITY_INSERT for a table (async)."""
-        sql, _params = self.dialect.render_set_identity_insert(table, on)
+        sql, _params = self.dialect.format_set_identity_insert(table, on)
         await self._execute_control_sql_async(sql)
 
     async def _get_identity_columns_async(self, table_name: str) -> Set[str]:
@@ -728,7 +728,7 @@ class AsyncSQLServerBackend(
                     self, options.stmt_type, sql, cursor, data, duration, options
                 )
                 
-                result = self._build_query_result(cursor, data, duration)
+                result = self._create_query_result(cursor, data, duration)
 
                 if options.stmt_type == StatementType.DML and sql_upper.startswith("INSERT"):
                     scope_id = await self._get_scope_identity_async()
@@ -786,7 +786,7 @@ class AsyncSQLServerBackend(
                 plan = collected[-1]
             columns, rows = plan if plan is not None else ([], [])
             data = [dict(zip(columns, row)) for row in rows]
-            return self._build_query_result(cursor, data, duration)
+            return self._create_query_result(cursor, data, duration)
         finally:
             await self._close_cursor_quietly_async(cursor)
             await self._execute_control_sql_async_quietly(f"SET {switch} OFF")

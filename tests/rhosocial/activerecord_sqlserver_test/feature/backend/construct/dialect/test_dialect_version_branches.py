@@ -48,29 +48,37 @@ class TestPaginationOffsetFetch:
 
     @pytest.mark.parametrize("version", [(11, 0, 0), (13, 0, 0), (15, 0, 0), (16, 0, 0)])
     def test_offset_fetch_snapshot(self, version):
-        sql, params = SQLServerDialect(version).render_limit_offset(10, 5)
+        from rhosocial.activerecord.backend.expression.query_parts import LimitOffsetClause
+
+        d = SQLServerDialect(version)
+        sql, params = d.format_limit_offset_clause(
+            LimitOffsetClause(d, limit=10, offset=5)
+        )
         assert sql == "OFFSET 5 ROWS FETCH NEXT 10 ROWS ONLY"
         assert params == ()
 
     @pytest.mark.parametrize("version", [(11, 0, 0), (13, 0, 0), (15, 0, 0), (16, 0, 0)])
     def test_limit_only_defaults_offset_to_zero(self, version):
-        sql, _ = SQLServerDialect(version).render_limit_offset(limit=7)
+        from rhosocial.activerecord.backend.expression.query_parts import LimitOffsetClause
+
+        d = SQLServerDialect(version)
+        sql, _ = d.format_limit_offset_clause(LimitOffsetClause(d, limit=7))
         assert sql == "OFFSET 0 ROWS FETCH NEXT 7 ROWS ONLY"
 
     @pytest.mark.parametrize("version", [(11, 0, 0), (13, 0, 0), (15, 0, 0), (16, 0, 0)])
-    def test_offset_only_has_no_fetch(self, version):
-        sql, _ = SQLServerDialect(version).render_limit_offset(offset=9)
-        assert sql == "OFFSET 9 ROWS"
-        assert "FETCH" not in sql
+    def test_offset_without_limit_is_refused(self, version):
+        from rhosocial.activerecord.backend.expression.query_parts import LimitOffsetClause
+
+        d = SQLServerDialect(version)
+        with pytest.raises(ValueError, match="OFFSET clause requires LIMIT"):
+            LimitOffsetClause(d, offset=9)
 
     @pytest.mark.parametrize("version", [(11, 0, 0), (13, 0, 0), (15, 0, 0), (16, 0, 0)])
     def test_both_none_renders_nothing(self, version):
-        assert SQLServerDialect(version).render_limit_offset() == ("", ())
+        from rhosocial.activerecord.backend.expression.query_parts import LimitOffsetClause
 
-    def test_pre_2012_raises_with_row_number_suggestion(self):
-        with pytest.raises(UnsupportedFeatureError) as exc:
-            SQLServerDialect((10, 0, 0)).render_limit_offset(10, 5)
-        assert "ROW_NUMBER()" in str(exc.value.suggestion)
+        d = SQLServerDialect(version)
+        assert d.format_limit_offset_clause(LimitOffsetClause(d)) == ("", ())
 
     def test_clause_variant_pre_2012_raises(self):
         from rhosocial.activerecord.backend.expression.query_parts import LimitOffsetClause
@@ -289,12 +297,6 @@ class TestRenderingSnapshots:
         ).to_sql()
         assert multiple == ("WITH (NOLOCK, READCOMMITTED)", ())
 
-    def test_locking_hints_gain_readpast_only_on_2019_plus(self):
-        base = SQLServerDialect((13, 0, 0)).render_table_hint_locking("UPDLOCK, READPAST")
-        newer = SQLServerDialect((15, 0, 0)).render_table_hint_locking("UPDLOCK, READPAST")
-        assert base == ("WITH (UPDLOCK, ROWLOCK)", ())  # READPAST silently dropped pre-2019
-        assert newer == ("WITH (UPDLOCK, ROWLOCK, READPAST)", ())
-
     def test_for_update_clause_hint_rendering(self):
         from rhosocial.activerecord.backend.expression.query_parts import ForUpdateClause
 
@@ -422,11 +424,6 @@ class TestRenderingSnapshots:
             SQLServerDialect((16, 0, 0)), ["RECOMPILE", "MAXDOP 4"]
         )
         assert clause.to_sql() == ("OPTION (RECOMPILE, MAXDOP 4)", ())
-
-    def test_top_n_clause_variants(self):
-        d = SQLServerDialect((16, 0, 0))
-        assert d.render_top_n_clause(10) == ("TOP 10", ())
-        assert d.render_top_n_clause(5, percentage=True) == ("TOP 5 PERCENT", ())
 
     def test_lateral_renders_as_apply(self):
         from rhosocial.activerecord.backend.expression import Column, QueryStatement, Subquery

@@ -624,10 +624,6 @@ class SQLServerDialect(
 
         return SQLServerSchemaDiffer()
 
-    def render_auto_increment(self) -> Tuple[str, tuple]:
-        """Return IDENTITY(1,1) for auto-increment columns."""
-        return "IDENTITY(1,1)", ()
-
     def format_exists_predicate(self, expr: Any) -> Tuple[str, tuple]:
         """Render a scalar ``EXISTS`` as T-SQL ``CASE WHEN ... THEN 1 ELSE 0 END``.
 
@@ -760,8 +756,8 @@ class SQLServerDialect(
             # SQL Server has no CREATE TABLE IF NOT EXISTS syntax; the
             # idempotent form is the IF OBJECT_ID(...) IS NULL batch guard.
             # OBJECT_ID names an object rather than quoting an identifier, so
-            # this is the one unbracketed shape -- see render_object_id_name.
-            target = self.render_object_id_name(table).replace("'", "''")
+            # this is the one unbracketed shape -- see format_object_id_name.
+            target = self.format_object_id_name(table).replace("'", "''")
             if_not_exists_guard = f"IF OBJECT_ID(N'{target}', N'U') IS NULL\n"
         all_params: List[Any] = []
 
@@ -816,8 +812,18 @@ class SQLServerDialect(
             isinstance(table_options, SQLServerCreateTableOptions)
             and table_options.memory_optimized
         ):
-            durability = table_options.durability or "SCHEMA_ONLY"
-            parts.append(self.render_memory_optimized_option(durability))
+            self.check_feature_support(
+                "supports_memory_optimized_tables",
+                "memory-optimized tables",
+                "requires SQL Server 2014+ (In-Memory OLTP).",
+            )
+            durability = (table_options.durability or "SCHEMA_ONLY").upper()
+            if durability not in ("SCHEMA_ONLY", "SCHEMA_AND_DATA"):
+                raise ValueError(
+                    "durability must be one of ('SCHEMA_ONLY', 'SCHEMA_AND_DATA'), "
+                    f"got {durability!r}"
+                )
+            parts.append(f"WITH (MEMORY_OPTIMIZED = ON, DURABILITY = {durability})")
 
         # SQL Graph table kind (AS NODE / AS EDGE), if requested. Like the
         # edge constraints above, the field belongs to the SQL Server node.
@@ -838,15 +844,7 @@ class SQLServerDialect(
 
         return if_not_exists_guard + " ".join(parts), tuple(all_params)
 
-    def format_column_definition(self, expr: "ColumnDefinition") -> Tuple[str, tuple]:
-        """Render a ColumnDefinition node for SQL Server.
-
-        The memory-optimized spelling is not a property of the column node:
-        callers that need it use ``render_column_definition`` with the flag.
-        """
-        return self.render_column_definition(expr)
-
-    def render_column_definition(
+    def format_column_definition(
         self,
         col_def: "ColumnDefinition",
         *,
@@ -856,7 +854,7 @@ class SQLServerDialect(
 
         Accepts both the generic ``ColumnDefinition`` and the SQL Server
         ``SQLServerColumnDefinition``; the latter's SQL Server-only attributes
-        (``sparse`` / ``rowguidcol``) are rendered here.
+        (``sparse`` / ``rowguidcol``) are formatted here.
 
         Which kind each constraint is comes from its **branch class**, not from
         a tag: ``ColumnConstraint`` holds the ``CONSTRAINT <name>`` prefix and
@@ -969,16 +967,7 @@ class SQLServerDialect(
 
         return " ".join(parts), tuple(params)
 
-    def format_table_constraint(self, expr: "TableConstraint") -> Tuple[str, tuple]:
-        """Render a TableConstraint node for SQL Server.
-
-        The memory-optimized spelling is not a property of the constraint
-        node: callers that need it use ``render_table_constraint`` with the
-        flag.
-        """
-        return self.render_table_constraint(expr)
-
-    def render_table_constraint(
+    def format_table_constraint(
         self,
         t_const: "TableConstraint",
         *,
@@ -1513,12 +1502,9 @@ class SQLServerDialect(
             parts.append(" ".join(action_parts))
 
         if output_columns and self.supports_merge_output():
-            action_type = "$action" if output_action else None
-            output_sql, output_params = self.render_merge_output_clause(
-                list(output_columns), action_type=action_type
-            )
-            parts.append(output_sql)
-            all_params.extend(output_params)
+            output_parts = ["$action"] if output_action else []
+            output_parts.extend(list(output_columns))
+            parts.append(f"OUTPUT {', '.join(output_parts)}")
 
         # T-SQL requires a MERGE statement to be terminated by a semi-colon.
         return " ".join(parts) + ";", tuple(all_params)
@@ -1546,12 +1532,6 @@ class SQLServerDialect(
             sql = f"{sql} AS {self.format_identifier(expr.alias)}"
         return sql, tuple(operand_params)
 
-    def render_expression(self, expr: Any) -> Tuple[str, tuple]:
-        """Format an arbitrary expression to SQL."""
-        if isinstance(expr, BaseExpression):
-            return expr.to_sql()
-        return str(expr), ()
-
     def format_fulltext_match(self, expr: "FulltextMatch") -> Tuple[str, tuple]:
         """Format SQL Server CONTAINS full-text search.
 
@@ -1578,16 +1558,6 @@ class SQLServerDialect(
         sql += ")"
 
         return sql, ()
-
-    def render_top_n_clause(self, n: int, percentage: bool = False) -> Tuple[str, tuple]:
-        """Format TOP n clause for SQL Server.
-
-        SELECT TOP n / SELECT TOP n PERCENT
-        Only valid for SELECT statements.
-        """
-        if percentage:
-            return f"TOP {n} PERCENT", ()
-        return f"TOP {n}", ()
 
     def format_query_option_clause(self, expr: "SQLServerOptionHintClause") -> Tuple[str, tuple]:
         """Format an OPTION query hint clause.

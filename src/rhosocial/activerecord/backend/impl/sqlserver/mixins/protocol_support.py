@@ -2,26 +2,21 @@
 """SQL Server protocol support mixin.
 
 Implements the SQL Server-specific protocol contracts declared in
-``protocols/``. Two kinds of member live here, and they are the two halves of
-one renderer:
+``protocols/``. The ``format_*`` methods format the nodes whose only dialect
+home is this backend -- the full-text statements and predicates, the TRY_CAST /
+TRY_CONVERT nodes and the table-hint clause. Each node names one of these
+through ``format_method``, and nothing else formats it. A node is handed here
+directly; there is no second, part-built entry point.
 
-* the ``format_*`` methods that render the nodes whose only dialect home is
-  this backend -- the full-text statements and predicates, the TRY_CAST /
-  TRY_CONVERT nodes and the table-hint clause. Each node names one of these
-  through ``format_method``, and nothing else renders it;
-* the ``render_*`` convenience methods, which take a name and its arguments,
-  build the node and call the same formatter. A node handed here directly and
-  a node built from its parts therefore render through exactly one method.
-
-Still-missing capabilities (temporal DDL, indexed views) raise
-``UnsupportedFeatureError`` with a clear message instead of silently returning
-a stub.
+Still-missing capabilities (temporal DDL, indexed views) are expressed through
+the statement nodes' own formatters, which refuse with
+``UnsupportedFeatureError`` instead of silently returning a stub.
 """
 
 from typing import TYPE_CHECKING, Any, List, Optional, Tuple
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
-from rhosocial.activerecord.backend.expression.objects import Index, Table, View
+from rhosocial.activerecord.backend.expression.objects import Index, Table
 from rhosocial.activerecord.backend.expression.sources.query_sources import (
     SetOperation,
     ValuesExpression,
@@ -89,26 +84,6 @@ class SQLServerProtocolSupportMixin(SQLServerStringConcatenationSuggestionMixin)
         """SQL Server supports the OUTPUT clause."""
         return True
 
-    def render_output_clause(
-        self, columns: List[str], clause_type: str = "inserted"
-    ) -> Tuple[str, tuple]:
-        """Format an OUTPUT clause delegating to format_returning_clause.
-
-        Args:
-            columns: Output column names.
-            clause_type: Virtual table prefix, either ``inserted`` or ``deleted``.
-
-        Returns:
-            Tuple of (SQL string, params tuple), e.g. ``OUTPUT INSERTED.[id]``.
-        """
-        from rhosocial.activerecord.backend.expression.column_types import Column
-        from rhosocial.activerecord.backend.expression.statements import ReturningClause
-
-        default_table = clause_type.upper()
-        expressions = [Column(self, col) for col in columns]
-        clause = ReturningClause(self, expressions)
-        return self.render_returning_clause(clause, default_table)
-
     def supports_offset_fetch(self) -> bool:
         """OFFSET FETCH pagination requires SQL Server 2012+."""
         return self.version_at_least((11, 0, 0))
@@ -146,16 +121,6 @@ class SQLServerProtocolSupportMixin(SQLServerStringConcatenationSuggestionMixin)
         if expr.is_default:
             sql += " AS DEFAULT"
         return sql, ()
-
-    def render_create_full_text_catalog_statement(
-        self, catalog_name: str, as_default: bool = False
-    ) -> Tuple[str, tuple]:
-        """Format CREATE FULLTEXT CATALOG statement from its parts."""
-        from ..expression.statements.fulltext import SQLServerCreateFullTextCatalogStatement
-
-        return self.format_create_full_text_catalog_statement(
-            SQLServerCreateFullTextCatalogStatement(self, catalog_name, as_default)
-        )
 
     def format_drop_full_text_catalog_statement(
         self, expr: "SQLServerDropFullTextCatalogStatement"
@@ -201,22 +166,6 @@ class SQLServerProtocolSupportMixin(SQLServerStringConcatenationSuggestionMixin)
         )
         return sql, ()
 
-    def render_create_full_text_index_statement(
-        self,
-        table: str,
-        columns: List[str],
-        key_index: str,
-        catalog_name: str,
-    ) -> Tuple[str, tuple]:
-        """Format CREATE FULLTEXT INDEX statement from its parts."""
-        from ..expression.statements.fulltext import SQLServerCreateFullTextIndexStatement
-
-        return self.format_create_full_text_index_statement(
-            SQLServerCreateFullTextIndexStatement(
-                self, table, columns, key_index, catalog_name
-            )
-        )
-
     def format_drop_full_text_index_statement(
         self, expr: "SQLServerDropFullTextIndexStatement"
     ) -> Tuple[str, tuple]:
@@ -257,21 +206,7 @@ class SQLServerProtocolSupportMixin(SQLServerStringConcatenationSuggestionMixin)
         sql += ")"
         return sql, ()
 
-    def render_contains_predicate(self, column: str, search_string: str) -> Tuple[str, tuple]:
-        """Format a CONTAINS predicate delegating to format_fulltext_match."""
-        from rhosocial.activerecord.backend.expression.statements import FulltextMatch
-        expr = FulltextMatch(self, [column], search_string)
-        return self.format_fulltext_match(expr)
-
-    def render_freetext_predicate(self, column: str, search_string: str) -> Tuple[str, tuple]:
-        """Format a FREETEXT predicate."""
-        from ..expression.functions.functions import SQLServerFreetextPredicate
-
-        return self.format_sqlserver_freetext_predicate(
-            SQLServerFreetextPredicate(self, column, search_string)
-        )
-
-    def render_containstable_function(
+    def format_containstable_function(
         self, table: str, column: str, search_string: str, top_n: Optional[int] = None
     ) -> Tuple[str, tuple]:
         """Format a CONTAINSTABLE full-text table function."""
@@ -288,17 +223,6 @@ class SQLServerProtocolSupportMixin(SQLServerStringConcatenationSuggestionMixin)
     def supports_readpast(self) -> bool:
         """READPAST hint requires SQL Server 2019+."""
         return self.version_at_least((15, 0, 0))
-
-    def render_table_hint_locking(self, expr: str) -> Tuple[str, tuple]:
-        """Format a locking table hint delegating to SQLServerTableHintClause."""
-        from ..expression.query_parts.locking import SQLServerTableHint, SQLServerTableHintClause
-
-        hint_type = expr.upper()
-        hints = [SQLServerTableHint("UPDLOCK"), SQLServerTableHint("ROWLOCK")]
-        if "READPAST" in hint_type and self.supports_readpast():
-            hints.append(SQLServerTableHint("READPAST"))
-        clause = SQLServerTableHintClause(self, hints)
-        return clause.to_sql()
 
     def supports_try_cast(self) -> bool:
         """TRY_CAST requires SQL Server 2012+."""
@@ -330,14 +254,6 @@ class SQLServerProtocolSupportMixin(SQLServerStringConcatenationSuggestionMixin)
         target_sql, _ = DataType.as_type(self, expr.target_type).to_sql()
         return f"TRY_CAST({expr_sql} AS {target_sql})", expr_params
 
-    def render_try_cast_expression(self, expr_sql: str, target_type: str) -> Tuple[str, tuple]:
-        """Format TRY_CAST(expr AS type)."""
-        from ..expression.functions.functions import SQLServerTryCastExpression
-
-        return self.format_sqlserver_try_cast_expression(
-            SQLServerTryCastExpression(self, expr_sql, target_type)
-        )
-
     def format_sqlserver_try_convert_expression(
         self, expr: "SQLServerTryConvertExpression"
     ) -> Tuple[str, tuple]:
@@ -364,28 +280,9 @@ class SQLServerProtocolSupportMixin(SQLServerStringConcatenationSuggestionMixin)
         sql += ")"
         return sql, expr_params
 
-    def render_try_convert_expression(
-        self, expr_sql: str, target_type: str, style: Optional[int] = None
-    ) -> Tuple[str, tuple]:
-        """Format TRY_CONVERT(type, expr[, style])."""
-        from ..expression.functions.functions import SQLServerTryConvertExpression
-
-        return self.format_sqlserver_try_convert_expression(
-            SQLServerTryConvertExpression(self, target_type, expr_sql, style)
-        )
-
     def supports_table_hints(self) -> bool:
         """SQL Server supports WITH (...) table hints."""
         return True
-
-    def render_table_hint(self, expr: List[str]) -> Tuple[str, tuple]:
-        """Format a WITH (hint1, hint2, ...) table hint clause."""
-        from ..expression.query_parts.locking import SQLServerTableHint, SQLServerTableHintClause
-
-        clause = SQLServerTableHintClause(
-            self, [SQLServerTableHint(hint) for hint in expr]
-        )
-        return clause.to_sql()
 
     def supports_select_into(self) -> bool:
         """SQL Server supports SELECT INTO."""
@@ -395,7 +292,7 @@ class SQLServerProtocolSupportMixin(SQLServerStringConcatenationSuggestionMixin)
         """SQL Server supports TABLESAMPLE since 2005."""
         return self.version_at_least((9, 0, 0))
 
-    def render_tablesample_clause(
+    def format_tablesample_clause(
         self,
         sample: int,
         percentage: bool = False,
@@ -530,42 +427,9 @@ class SQLServerProtocolSupportMixin(SQLServerStringConcatenationSuggestionMixin)
             source_sql = f"({source_sql})"
         return source_sql, source_params
 
-    def render_openjson_expression(
-        self,
-        json_doc: str,
-        path: Optional[str] = None,
-        schema: Optional[List[Any]] = None,
-        alias: Optional[str] = None,
-    ) -> Tuple[str, tuple]:
-        """Format an OPENJSON expression delegating to SQLServerOpenJsonExpression."""
-        from ..expression.functions.openjson import OpenJsonColumn, SQLServerOpenJsonExpression
-
-        columns: List[OpenJsonColumn] = []
-        if schema:
-            columns = list(schema)
-        return SQLServerOpenJsonExpression(
-            self, json_doc, path=path, schema=columns, alias=alias
-        ).to_sql()
-
     def supports_system_versioning(self) -> bool:
         """Temporal table system-versioning requires SQL Server 2016+."""
         return self.version_at_least((13, 0, 0))
-
-    def render_temporal_period_definition(self, start_column: str, end_column: str) -> Tuple[str, tuple]:
-        """Format PERIOD FOR SYSTEM_TIME (start, end)."""
-        from ..expression.query_parts.temporal import SQLServerTemporalPeriodDefinition
-
-        return SQLServerTemporalPeriodDefinition(
-            self, start_column, end_column
-        ).to_sql()
-
-    def render_create_temporal_table_statement(self, expr: Any) -> Tuple[str, tuple]:
-        """Format CREATE TABLE with temporal options - not yet implemented."""
-        raise UnsupportedFeatureError(
-            self.name,
-            "CREATE TABLE with temporal options",
-            "Temporal table DDL is not yet implemented.",
-        )
 
     def supports_merge_output(self) -> bool:
         """SQL Server MERGE supports an OUTPUT clause (2008+)."""
@@ -575,78 +439,15 @@ class SQLServerProtocolSupportMixin(SQLServerStringConcatenationSuggestionMixin)
         """SQL Server MERGE supports the WITH (HOLDLOCK) table hint (2008+)."""
         return True
 
-    def render_merge_output_clause(
-        self, columns: List[str], action_type: Optional[str] = None
-    ) -> Tuple[str, tuple]:
-        """Format a MERGE OUTPUT clause.
-
-        Args:
-            columns: OUTPUT columns, e.g. ``["inserted.*", "deleted.*"]``.
-            action_type: Optional pseudo-column such as ``"$action"`` prepended
-                to the output list.
-
-        Returns:
-            Tuple of (SQL string, params tuple), e.g.
-            ``OUTPUT $action, inserted.*, deleted.*``.
-        """
-        parts = []
-        if action_type:
-            parts.append(action_type)
-        parts.extend(columns)
-        return f"OUTPUT {', '.join(parts)}", ()
-
     def supports_identity_insert(self) -> bool:
         """SQL Server supports SET IDENTITY_INSERT."""
         return True
 
-    def render_set_identity_insert(self, table: str, on: bool) -> Tuple[str, tuple]:
+    def format_set_identity_insert(self, table: str, on: bool) -> Tuple[str, tuple]:
         """Format SET IDENTITY_INSERT table {ON|OFF}."""
         state = "ON" if on else "OFF"
         name_sql = self.qualified_object_name(Table, table)
         return f"SET IDENTITY_INSERT {name_sql} {state}", ()
-
-    def render_create_indexed_view_statement(self, expr: Any) -> Tuple[str, tuple]:
-        """Format CREATE VIEW WITH SCHEMABINDING (indexed view) (2005+).
-
-        SQL Server has no materialized views; the official equivalent is an
-        indexed view: a ``WITH SCHEMABINDING`` view backed by a unique
-        clustered index.
-
-        SQL Syntax:
-            CREATE VIEW view_name [(column_aliases)]
-            WITH SCHEMABINDING AS <query>
-
-        Args:
-            expr: A ``CreateViewStatement`` whose ``query`` supplies the
-                select statement.
-
-        Returns:
-            Tuple of (SQL string, params tuple).
-
-        Raises:
-            TypeError: ``expr.view`` is not a View. A table handed here would
-                render as a well-formed ``CREATE VIEW`` over that table's name.
-        """
-        self.check_feature_support(
-            "supports_indexed_view",
-            "indexed views",
-            "requires SQL Server 2005+.",
-        )
-        if not isinstance(expr.view, View):
-            raise TypeError(
-                f"CreateViewStatement.view must be a View, "
-                f"got {type(expr.view).__name__}"
-            )
-        parts = ["CREATE VIEW"]
-        parts.append(expr.view.to_sql()[0])
-
-        if expr.column_aliases:
-            cols = ", ".join(self.format_identifier(c) for c in expr.column_aliases)
-            parts.append(f"({cols})")
-
-        query_sql, query_params = expr.query.to_sql()
-        parts.append(f"WITH SCHEMABINDING AS {query_sql}")
-        return " ".join(parts), query_params
 
     # ========== Shared helpers ==========
 
@@ -794,16 +595,6 @@ class SQLServerProtocolSupportMixin(SQLServerStringConcatenationSuggestionMixin)
         """Format an ISJSON function (SQL Server equivalent of JSON_VALID)."""
         sql = f"ISJSON({expr.json_val})"
         return self._with_alias(sql, expr.alias), ()
-
-    def render_json_search(
-        self, json_doc: str, search_str: str, path: Optional[str] = None, all_: bool = False
-    ) -> Tuple[str, tuple]:
-        """Format JSON_SEARCH - not supported by SQL Server."""
-        raise UnsupportedFeatureError(
-            self.name,
-            "JSON_SEARCH",
-            "SQL Server has no JSON_SEARCH; use OPENJSON with a LIKE predicate.",
-        )
 
     # ========== SET Type Support ==========
 

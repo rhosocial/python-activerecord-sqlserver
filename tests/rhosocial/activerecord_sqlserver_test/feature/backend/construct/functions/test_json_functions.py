@@ -229,27 +229,6 @@ class TestJSONFunctionProtocol:
         assert sql == 'ISJSON(data)'
         assert params == ()
 
-    def test_format_json_search_one(self):
-        """Test JSON_SEARCH is not supported by SQL Server."""
-        dialect = SQLServerDialect(version=SQL_SERVER_2016)
-
-        with pytest.raises(UnsupportedFeatureError):
-            dialect.render_json_search('data', 'John', all_=False)
-
-    def test_format_json_search_all(self):
-        """Test JSON_SEARCH with 'all' mode is not supported."""
-        dialect = SQLServerDialect(version=SQL_SERVER_2016)
-
-        with pytest.raises(UnsupportedFeatureError):
-            dialect.render_json_search('data', 'John', all_=True)
-
-    def test_format_json_search_with_path(self):
-        """Test JSON_SEARCH with path is not supported."""
-        dialect = SQLServerDialect(version=SQL_SERVER_2016)
-
-        with pytest.raises(UnsupportedFeatureError):
-            dialect.render_json_search('data', 'John', path='$.users', all_=True)
-
 
 class TestAsyncJSONFunctionProtocol:
     """Test async JSON function protocol (same as sync, but verifies parity)."""

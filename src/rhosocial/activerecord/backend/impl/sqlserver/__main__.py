@@ -11,7 +11,7 @@ import sys
 from .cli import register_commands, COMMAND_NAMES
 
 
-def _build_parser():
+def _create_parser():
     """Build and return the argument parser with all subcommands registered."""
     parser = argparse.ArgumentParser(
         description="Execute SQL queries against a SQL Server backend.",
@@ -27,12 +27,12 @@ def parse_args(argv=None):
 
     Provided for test compatibility. In production, main() is used instead.
     """
-    parser = _build_parser()
+    parser = _create_parser()
     return parser.parse_args(argv)
 
 
 def main(argv=None):
-    parser = _build_parser()
+    parser = _create_parser()
     args = parser.parse_args(argv)
 
     if args.command is None:

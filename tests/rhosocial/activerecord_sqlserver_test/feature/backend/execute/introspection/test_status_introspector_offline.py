@@ -87,7 +87,7 @@ class TestStatusIntrospectorHelpers:
         assert item.is_dynamic is True
         assert item.category == StatusCategory.PERFORMANCE
 
-    def test_build_server_overview_combines_configuration_and_performance(self):
+    def test_create_server_overview_combines_configuration_and_performance(self):
         introspector = make_introspector()
         config = [StatusItem(name="a", value=1)]
         perf = [StatusItem(name="b", value=2, category=StatusCategory.PERFORMANCE)]
@@ -97,7 +97,7 @@ class TestStatusIntrospectorHelpers:
         databases = [DatabaseBriefInfo(name="master")]
         users = [UserInfo(name="sa", is_superuser=True)]
 
-        overview = introspector._build_server_overview(
+        overview = introspector._create_server_overview(
             "16.0.1000.6", session, config, perf, conn, storage, databases, users,
         )
 

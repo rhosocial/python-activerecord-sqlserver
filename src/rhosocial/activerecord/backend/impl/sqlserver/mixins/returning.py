@@ -41,19 +41,14 @@ class SQLServerReturningMixin:
         """SQL Server supports ``OUTPUT ... INTO``."""
         return True
 
-    def format_returning_clause(self, expr: "ReturningClause") -> Tuple[str, tuple]:
-        """Render a ReturningClause node as a SQL Server OUTPUT clause.
-
-        The virtual-table prefix defaults to ``INSERTED``. Callers that need
-        to choose the prefix explicitly use ``render_returning_clause``.
-        """
-        return self.render_returning_clause(expr)
-
-    def render_returning_clause(
+    def format_returning_clause(
         self, clause: "ReturningClause", default_table: str = "INSERTED"
     ) -> Tuple[str, tuple]:
         """
         Format RETURNING as OUTPUT clause for SQL Server.
+
+        The virtual-table prefix defaults to ``INSERTED``; a DELETE keeps the
+        clause's own ``DELETED`` prefix by passing it explicitly.
 
         SQL Server OUTPUT syntax:
         - INSERT: OUTPUT INSERTED.column, INSERTED.column2

@@ -390,19 +390,19 @@ class SQLServerXMLAdapter(TypeAdapter):
     
     def _dict_to_xml(self, data: dict, root: str = "root") -> str:
         root_elem = ET.Element(root)
-        self._build_xml(root_elem, data)
+        self._format_xml(root_elem, data)
         return ET.tostring(root_elem, encoding='unicode')
     
-    def _build_xml(self, parent, data):
+    def _format_xml(self, parent, data):
         for key, value in data.items():
             if isinstance(value, dict):
                 elem = ET.SubElement(parent, key)
-                self._build_xml(elem, value)
+                self._format_xml(elem, value)
             elif isinstance(value, list):
                 for item in value:
                     elem = ET.SubElement(parent, key)
                     if isinstance(item, dict):
-                        self._build_xml(elem, item)
+                        self._format_xml(elem, item)
                     else:
                         elem.text = str(item)
             else:

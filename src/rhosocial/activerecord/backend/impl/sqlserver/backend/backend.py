@@ -274,7 +274,7 @@ class SQLServerBackend(
             if self._connection is not None:
                 return
             try:
-                conn_str = self.config.build_connection_string()
+                conn_str = self.config.create_connection_string()
 
                 self.log(
                     logging.INFO,
@@ -537,7 +537,7 @@ class SQLServerBackend(
                 plan = collected[-1]
             columns, rows = plan if plan is not None else ([], [])
             data = [dict(zip(columns, row)) for row in rows]
-            return self._build_query_result(cursor, data, duration)
+            return self._create_query_result(cursor, data, duration)
         finally:
             self._close_cursor_quietly(cursor)
             self._execute_control_sql_quietly(f"SET {switch} OFF")

@@ -74,18 +74,14 @@ class SQLServerTypeDDLMixin(UserDefinedTypeMixin):
         _version: Optional[Tuple[int, int, int]]
         deployment_target: str
 
-        def format_column_definition(self, expr: ColumnDefinition) -> Tuple[str, tuple]: ...
-
-        def format_table_constraint(self, expr: TableConstraint) -> Tuple[str, tuple]: ...
-
-        def render_column_definition(
+        def format_column_definition(
             self,
             column: ColumnDefinition,
             *,
             memory_optimized: bool = False,
         ) -> Tuple[str, tuple]: ...
 
-        def render_table_constraint(
+        def format_table_constraint(
             self,
             constraint: TableConstraint,
             *,
@@ -300,7 +296,7 @@ class SQLServerTypeDDLMixin(UserDefinedTypeMixin):
                     self.name,
                     f"TYPE table column constraint {type(branch).__name__}",
                 )
-        return self.render_column_definition(
+        return self.format_column_definition(
             column,
             memory_optimized=memory_optimized,
         )
@@ -382,7 +378,7 @@ class SQLServerTypeDDLMixin(UserDefinedTypeMixin):
                 self.name,
                 "TYPE table constraint option validation",
             )
-        sql, params = self.render_table_constraint(
+        sql, params = self.format_table_constraint(
             constraint,
             memory_optimized=memory_optimized,
         )

@@ -321,7 +321,7 @@ def test_partition_records_normalise_catalogue_rows():
 
 def test_range_listing_renders_the_shared_partition_view():
     out = io.StringIO()
-    code = partition_mod._render_partition_rows(
+    code = partition_mod._format_partition_rows(
         [
             {
                 "partition_number": 1,

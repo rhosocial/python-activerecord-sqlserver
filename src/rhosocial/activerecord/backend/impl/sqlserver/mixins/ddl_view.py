@@ -81,8 +81,8 @@ class SQLServerViewMixin:
         """Format CREATE VIEW statement for SQL Server.
 
         SQL Server spells the replacement form ``CREATE OR ALTER VIEW``, and
-        ``WITH SCHEMABINDING`` is an indexed view's requirement rather than an
-        option -- see ``render_create_indexed_view_statement``.
+        ``WITH SCHEMABINDING`` is an indexed view's requirement, expressed by
+        ``ViewOptions(schemabinding=True)`` on the node.
 
         Raises:
             TypeError: ``expr.view`` is not a View. A table or a materialized

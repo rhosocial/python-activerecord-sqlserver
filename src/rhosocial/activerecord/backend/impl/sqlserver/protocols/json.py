@@ -1,5 +1,5 @@
 # src/rhosocial/activerecord/backend/impl/sqlserver/protocols/json.py
-from typing import Protocol, Tuple, Optional, Dict, runtime_checkable
+from typing import Protocol, Tuple, runtime_checkable
 
 from rhosocial.activerecord.backend.dialect.protocols import JSONSupport
 
@@ -13,14 +13,6 @@ class SQLServerJSONSupport(JSONSupport, Protocol):
         function is asked about.
         """
         ...
-
-    def render_openjson_expression(
-        self,
-        json_doc: str,
-        path: Optional[str] = None,
-        schema: Optional[Dict[str, str]] = None,
-        alias: Optional[str] = None,
-    ) -> Tuple[str, tuple]: ...
 
     def format_json_extract_expression(self, expr) -> Tuple[str, tuple]: ...
 

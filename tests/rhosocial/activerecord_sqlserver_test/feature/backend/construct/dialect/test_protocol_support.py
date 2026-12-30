@@ -259,20 +259,6 @@ class TestMergeOutputAndHoldlock:
             ],
         )
 
-    def test_merge_output_clause(self, dialect):
-        sql, params = dialect.render_merge_output_clause(
-            ["inserted.*", "deleted.*"]
-        )
-        assert sql == "OUTPUT inserted.*, deleted.*"
-        assert params == ()
-
-    def test_merge_output_clause_with_action(self, dialect):
-        sql, params = dialect.render_merge_output_clause(
-            ["inserted.*", "deleted.*"], action_type="$action"
-        )
-        assert sql == "OUTPUT $action, inserted.*, deleted.*"
-        assert params == ()
-
     def test_merge_statement_with_output(self, dialect):
         merge = self._build_merge(dialect)
         merge.output = ["inserted.*", "deleted.*"]
@@ -319,12 +305,22 @@ class TestDelegatedFormatters:
         return SQLServerDialect(SQL_SERVER_2022)
 
     def test_format_output_clause(self, dialect):
-        sql, params = dialect.render_output_clause(["id", "name"])
+        from rhosocial.activerecord.backend.expression.column_types import Column
+        from rhosocial.activerecord.backend.expression.statements import ReturningClause
+
+        clause = ReturningClause(
+            dialect, [Column(dialect, "id"), Column(dialect, "name")]
+        )
+        sql, params = clause.to_sql()
         assert sql == "OUTPUT INSERTED.[id], INSERTED.[name]"
         assert params == ()
 
     def test_format_output_clause_deleted(self, dialect):
-        sql, _ = dialect.render_output_clause(["id"], clause_type="deleted")
+        from rhosocial.activerecord.backend.expression.column_types import Column
+        from rhosocial.activerecord.backend.expression.statements import ReturningClause
+
+        clause = ReturningClause(dialect, [Column(dialect, "id")])
+        sql, _ = dialect.format_returning_clause(clause, "DELETED")
         assert sql == "OUTPUT DELETED.[id]"
 
     def test_supports_output_clause(self, dialect):
@@ -357,12 +353,12 @@ class TestDelegatedFormatters:
         assert params == ()
 
     def test_format_containstable_function(self, dialect):
-        sql, params = dialect.render_containstable_function("docs", "body", "term")
+        sql, params = dialect.format_containstable_function("docs", "body", "term")
         assert sql == "CONTAINSTABLE([docs], [body], 'term')"
         assert params == ()
 
     def test_format_containstable_function_top_n(self, dialect):
-        sql, _ = dialect.render_containstable_function("docs", "body", "term", top_n=10)
+        sql, _ = dialect.format_containstable_function("docs", "body", "term", top_n=10)
         assert sql == "CONTAINSTABLE([docs], [body], 'term', 10)"
 
     def test_supports_fulltext_catalog(self, dialect):
@@ -378,16 +374,6 @@ class TestDelegatedFormatters:
 
     def test_supports_readpast_below_2019(self):
         assert SQLServerDialect(SQL_SERVER_2017).supports_readpast() is False
-
-    def test_format_table_hint_locking(self, dialect):
-        assert dialect.render_table_hint_locking("UPDLOCK") == (
-            "WITH (UPDLOCK, ROWLOCK)", ()
-        )
-
-    def test_format_table_hint_locking_readpast(self, dialect):
-        assert dialect.render_table_hint_locking("READPAST") == (
-            "WITH (UPDLOCK, ROWLOCK, READPAST)", ()
-        )
 
     def test_supports_try_cast(self, dialect):
         assert dialect.supports_try_cast() is True
@@ -477,20 +463,6 @@ class TestDelegatedFormatters:
         assert sql == "PERIOD FOR SYSTEM_TIME ([SysStart], [SysEnd])"
         assert params == ()
 
-    @pytest.mark.parametrize(
-        "start, end, expected",
-        [
-            ("SysStart", "SysEnd", "PERIOD FOR SYSTEM_TIME ([SysStart], [SysEnd])"),
-            ("Start Time", "End]Time", "PERIOD FOR SYSTEM_TIME ([Start Time], [End]]Time])"),
-        ],
-    )
-    def test_dialect_format_temporal_period_definition(self, dialect, start, end, expected):
-        sql, params = dialect.render_temporal_period_definition(start, end)
-        assert isinstance(sql, str)
-        assert sql == expected
-        assert params == ()
-        assert (sql, params) == SQLServerTemporalPeriodDefinition(dialect, start, end).to_sql()
-
     def test_supports_sequence_as_data_type(self, dialect):
         assert dialect.supports_sequence_as_data_type() is False
 
@@ -498,41 +470,15 @@ class TestDelegatedFormatters:
         assert dialect.supports_identity_insert() is True
 
     def test_format_set_identity_insert_on(self, dialect):
-        assert dialect.render_set_identity_insert("orders", True) == (
+        assert dialect.format_set_identity_insert("orders", True) == (
             "SET IDENTITY_INSERT [orders] ON", ()
         )
 
     def test_format_set_identity_insert_off(self, dialect):
-        assert dialect.render_set_identity_insert("orders", False) == (
+        assert dialect.format_set_identity_insert("orders", False) == (
             "SET IDENTITY_INSERT [orders] OFF", ()
         )
 
     def test_supports_indexed_view(self, dialect):
         assert dialect.supports_indexed_view() is True
 
-    def test_format_create_indexed_view_statement(self, dialect):
-        from rhosocial.activerecord.backend.expression import (
-            Column,
-            CreateViewStatement,
-            QueryStatement,
-        )
-        from rhosocial.activerecord.backend.expression.objects import Table, View
-        query = QueryStatement(
-            dialect=dialect,
-            select=[Column(dialect, "id"), Column(dialect, "name")],
-            from_=Table(dialect, "users"),
-        )
-        view = CreateViewStatement(dialect, View(dialect, "user_ids"), query)
-        sql, params = dialect.render_create_indexed_view_statement(view)
-        assert sql == (
-            "CREATE VIEW [user_ids] WITH SCHEMABINDING AS "
-            "SELECT [id], [name] FROM [users]"
-        )
-        assert params == ()
-
-    def test_format_create_temporal_table_not_implemented(self, dialect):
-        from rhosocial.activerecord.backend.expression import Column, QueryStatement
-
-        query = QueryStatement(dialect=dialect, select=[Column(dialect, "id")])
-        with pytest.raises(UnsupportedFeatureError):
-            dialect.render_create_temporal_table_statement(query)
