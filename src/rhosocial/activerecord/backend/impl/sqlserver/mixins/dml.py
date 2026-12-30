@@ -36,6 +36,11 @@ class SQLServerDMLMixin:
                 f"InsertStatement.into must be a Table, "
                 f"got {type(expr.into).__name__}"
             )
+        if expr.on_conflict:
+            # SQL Server has no ON CONFLICT clause; upsert is MERGE. Go through
+            # the shared clause formatter so the refusal is the gate's reason,
+            # not a silently dropped clause.
+            self.format_on_conflict_clauses(expr)
         if self.strict_validation:
             expr.validate(strict=True)
 

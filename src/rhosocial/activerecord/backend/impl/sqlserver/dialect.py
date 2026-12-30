@@ -1399,6 +1399,7 @@ class SQLServerDialect(
                 f"MergeStatement.target_table must be a Table, "
                 f"got {type(expr.target_table).__name__}"
             )
+        self.validate_merge_statement_gate(expr)
 
         all_params: list = []
 
@@ -1434,6 +1435,7 @@ class SQLServerDialect(
             parts[0] = f"MERGE INTO {target_sql} WITH (HOLDLOCK)"
 
         for action in expr.when_matched:
+            self.validate_merge_action(action, "WHEN MATCHED")
             action_parts = []
             if action.condition:
                 cond_sql, cond_params = action.condition.to_sql()
@@ -1454,10 +1456,11 @@ class SQLServerDialect(
             parts.append(" ".join(action_parts))
 
         for action in expr.when_not_matched:
+            self.validate_merge_action(action, "WHEN NOT MATCHED")
             action_parts = []
             if action.condition:
                 cond_sql, cond_params = action.condition.to_sql()
-                action_parts.append(f"WHEN NOT MATCHED AND {cond_sql}")
+                action_parts.append(f"WHEN NOT MATCHED BY TARGET AND {cond_sql}")
                 all_params.extend(cond_params)
             else:
                 action_parts.append("WHEN NOT MATCHED BY TARGET")
@@ -1475,6 +1478,27 @@ class SQLServerDialect(
                     )
                 else:
                     action_parts.append("THEN INSERT DEFAULT VALUES")
+            parts.append(" ".join(action_parts))
+
+        for action in expr.when_not_matched_by_source:
+            self.validate_merge_action(action, "WHEN NOT MATCHED BY SOURCE")
+            action_parts = []
+            if action.condition:
+                cond_sql, cond_params = action.condition.to_sql()
+                action_parts.append(f"WHEN NOT MATCHED BY SOURCE AND {cond_sql}")
+                all_params.extend(cond_params)
+            else:
+                action_parts.append("WHEN NOT MATCHED BY SOURCE")
+
+            if action.action_type == MergeActionType.UPDATE:
+                assignments = []
+                for col, as_expr in action.assignments.items():
+                    as_sql, as_params = as_expr.to_sql()
+                    assignments.append(f"{self.format_identifier(col)} = {as_sql}")
+                    all_params.extend(as_params)
+                action_parts.append(f"THEN UPDATE SET {', '.join(assignments)}")
+            elif action.action_type == MergeActionType.DELETE:
+                action_parts.append("THEN DELETE")
             parts.append(" ".join(action_parts))
 
         if output_columns and self.supports_merge_output():
