@@ -11,6 +11,7 @@ from rhosocial.activerecord.backend.expression.value_types.wildcards import (
 from rhosocial.activerecord.backend.expression.column_types.column import Column
 from rhosocial.activerecord.backend.expression.functions.function_call import FunctionCall
 from rhosocial.activerecord.backend.expression.statements import ReturningClause
+from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.impl.sqlserver.dialect import SQLServerDialect
 
 pytestmark = [pytest.mark.feature, pytest.mark.backend]
@@ -62,7 +63,9 @@ class TestOutputFormatting:
 
     def test_output_into(self, dialect):
         clause = ReturningClause(
-            dialect, expressions=[Column(dialect, "id")], output_into="@ids"
+            dialect,
+            expressions=[Column(dialect, "id")],
+            output_into=Table(dialect, "@ids", name_need_quote=False),
         )
         sql, _ = dialect.format_returning_clause(clause)
         assert sql == "OUTPUT INSERTED.[id] INTO @ids"

@@ -1313,15 +1313,17 @@ class SQLServerDialect(
                     f"{'ORDER' if expr.order else 'NO ORDER'} sequence option.",
                 )
             parts.append("ORDER" if expr.order else "NO ORDER")
-        if expr.owned_by is not None:
+        if expr.owned_by is not None or expr.owned_by_none:
             if not self.supports_sequence_owned_by():
                 raise UnsupportedFeatureError(
                     self.name,
                     "ALTER SEQUENCE OWNED BY",
                     f"{self.name} does not support the OWNED BY sequence option.",
                 )
-            if expr.owned_by:
-                parts.append(f"OWNED BY {expr.owned_by}")
+            if expr.owned_by is not None:
+                owner_table_sql, _ = expr.owned_by.table.to_sql()
+                owner_column = self.format_identifier(expr.owned_by.column)
+                parts.append(f"OWNED BY {owner_table_sql}.{owner_column}")
             else:
                 parts.append("OWNED BY NONE")
         return " ".join(parts), ()
@@ -1435,7 +1437,10 @@ class SQLServerDialect(
             parts[0] = f"MERGE INTO {target_sql} WITH (HOLDLOCK)"
 
         for action in expr.when_matched:
-            self.validate_merge_action(action, "WHEN MATCHED")
+            self.validate_merge_action_branch(action)
+            self.validate_merge_action_assignments(action)
+            if action.action_type == MergeActionType.DO_NOTHING:
+                self.validate_merge_do_nothing(action)
             action_parts = []
             if action.condition:
                 cond_sql, cond_params = action.condition.to_sql()
@@ -1456,7 +1461,10 @@ class SQLServerDialect(
             parts.append(" ".join(action_parts))
 
         for action in expr.when_not_matched:
-            self.validate_merge_action(action, "WHEN NOT MATCHED")
+            self.validate_merge_action_branch(action)
+            self.validate_merge_action_assignments(action)
+            if action.action_type == MergeActionType.DO_NOTHING:
+                self.validate_merge_do_nothing(action)
             action_parts = []
             if action.condition:
                 cond_sql, cond_params = action.condition.to_sql()
@@ -1481,7 +1489,10 @@ class SQLServerDialect(
             parts.append(" ".join(action_parts))
 
         for action in expr.when_not_matched_by_source:
-            self.validate_merge_action(action, "WHEN NOT MATCHED BY SOURCE")
+            self.validate_merge_action_branch(action)
+            self.validate_merge_action_assignments(action)
+            if action.action_type == MergeActionType.DO_NOTHING:
+                self.validate_merge_do_nothing(action)
             action_parts = []
             if action.condition:
                 cond_sql, cond_params = action.condition.to_sql()

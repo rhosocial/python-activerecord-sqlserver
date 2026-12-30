@@ -132,8 +132,15 @@ class SQLServerReturningMixin:
 
         output_sql = f"OUTPUT {', '.join(expr_parts)}"
 
-        if clause.output_into:
-            output_sql += f" INTO {clause.output_into}"
+        if clause.output_into is not None:
+            from rhosocial.activerecord.backend.expression.objects import Table
+
+            if isinstance(clause.output_into, Table):
+                target_sql, target_params = clause.output_into.to_sql()
+            else:
+                target_sql, target_params = ", ".join(clause.output_into), ()
+            output_sql += f" INTO {target_sql}"
+            all_params.extend(target_params)
 
         return output_sql, tuple(all_params)
 
