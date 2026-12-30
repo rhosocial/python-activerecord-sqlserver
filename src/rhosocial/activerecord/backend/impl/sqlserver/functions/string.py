@@ -72,7 +72,7 @@ def trim(
 ) -> "TrimExpression":
     """Creates a TRIM node (SQL Server 2017+ for the characters form).
 
-    Built through the core ``TRIM`` node rather than a generic call, so the
+    Created through the core ``TRIM`` node rather than a generic call, so the
     dialect's ``format_trim_expression`` owns the T-SQL spelling -- which
     puts the character set *before* the operand (``TRIM(chars FROM x)``):
     the two-argument call shape this factory used to emit is not T-SQL at

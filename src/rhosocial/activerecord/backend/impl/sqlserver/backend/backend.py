@@ -42,12 +42,12 @@ from ..query_nodes import health_check_sql, server_property_value_sql
 
 
 class SQLServerUnicodeDialect(SQLServerDialect):
-    """SQL Server dialect that renders character types as their unicode variants.
+    """SQL Server dialect that formats character types as their unicode variants.
 
     The shared testsuite stores arbitrary unicode text (including CJK and
     emoji) in plain ``VarCharType``/``CharType`` columns. SQL Server's
     non-unicode ``VARCHAR``/``CHAR`` types cannot hold such characters and
-    silently replace them with ``?``. Rendering them as ``NVARCHAR``/``NCHAR``
+    silently replace them with ``?``. Formatting them as ``NVARCHAR``/``NCHAR``
     (the natural choice for SQL Server text columns) keeps those round-trips
     lossless. ``SQLServerDialect`` itself is left untouched so type-formatting
     unit tests keep observing ``VARCHAR``.
@@ -732,7 +732,7 @@ class SQLServerBackend(
             )
             self.log(logging.INFO, f"Adapted to SQL Server version {actual_version}")
         else:
-            # A dialect built before the probe (the constructor's own, or one
+            # A dialect constructed before the probe (the constructor's own, or one
             # from an earlier adapt) would otherwise keep the edition unknown.
             self._dialect.edition = actual_edition
     

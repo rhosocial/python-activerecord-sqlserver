@@ -4,7 +4,7 @@
 SQL Server memory-optimized tables use ``NONCLUSTERED HASH`` indexes with a
 ``BUCKET_COUNT``, which has no generic equivalent. It lives on
 ``SQLServerIndexDefinition`` (deriving the generic ``IndexDefinition``) and is
-rendered inline by the SQL Server ``format_index_definition`` override.
+formatted inline by the SQL Server ``format_index_definition`` override.
 """
 
 from typing import Any, Optional

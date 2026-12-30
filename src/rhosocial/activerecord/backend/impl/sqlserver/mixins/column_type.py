@@ -16,7 +16,7 @@ as an oversight:
   (``suggested-pairing-json.md`` §"发现" items 3 and 7). SQL Server **2025** does
   have a native ``json`` word, and this backend does not model it yet: the
   catalog answers ``json`` with ``CHARACTER_MAXIMUM_LENGTH = -1`` and the parser
-  returns ``CustomType('json')`` while ``format_data_type_json`` still renders
+  returns ``CustomType('json')`` while ``format_data_type_json`` still formats
   ``NVARCHAR(MAX)`` (fix item #22, evidence in this repository's
   ``.claude/plan/2026-10-08/secondary-gaps-investigation.md`` 附录 F.4-6). None of
   that changes the column answer: a document carries the same operations
@@ -29,7 +29,7 @@ as an oversight:
   where the text order is ``[1, 2, 3]``, and the range predicate ``u > U2``
   matches a different set of rows for the same reason
   (``suggested-pairing-uuid.md`` §"发现" item 4 and the ordering item).
-  ``CONVERT(varchar(36), u)`` restores the text order. That is a **rendering**
+  ``CONVERT(varchar(36), u)`` restores the text order. That is a **formatting**
   obligation on whoever writes the formatter (Phase 2b), so it is recorded
   here and *not* narrowed: ordering works, it just needs a ``CONVERT`` to mean
   what it means elsewhere.
@@ -144,7 +144,7 @@ SQLSERVER_COLUMN_TYPES: Dict[Any, Type[ColumnBase]] = {
     # answer is the baseline every backend gives.
     int: IntegerColumn,
     # --- text and bytes ----------------------------------------------------
-    # `NVARCHAR(n)`; this backend's default rendering is the Unicode dialect
+    # `NVARCHAR(n)`; this backend's default formatting is the Unicode dialect
     # (`VARCHAR` spells as `NVARCHAR`), which is a storage decision and
     # stays in `suggest_data_types`. Measured on all three versions:
     # `=` / `IN`, `LIKE` / `NOT LIKE`, concatenation, 1-based substring,
@@ -193,7 +193,7 @@ SQLSERVER_COLUMN_TYPES: Dict[Any, Type[ColumnBase]] = {
     # SELECT while `NEWSEQUENTIALID()` is a column default only, and the
     # value comes back as an **upper-case str** (a value-layer converter
     # item). Ordering is the documented exception -- see the module
-    # docstring; it is a rendering obligation, not a missing operation.
+    # docstring; it is a formatting obligation, not a missing operation.
     uuid.UUID: UUIDColumn,
     # --- documents ---------------------------------------------------------
     # `NVARCHAR(MAX)` holding JSON text, with the 2016 function family
@@ -202,7 +202,7 @@ SQLSERVER_COLUMN_TYPES: Dict[Any, Type[ColumnBase]] = {
     # a JSON text parameter, scalar and nested path extraction
     # (`JSON_VALUE` / `JSON_QUERY`), key existence (`OPENJSON` + `EXISTS`),
     # array length (counting `OPENJSON` rows), validity (`ISJSON`) and
-    # document building. This is a **χ route** and says so: the column is
+    # document constructing. This is a **χ route** and says so: the column is
     # text, so whole-column equality is a comparison of serialized text, and
     # the semantically correct recipe is the count-plus-`JSON_VALUE` concat
     # rather than `=` on the document (`suggested-pairing-array.md` §"发现"

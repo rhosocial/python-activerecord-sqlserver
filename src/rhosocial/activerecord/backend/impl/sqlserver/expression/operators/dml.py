@@ -21,7 +21,7 @@ class SQLServerMergeExpression(MergeStatement):
 
     SQL Server adds the ``WITH (HOLDLOCK)`` table hint and the ``OUTPUT``
     clause whose columns/action have no generic equivalent. These live here as
-    typed fields and are rendered by the SQL Server ``format_merge_statement``
+    typed fields and are formatted by the SQL Server ``format_merge_statement``
     override.
     """
     KIND_RESERVED = ("SQLServer",)

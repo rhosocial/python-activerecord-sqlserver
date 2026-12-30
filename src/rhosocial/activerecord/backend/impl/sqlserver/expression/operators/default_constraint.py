@@ -8,7 +8,7 @@ through an ``ALTER COLUMN ... SET DEFAULT`` clause:
         ADD CONSTRAINT [df_status] DEFAULT ('new') FOR [status]
 
 Removing it is the ordinary ``DROP CONSTRAINT [df_status]`` (the drop-by-name
-path this backend already renders). Core models ``SET DEFAULT`` as a column
+path this backend already formats). Core models ``SET DEFAULT`` as a column
 alteration, a spelling T-SQL does not have, so the ADD half is
 backend-proprietary and lives here; nothing is re-exported from core.
 
@@ -35,7 +35,7 @@ class SQLServerAddDefaultConstraintAction(AlterTableAction):
     Args:
         dialect: The dialect this action is bound to; ``None`` is accepted.
         column: The column the default applies to.
-        value: A string value, rendered inline with its quotes doubled.
+        value: A string value, formatted inline with its quotes doubled.
         constraint_name: Optional constraint name; SQL Server generates one
             when it is omitted.
     """
@@ -57,5 +57,5 @@ class SQLServerAddDefaultConstraintAction(AlterTableAction):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this action."""
+        """The dialect formatting method that formats this action."""
         return "format_add_default_constraint_action"

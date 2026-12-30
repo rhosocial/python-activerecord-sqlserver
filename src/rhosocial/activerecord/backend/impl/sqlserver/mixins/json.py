@@ -25,7 +25,7 @@ class SQLServerJSONMixin:
     def format_json_function_expression(self, expr: "BaseExpression") -> Tuple[str, tuple]:
         """Format JSON extraction using SQL Server's JSON_VALUE built-in.
 
-        The base implementation renders ``JSON_UNQUOTE(JSON_EXTRACT(...))``
+        The base implementation formats ``JSON_UNQUOTE(JSON_EXTRACT(...))``
         which is MySQL syntax. SQL Server uses ``JSON_VALUE(column, 'path')``,
         which already returns a scalar value without surrounding quotes.
 
@@ -94,7 +94,7 @@ class SQLServerJSONMixin:
         ``format_json_table_expression`` — that formatter raises
         unconditionally and points at OPENJSON. A caller that trusted the
         probe would be told a table expression was available and then get an
-        exception at render time.
+        exception at format time.
 
         OPENJSON is the supported route and it is fully implemented, through
         ``SQLServerOpenJsonExpression``; it just is not JSON_TABLE.

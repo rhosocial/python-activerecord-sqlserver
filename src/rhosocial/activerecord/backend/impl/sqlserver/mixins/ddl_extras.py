@@ -13,8 +13,8 @@ for the column form, so they cannot express ``sp_rename``); the statements here
 are the honest carrier. The default probe is separate and True because the
 action carries everything the clause needs.
 
-The rename statement validates itself where it is built -- its kind, its names
-and its column address -- so the formatter here only renders the fields it is
+The rename statement validates itself where it is created -- its kind, its names
+and its column address -- so the formatter here only formats the fields it is
 given.
 """
 
@@ -47,13 +47,13 @@ class SQLServerDDLExtrasMixin:
     def format_rename_object_statement(
         self, expr: "SQLServerRenameObjectStatement"
     ) -> Tuple[str, tuple]:
-        """Render ``EXEC sp_rename N'old', N'new', N'kind'``.
+        """Format ``EXEC sp_rename N'old', N'new', N'kind'``.
 
-        Every decision lives where the statement is built: the kind must be one
+        Every decision lives where the statement is created: the kind must be one
         of the documented words, both names must be non-empty, and a column
         rename's old name must be the three-part ``schema.table.column``
         address ``sp_rename`` resolves the column through. This formatter
-        renders the fields it is handed. Arguments are DDL literals, so they are
+        formats the fields it is handed. Arguments are DDL literals, so they are
         inlined with their quotes doubled.
         """
         if not isinstance(expr, SQLServerRenameObjectStatement):
@@ -72,7 +72,7 @@ class SQLServerDDLExtrasMixin:
     def format_add_default_constraint_action(
         self, expr: "SQLServerAddDefaultConstraintAction"
     ) -> Tuple[str, tuple]:
-        """Render ``ADD CONSTRAINT [name] DEFAULT <literal> FOR [column]``.
+        """Format ``ADD CONSTRAINT [name] DEFAULT <literal> FOR [column]``.
 
         The value is inlined because DDL carries no bind parameters; a
         non-string value is refused by name rather than coerced, so an

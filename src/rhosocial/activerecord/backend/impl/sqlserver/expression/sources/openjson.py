@@ -66,5 +66,5 @@ class SQLServerOpenJsonExpression(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that renders this OPENJSON expression."""
+        """The dialect formatter that formats this OPENJSON expression."""
         return "format_sqlserver_open_json_expression"

@@ -5,7 +5,7 @@ Provides server status information by querying SQL Server DMVs:
 sys.configurations, sys.dm_exec_sessions, sys.dm_os_performance_counters,
 sys.databases, sys.server_principals, SERVERPROPERTY().
 
-Every query below is built from expression nodes and rendered by the dialect
+Every query below is created from expression nodes and formatted by the dialect
 (org guide §16.2): this layer asks the catalogue a question, it does not spell
 the SQL. The row shapes the parsers read -- the projection order and the
 aliases -- are the ones the previous statement text produced, so the parsing
@@ -38,7 +38,7 @@ class SQLServerStatusIntrospectorMixin(SQLServerNodeBuilderMixin):
 
     @property
     def dialect(self) -> "SQLDialectBase":
-        """The dialect these status queries are rendered by."""
+        """The dialect these status queries are formatted by."""
         return self._backend.dialect
 
     def _get_vendor_name(self) -> str:
@@ -227,7 +227,7 @@ class SQLServerStatusIntrospectorMixin(SQLServerNodeBuilderMixin):
         """The current session: login, database, host, transport, TLS flag.
 
         ``SYSTEM_USER`` is the niladic value function, not a column of that
-        name, so it is built as a call with no parentheses; quoting it as an
+        name, so it is created as a call with no parentheses; quoting it as an
         identifier would ask the catalogue for a column instead.
         """
         return self._select(

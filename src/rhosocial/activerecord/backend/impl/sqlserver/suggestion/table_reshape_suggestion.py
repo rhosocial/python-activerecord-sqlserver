@@ -4,7 +4,7 @@
 SQL Server has no single in-place statement that respells a table's column,
 index and constraint set.  A reshape therefore creates a staging table from the
 caller's full ``CREATE TABLE`` declaration, copies the rows in ``INSERT ...
-SELECT`` batches the ActiveRecord layer builds, and swaps the names with two
+SELECT`` batches the ActiveRecord layer creates, and swaps the names with two
 ``sp_rename`` calls:
 
     EXEC sp_rename N'dbo.t', N't__backup', N'OBJECT'

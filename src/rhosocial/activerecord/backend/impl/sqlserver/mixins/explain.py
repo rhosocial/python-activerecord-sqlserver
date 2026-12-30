@@ -55,11 +55,11 @@ class SQLServerExplainMixin:
         return False
 
     def supports_explain_format_text(self) -> bool:
-        """``SET SHOWPLAN_TEXT ON`` renders a text plan."""
+        """``SET SHOWPLAN_TEXT ON`` formats a text plan."""
         return True
 
     def supports_explain_format_xml(self) -> bool:
-        """``SET SHOWPLAN_XML ON`` renders an XML plan."""
+        """``SET SHOWPLAN_XML ON`` formats an XML plan."""
         return True
 
     def supports_explain_format_json(self) -> bool:
@@ -94,7 +94,7 @@ class SQLServerExplainMixin:
 
         SQL Server drives plans through ``SET`` settings rather than EXPLAIN
         options, so an option this dialect cannot map must fail here instead of
-        being silently dropped from the rendered batch.
+        being silently dropped from the formatted batch.
         """
         if not options.costs and not self.supports_explain_costs():
             raise UnsupportedFeatureError(
@@ -136,7 +136,7 @@ class SQLServerExplainMixin:
 
         Raises:
             UnsupportedFeatureError: an EXPLAIN option was requested that no
-                T-SQL setting can render (see ``supports_explain_*``).
+                T-SQL setting can format (see ``supports_explain_*``).
         """
         statement_sql, statement_params = expr.statement.to_sql()
         options = expr.options

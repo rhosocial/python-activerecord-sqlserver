@@ -36,7 +36,7 @@ __all__ = ["SQLServerAlterSuggestionBase"]
 
 
 class SQLServerAlterSuggestionBase:
-    """Build SQL Server's answers for the per-operation ALTER protocols."""
+    """Create SQL Server's answers for the per-operation ALTER protocols."""
 
     # -- answer assembly --------------------------------------------------- #
 
@@ -126,7 +126,7 @@ class SQLServerAlterSuggestionBase:
 
     @staticmethod
     def _freeze(value: Any) -> Any:
-        """A comparable form of a declaration value, without rendering SQL.
+        """A comparable form of a declaration value, without formatting SQL.
 
         Declarations are fresh objects on every comparison, so identity says
         nothing and the default ``repr`` embeds an address.  The comparable form

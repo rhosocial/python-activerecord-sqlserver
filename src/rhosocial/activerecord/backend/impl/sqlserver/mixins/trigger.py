@@ -1,7 +1,7 @@
 # src/rhosocial/activerecord/backend/impl/sqlserver/mixins/trigger.py
 """SQL Server trigger DDL mixin.
 
-T-SQL triggers use a syntax distinct from the SQL:1999 form rendered by the
+T-SQL triggers use a syntax distinct from the SQL:1999 form formatted by the
 core ``TriggerMixin``: the body is an ``AS BEGIN ... END`` batch rather than
 ``EXECUTE FUNCTION``. This mixin provides the support switches and the
 formatters used by ``SQLServerCreateTriggerStatement`` /
@@ -81,7 +81,7 @@ class SQLServerTriggerDdlMixin:
             "CREATE TRIGGER",
             "requires SQL Server 2005+.",
         )
-        # The T-SQL form is rendered from this dialect's own trigger node; the
+        # The T-SQL form is formatted from this dialect's own trigger node; the
         # SQL:1999 statement (no raw ``body`` -- it names a function instead)
         # is refused by class rather than probed for the field.
         from ..expression.statements.ddl.trigger import SQLServerCreateTriggerStatement
@@ -138,7 +138,7 @@ class SQLServerTriggerDdlMixin:
             DROP TRIGGER [IF EXISTS] [schema.]name;
 
         T-SQL DROP TRIGGER does not accept an ON table clause; ``IF EXISTS``
-        is rendered on SQL Server 2016+ and refused below that floor, where
+        is formatted on SQL Server 2016+ and refused below that floor, where
         the clause does not exist.
 
         Raises:

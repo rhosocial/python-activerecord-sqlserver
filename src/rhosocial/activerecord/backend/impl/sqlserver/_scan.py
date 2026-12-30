@@ -8,7 +8,7 @@ source carries no regular-expression dependency. Tests may still use regexes to
 assert generated SQL.
 
 Each helper mirrors the corresponding regular-expression construct, so the
-parsers built on them keep the behaviour they had when they were regex based.
+parsers based on them keep the behaviour they had when they were regex based.
 """
 
 from typing import Optional, Tuple

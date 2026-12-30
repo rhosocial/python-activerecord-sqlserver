@@ -64,7 +64,7 @@ class SQLServerTransactionMixin:
         """Consume the ``wait`` / ``no_wait`` pair for one transaction expression.
 
         Returns the spelling when the probe accepts it (so a subclass with a
-        real lock-wait clause can render it), or refuses the requested spelling
+        real lock-wait clause can format it), or refuses the requested spelling
         by name when the probe declines.  Never returns a spelling the probe
         did not approve.
         """

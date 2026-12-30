@@ -61,14 +61,14 @@ class SQLServerDQLMixin:
         """Format a complete SELECT query.
 
         SQL Server refuses OFFSET/FETCH on a query without an ORDER BY. The
-        preamble is synthesized as an ``ORDER BY`` *expression* and rendered by
+        preamble is synthesized as an ``ORDER BY`` *expression* and formatted by
         the generic formatter -- the produced SQL is never patched afterwards,
         because a formatter only concatenates what the clause objects return.
         """
         from ..expression.operators.dml import SQLServerSelectIntoExpression
 
         # SELECT INTO has no generic node kind: the SQL Server node carries an
-        # extra ``select_into_table`` field. Dispatch to its own renderer here
+        # extra ``select_into_table`` field. Dispatch to its own formatter here
         # so the INTO clause is emitted by the same formatter for both direct
         # calls and ``to_sql()`` on the node.
         if isinstance(expr, SQLServerSelectIntoExpression) and expr.select_into_table:

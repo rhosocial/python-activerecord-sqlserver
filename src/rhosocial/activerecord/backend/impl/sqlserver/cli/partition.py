@@ -2,7 +2,7 @@
 """SQL Server ``partition`` command.
 
 The shared Backend CLI owns the ``partition`` vocabulary, request
-construction, rendering and exit codes. This module supplies what only SQL
+construction, formatting and exit codes. This module supplies what only SQL
 Server can answer: the adapter (this repo's connection flags,
 ``SQLServerBackend``, a ``Table`` resolver and the plan reader its suggestion
 layer expects) and extra verbs for the vendor objects outside the shared
@@ -117,7 +117,7 @@ class SQLServerPartitionCliAdapter:
         return _parse_plan(text)
 
     def make_plan(self, dialect: Any, fields: Sequence[str]) -> Dict[str, Any]:
-        """Build one opaque plan from repeated ``--plan-field`` values.
+        """Create one opaque plan from repeated ``--plan-field`` values.
 
         Each flag carries ``NAME=VALUE[;NAME=VALUE...]``; later fields win, so
         a caller can start from a base plan and override one entry.
@@ -128,7 +128,7 @@ class SQLServerPartitionCliAdapter:
         return plan
 
     def make_subpartition(self, dialect: Any, text: str) -> None:
-        """SQL Server has no subpartitioning, so there is nothing to build."""
+        """SQL Server has no subpartitioning, so there is nothing to create."""
         return None
 
 
@@ -266,7 +266,7 @@ def create_parser(subparsers: Any) -> None:
 
 
 def _cell(value: Any) -> str:
-    """Render one query cell for the plain-text table."""
+    """Format one query cell for the plain-text table."""
     if value is None:
         return "-"
     if isinstance(value, bool):
@@ -304,7 +304,7 @@ def _partition_records(rows: Iterable[Dict[str, Any]]) -> List[Dict[str, Any]]:
 
     The normaliser reads several catalogue spellings, so the structured
     ``bound`` and the flat ``lower``/``upper``/``values`` fields are both
-    filled: a backend that reports one shape still renders.  ``size_bytes`` is
+    filled: a backend that reports one shape still formats.  ``size_bytes`` is
     the page count converted, because SQL Server reports pages rather than
     bytes.
     """
@@ -334,7 +334,7 @@ def _format_partition_rows(rows: Iterable[Dict[str, Any]], out: TextIO) -> int:
     """Print a partition listing through the shared rich view.
 
     Falls back to the aligned plain-text table when rich -- or a core without
-    the partition renderer -- is unavailable, so the listing is never lost.
+    the partition formatter -- is unavailable, so the listing is never lost.
     """
     rows = list(rows)
     try:
@@ -496,7 +496,7 @@ def _run_extra(args: argparse.Namespace, out: TextIO) -> int:
     try:
         try:
             backend.introspect_and_adapt()
-        except Exception:  # noqa: BLE001 -- an unadapted dialect still renders
+        except Exception:  # noqa: BLE001 -- an unadapted dialect still formats
             pass
         return _EXTRA_HANDLERS[args.partition_command](args, backend, out)
     except Exception as error:  # noqa: BLE001 -- reported as the CLI's exit code

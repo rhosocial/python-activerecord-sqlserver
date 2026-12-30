@@ -2,7 +2,7 @@
 """SQL Server constraint-state capability contract.
 
 The probe and the two formatters live in one protocol: a backend that claims
-``CHECK`` / ``NOCHECK CONSTRAINT`` must render both state verbs, and each
+``CHECK`` / ``NOCHECK CONSTRAINT`` must format both state verbs, and each
 formatter takes exactly its own node.
 """
 

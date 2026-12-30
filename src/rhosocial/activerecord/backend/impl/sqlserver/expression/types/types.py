@@ -3,12 +3,12 @@
 
 Backend-specific types carry the ``sqlserver_`` prefix in their ``name``
 attribute.  Core types (inherited from ``rhosocial.activerecord.backend.expression.types``)
-retain their pure names and are rendered to SQL Server syntax by the dialect's
+retain their pure names and are formatted to SQL Server syntax by the dialect's
 ``format_data_type_<name>`` methods.
 
 Every class here is anchored to the core concept it *is*: T-SQL spells some of
 those concepts differently and adds a few the standards do not have, but none of
-them is a different concept.  The classes that exist rather than being rendered
+them is a different concept.  The classes that exist rather than being formatted
 by name alone are the ones where the written word cannot be reached from the
 core type — ``NVARCHAR``/``NCHAR`` (SQL Server keeps national character data in
 its own types), ``VARBINARY(n)``/``IMAGE``, ``UNIQUEIDENTIFIER``, ``TINYINT``,
@@ -99,7 +99,7 @@ class SQLServerVarBinaryType(VarBinaryType):
 
     ``n`` is capped at 8000 bytes; the unbounded spelling is ``VARBINARY(MAX)``
     (:class:`SQLServerVarBinaryMaxType`).  T-SQL's own default for a declared
-    ``VARBINARY`` is one byte, but this backend renders 255 when no length was
+    ``VARBINARY`` is one byte, but this backend formats 255 when no length was
     given, matching what it does for ``VARCHAR`` and ``NVARCHAR`` — the default
     is the dialect's, not the server's, and it is visible in the DDL either way.
 
@@ -171,7 +171,7 @@ class SQLServerXmlType(XmlType):
 
     The associated XML Schema Collection is a column attribute, not part of the
     type's identity, so it does not appear here.  ``SQLServerXmlType`` and the
-    core ``XmlType`` render the same SQL under their own namespaced names.
+    core ``XmlType`` format the same SQL under their own namespaced names.
     """
     KIND_RESERVED = ("SQLServer",)
 
@@ -229,7 +229,7 @@ class SQLServerBitType(BooleanType):
 
     Its base is :class:`BooleanType` — the concept — while
     ``format_data_type_sqlserver_bit`` and ``format_data_type_boolean`` are two
-    names for one rendered word, because the framework models the concept and
+    names for one formatted word, because the framework models the concept and
     this backend's own spelling separately.  The ``spelling`` argument is the
     concept's own (``boolean`` / ``bool``), not T-SQL's ``BIT``: ``BIT`` is the
     backend's word for the type, and it belongs to this class's ``name``.
@@ -254,7 +254,7 @@ class SQLServerUniqueIdentifierType(UUIDType):
     the ``sqlserver_uniqueidentifier`` name keeps the dispatch keys of this
     backend's ``format_data_type_*`` family isolated from the others'.
     ``suggest_substitute_types()["uuid"]`` points at it — a substitute that names a
-    type this dialect really renders, which is the only kind of substitute the
+    type this dialect really formats, which is the only kind of substitute the
     contract allows.
     """
     KIND_RESERVED = ("SQLServer",)

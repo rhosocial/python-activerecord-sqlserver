@@ -57,7 +57,7 @@ class SQLServerSchemaMixin:
 
         Raises:
             TypeError: ``expr.schema`` is not a Schema. A table handed here
-                would render as a well-formed ``CREATE SCHEMA`` over that
+                would format as a well-formed ``CREATE SCHEMA`` over that
                 table's name.
             UnsupportedFeatureError: If ``IF NOT EXISTS`` was requested.
         """
@@ -83,7 +83,7 @@ class SQLServerSchemaMixin:
         """Format DROP SCHEMA for SQL Server.
 
         SQL Server requires schema to be empty before dropping. ``IF EXISTS``
-        is rendered on SQL Server 2016+ and refused below that floor, where
+        is formatted on SQL Server 2016+ and refused below that floor, where
         the clause does not exist; neither ``CASCADE`` nor ``RESTRICT`` is in
         the T-SQL grammar (measured refused on 2019 / 2022 / 2025), and this
         override replaces core's gated formatter, so an explicitly requested
@@ -91,7 +91,7 @@ class SQLServerSchemaMixin:
 
         Raises:
             TypeError: ``expr.schema`` is not a Schema. A table handed here
-                would render as a well-formed ``DROP SCHEMA`` over that table's
+                would format as a well-formed ``DROP SCHEMA`` over that table's
                 name.
             UnsupportedFeatureError: If ``IF EXISTS`` was requested below
                 SQL Server 2016, or if CASCADE or RESTRICT was requested.

@@ -82,7 +82,7 @@ class SQLServerRoutineMixin:
         dot left in is accepted too, which is why the name may arrive either as
         one dotted string or as a name plus a separate schema. Both are read
         into the same :class:`Procedure` / :class:`Function` object and
-        rendered through the shared qualified-name entry point; a name that
+        formatted through the shared qualified-name entry point; a name that
         supplies both ways at once is rejected there rather than resolved one
         way or the other.
         """
@@ -102,7 +102,7 @@ class SQLServerRoutineMixin:
         Raises:
             TypeError: A parameter is neither a string nor a dict. A parameter is
                 part of the statement's signature rather than a bind value, so a
-                wrong kind cannot render.
+                wrong kind cannot format.
         """
         parts = []
         for param in parameters:
@@ -214,7 +214,7 @@ class SQLServerRoutineMixin:
             DROP PROCEDURE [IF EXISTS] [schema.]name;
             DROP FUNCTION  [IF EXISTS] [schema.]name;
 
-        ``IF EXISTS`` is rendered only on SQL Server 2016+.
+        ``IF EXISTS`` is formatted only on SQL Server 2016+.
         """
         kind = expr.kind.upper()
         if kind not in _ROUTINE_KINDS:

@@ -93,8 +93,8 @@ class SQLServerGraphMixin:
         parts = []
         if expr.name:
             parts.append(f"CONSTRAINT {self.format_identifier(expr.name)}")
-        # The two endpoints are graph *node* tables, so they are rendered as
-        # NodeTable objects: same three slots, same one rendering path, and the
+        # The two endpoints are graph *node* tables, so they are formatted as
+        # NodeTable objects: same three slots, same one formatting path, and the
         # kind now says what they are.
         from_table = self.qualified_object_name(NodeTable, expr.from_table)
         to_table = self.qualified_object_name(NodeTable, expr.to_table)
@@ -230,7 +230,7 @@ class SQLServerGraphMixin:
         """Format a ``<table> FOR PATH [AS <alias>]`` FROM item.
 
         A graph node or edge table is an ordinary schema-scoped table, so the
-        name is rendered as a :class:`Table` object -- catalog, schema and name
+        name is formatted as a :class:`Table` object -- catalog, schema and name
         -- rather than assembled from the raw ``table`` string.
         """
         if not self.supports_shortest_path():

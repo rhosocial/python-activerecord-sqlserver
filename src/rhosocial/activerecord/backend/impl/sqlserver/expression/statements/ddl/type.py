@@ -86,12 +86,12 @@ class SQLServerTableTypeDefinition(TypeDefinition):
 
     ``constraints`` and ``table_constraints`` are two spellings of the same
     list (the latter exists to match the model-level naming) and are mutually
-    exclusive. Both spellings reach the *same* rendering state, so the generic
+    exclusive. Both spellings reach the *same* formatting state, so the generic
     introspection-based ``get_params()`` is the whole serialization story:
     ``__init__`` stores the merged list under the slot belonging to the
     parameter the caller actually used and leaves the other slot ``None``, so
     ``get_params()`` emits ``constraints=[...], table_constraints=None`` (or
-    the reverse) and the reconstruction takes the same branch. Renderers read
+    the reverse) and the reconstruction takes the same branch. Formatters read
     :attr:`constraint_definitions`, never one particular spelling's slot.
     """
     KIND_RESERVED = ("SQLServer",)

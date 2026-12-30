@@ -3,7 +3,7 @@
 
 The version table and the support predicate stay on
 :class:`~...mixins.function.SQLServerFunctionMixin`; this mixin reads them at
-call time and reports which catalogue entries this dialect renders.
+call time and reports which catalogue entries this dialect formats.
 """
 
 from rhosocial.activerecord.backend.suggestion.definitions import (
@@ -33,7 +33,7 @@ class SQLServerFunctionSuggestionMixin:
     def suggest_functions(
         self, request: FunctionRequest = _DEFAULT_FUNCTION_REQUEST
     ) -> FunctionSuggestion:
-        """Return the supported SQL function names this dialect renders.
+        """Return the supported SQL function names this dialect formats.
 
         The result is the supported set, not a per-name flag table: only names
         whose version predicate answers ``True`` are included. It combines the

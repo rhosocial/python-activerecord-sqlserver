@@ -194,8 +194,8 @@ class SQLServerTypeDDLMixin(UserDefinedTypeMixin):
 
         ``sp_rename`` names the type as text -- its first argument is a string
         literal -- so this is the one place a TYPE name still arrives as a name
-        plus a separate schema. The name is built as a :class:`Type` object and
-        rendered through the shared qualified-name entry point rather than
+        plus a separate schema. The name is created as a :class:`Type` object and
+        formatted through the shared qualified-name entry point rather than
         joined here.
 
         A ``.`` inside ``type_name`` is part of the identifier, not a
@@ -224,7 +224,7 @@ class SQLServerTypeDDLMixin(UserDefinedTypeMixin):
 
         Raises:
             TypeError: ``value`` is not a string. Anything else would reach
-                ``str.replace`` or render as a literal of the wrong sort.
+                ``str.replace`` or format as a literal of the wrong sort.
         """
         if not isinstance(value, str):
             raise TypeError("sp_rename arguments must be strings")
@@ -235,12 +235,12 @@ class SQLServerTypeDDLMixin(UserDefinedTypeMixin):
         column: ColumnDefinition,
         memory_optimized: bool,
     ) -> Tuple[str, tuple]:
-        """Render one column of a table TYPE.
+        """Format one column of a table TYPE.
 
         Raises:
             TypeError: ``column`` is not a ColumnDefinition. The definition is
-                built from a declared list rather than named one at a time, so a
-                wrong kind here would render as a well-formed column.
+                created from a declared list rather than named one at a time, so a
+                wrong kind here would format as a well-formed column.
         """
         if not isinstance(column, ColumnDefinition):
             raise TypeError("table TYPE columns must be ColumnDefinition instances")
@@ -306,7 +306,7 @@ class SQLServerTypeDDLMixin(UserDefinedTypeMixin):
         constraint: TableConstraint,
         memory_optimized: bool,
     ) -> Tuple[str, tuple]:
-        """Render one constraint of a table TYPE.
+        """Format one constraint of a table TYPE.
 
         Raises:
             TypeError: ``constraint`` is not a TableConstraint.
@@ -391,7 +391,7 @@ class SQLServerTypeDDLMixin(UserDefinedTypeMixin):
         index: IndexDefinition,
         memory_optimized: bool,
     ) -> Tuple[str, tuple]:
-        """Render one index of a table TYPE.
+        """Format one index of a table TYPE.
 
         Raises:
             TypeError: ``index`` is not an IndexDefinition.
@@ -592,7 +592,7 @@ class SQLServerTypeDDLMixin(UserDefinedTypeMixin):
         Raises:
             TypeError: ``expr`` is not a CreateTypeStatement.
             TypeError: ``expr.type`` is not a Type. A table handed here would
-                render as a well-formed ``CREATE TYPE`` over that table's name.
+                format as a well-formed ``CREATE TYPE`` over that table's name.
             TypeError: ``expr.definition`` is not a TypeDefinition.
         """
         if not isinstance(expr, CreateTypeStatement):
@@ -654,7 +654,7 @@ class SQLServerTypeDDLMixin(UserDefinedTypeMixin):
         Raises:
             TypeError: ``expr`` is not a DropTypeStatement.
             TypeError: ``expr.type`` is not a Type. A table handed here would
-                render as a well-formed ``DROP TYPE`` over that table's name.
+                format as a well-formed ``DROP TYPE`` over that table's name.
         """
         if not isinstance(expr, DropTypeStatement):
             raise TypeError("expr must be a DropTypeStatement")
@@ -695,12 +695,12 @@ class SQLServerTypeDDLMixin(UserDefinedTypeMixin):
         self,
         expr: TypeDefinition,
     ) -> Tuple[str, tuple]:
-        """Render the body of a CREATE TYPE, whatever kind of definition it is.
+        """Format the body of a CREATE TYPE, whatever kind of definition it is.
 
         Raises:
             TypeError: ``expr`` is not a TypeDefinition. CREATE TYPE holds the
                 definition in its own slot rather than naming one, so a wrong kind
-                here would render as a well-formed type body.
+                here would format as a well-formed type body.
         """
         if not isinstance(expr, TypeDefinition):
             raise TypeError("expr must be a TypeDefinition instance")
@@ -760,7 +760,7 @@ class SQLServerTypeDDLMixin(UserDefinedTypeMixin):
         the ``Type`` object ``CREATE TYPE`` takes, and found no field of that
         name. Both belong to :class:`SQLServerRenameTypeStatement`: ``sp_rename``
         names its target as a string literal, so this statement never took the
-        object. The name is turned into a :class:`Type` and rendered through the
+        object. The name is turned into a :class:`Type` and formatted through the
         shared entry point by :meth:`_type_object_name` precisely so that the
         literal is spelled the way every other name is.
 

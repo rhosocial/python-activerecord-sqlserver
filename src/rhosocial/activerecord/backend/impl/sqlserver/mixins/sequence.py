@@ -42,7 +42,7 @@ class SQLServerSequenceMixin:
         """Format NEXT VALUE FOR expression (SQL Server 2012+).
 
         Args:
-            expr: The ``SQLServerNextValueForExpression`` to render.
+            expr: The ``SQLServerNextValueForExpression`` to format.
 
         Returns:
             Tuple of (SQL string, params tuple) such as
@@ -59,7 +59,7 @@ class SQLServerSequenceMixin:
         # The expression holds one flat name string, and
         # ``NEXT VALUE FOR dbo.my_seq`` is the documented spelling for a
         # schema-qualified sequence. The namespace is therefore read out of the
-        # text once, into a Sequence object, and rendered from there -- the
+        # text once, into a Sequence object, and formatted from there -- the
         # formatter itself never re-derives which part is the schema.
         quoted = self.qualified_object_name_from_dotted(Sequence, expr.sequence_name)
 

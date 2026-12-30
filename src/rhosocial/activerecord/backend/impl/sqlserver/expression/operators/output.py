@@ -31,7 +31,7 @@ class SQLServerOutputInsertedExpression(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that renders this OUTPUT INSERTED reference."""
+        """The dialect formatter that formats this OUTPUT INSERTED reference."""
         return "format_sqlserver_output_inserted_expression"
 
 
@@ -54,5 +54,5 @@ class SQLServerOutputDeletedExpression(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that renders this OUTPUT DELETED reference."""
+        """The dialect formatter that formats this OUTPUT DELETED reference."""
         return "format_sqlserver_output_deleted_expression"

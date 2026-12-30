@@ -6,7 +6,7 @@ Set-operation *formatting* is provided by the core
 as a word form (``union`` / ``union_all`` / ``intersect`` / ``except``) and
 nothing else, so the trailing ``alias`` / ``ORDER BY`` / ``OFFSET FETCH`` /
 ``FOR UPDATE`` parameters the old override read are gone, and T-SQL spells all
-four operations exactly as the shared renderer writes them. The override that
+four operations exactly as the shared formatter writes them. The override that
 used to live here has therefore been removed along with the node fields it
 read; this file keeps the capability declarations.
 """

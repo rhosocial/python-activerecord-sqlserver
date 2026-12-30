@@ -65,7 +65,7 @@ class SQLServerDatabaseMixin:
 
         Raises:
             TypeError: ``expr.database`` is not a Database. A schema or a table
-                handed here would render as a well-formed ``CREATE DATABASE``
+                handed here would format as a well-formed ``CREATE DATABASE``
                 over that object's name.
         """
         if not isinstance(expr.database, Database):
@@ -88,7 +88,7 @@ class SQLServerDatabaseMixin:
 
         Raises:
             TypeError: ``expr.database`` is not a Database. A schema handed here
-                would render as a well-formed ``DROP DATABASE`` over that
+                would format as a well-formed ``DROP DATABASE`` over that
                 schema's name.
         """
         if not isinstance(expr.database, Database):
@@ -105,7 +105,7 @@ class SQLServerDatabaseMixin:
 
         Raises:
             TypeError: ``expr.database`` is not a Database. A schema handed here
-                would render as a well-formed ``ALTER DATABASE`` over that
+                would format as a well-formed ``ALTER DATABASE`` over that
                 schema's name.
         """
         from rhosocial.activerecord.backend.expression.statements import AlterDatabaseAction

@@ -16,7 +16,7 @@ class SQLServerTableHint:
 
     A hint is a parameter of the clause that carries it, not a node of its own:
     it holds the word and nothing else. The clause's dialect formatter reads
-    ``name`` and joins the words, so this value never renders SQL.
+    ``name`` and joins the words, so this value never formats SQL.
 
     Attributes:
         name: Hint name (e.g., 'NOLOCK', 'UPDLOCK', 'READPAST', 'HOLDLOCK')
@@ -65,5 +65,5 @@ class SQLServerTableHintClause(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that renders this WITH (...) hint clause."""
+        """The dialect formatter that formats this WITH (...) hint clause."""
         return "format_sqlserver_table_hint_clause"

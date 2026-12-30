@@ -4,7 +4,7 @@ SQL Server aggregate function factories.
 
 Functions: max_, min_, avg
 
-Each factory builds the core's classed aggregate node, which owns its kind
+Each factory creates the core's classed aggregate node, which owns its kind
 and dispatches to its own dialect formatter (core 9b559030); the generic
 ``FunctionCall`` is reserved for UDFs (core c5210245).
 """

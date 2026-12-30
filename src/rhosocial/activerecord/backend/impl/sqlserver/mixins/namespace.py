@@ -1,18 +1,18 @@
 # src/rhosocial/activerecord/backend/impl/sqlserver/mixins/namespace.py
 """SQL Server namespaces: which levels a name carries, and how it is validated.
 
-SQL Server is the only engine in this family that renders all three namespace
+SQL Server is the only engine in this family that formats all three namespace
 slots at once -- ``[catalog].[schema].[name]`` -- so this backend is where the
-schema-object layer gets exercised end to end. The rendering itself is core's:
+schema-object layer gets exercised end to end. The formatting itself is core's:
 each object kind declares a ``format_<kind>_object`` and the matching
 ``*NameMixin`` implements it on top of
 :meth:`NamespaceMixin.format_qualified_name`.
 What this mixin supplies is everything core leaves to the engine -- that a
-catalog exists above the schema, that both are rendered, and that an identifier
+catalog exists above the schema, that both are formatted, and that an identifier
 is capped at 128 characters.
 
 Two names exist for one object, and each is a named method rather than a string
-built inside a formatter:
+created inside a formatter:
 
 ``<kind>Object.to_sql()``
     Bracketed: ``[catalog].[schema].[name]``. The ordinary identifier form,
@@ -30,7 +30,7 @@ carries; ``format_qualified_name`` spells the name, joining the levels with
 ``separator``. SQL Server wants the default ``.`` -- the brackets come from
 ``format_identifier``, not from the join -- so this mixin inherits the
 separator rather than restating it, and overrides only what SQL Server knows
-that core does not: that both levels exist, that both are rendered, and that an
+that core does not: that both levels exist, that both are formatted, and that an
 identifier is capped at 128 characters whatever level it sits at.
 
 Core offers no third operation, and the ``OBJECT_ID`` call site needs one:
@@ -38,7 +38,7 @@ join the name *without* quoting each level. That gap is why
 :attr:`object_id_separator` and :meth:`format_object_id_name` exist
 here rather than in core. The reasoning is recorded at both.
 
-The helpers that build objects from a flat name live here too, because several
+The helpers that create objects from a flat name live here too, because several
 SQL Server-specific expressions (partition functions and schemes, routines,
 triggers, ``NEXT VALUE FOR``) are handed their target as text rather than as an
 object, and the namespace has to be read out of that text exactly once.
@@ -96,11 +96,11 @@ class SQLServerNamespaceMixin(NamespaceMixin):
         return True
 
     def supports_catalog_qualification(self) -> bool:
-        """SQL Server renders the catalog when a name carries one."""
+        """SQL Server formats the catalog when a name carries one."""
         return True
 
     def supports_schema_qualification(self) -> bool:
-        """SQL Server renders the schema when a name carries one.
+        """SQL Server formats the schema when a name carries one.
 
         Distinct from :meth:`supports_schema`, which asks whether the engine has
         schemas at all -- ``dbo`` does, and ``CREATE SCHEMA`` is spelled. This
@@ -141,7 +141,7 @@ class SQLServerNamespaceMixin(NamespaceMixin):
             )
 
     # ------------------------------------------------------------------
-    # Building objects out of a flat name
+    # Constructing objects out of a flat name
     # ------------------------------------------------------------------
 
     def schema_object(
@@ -169,9 +169,9 @@ class SQLServerNamespaceMixin(NamespaceMixin):
             catalog_name: Outer namespace, or ``None`` for the current
                 database.
             schema_name: Inner namespace, or ``None`` for the default schema.
-            catalog_need_quote: Whether the catalog is quoted when rendered.
-            schema_need_quote: Whether the schema is quoted when rendered.
-            name_need_quote: Whether the name is quoted when rendered.
+            catalog_need_quote: Whether the catalog is quoted when formatted.
+            schema_need_quote: Whether the schema is quoted when formatted.
+            name_need_quote: Whether the name is quoted when formatted.
             temporary: Whether the table is a ``#``-prefixed temporary. Only
                 :class:`SQLServerTable` can be temporary, and asking any other
                 kind is an error rather than a silently ignored flag.
@@ -209,7 +209,7 @@ class SQLServerNamespaceMixin(NamespaceMixin):
         """The bracketed SQL name of the ``kind`` object called ``name``.
 
         This is the bridge for the SQL Server-specific expressions that are
-        handed their target as text: the object is built, then rendered through
+        handed their target as text: the object is created, then formatted through
         its own ``format_<kind>_object``, which is the same path a statement
         takes for an object it was given directly. ``slots`` are the keyword
         arguments of :meth:`schema_object`.
@@ -231,7 +231,7 @@ class SQLServerNamespaceMixin(NamespaceMixin):
         inline -- ``"dbo.pf_sales"`` is a documented way to spell a
         schema-qualified partition function. This is the one place a namespace
         is read back out of text: the parts fill the object's fixed slots from
-        the right, and the object is then rendered like every other name.
+        the right, and the object is then formatted like every other name.
 
         Args:
             kind: The object class naming what the name refers to.
@@ -291,7 +291,7 @@ class SQLServerNamespaceMixin(NamespaceMixin):
     # hard-coded in the middle of one method that also did all the checking.
     # ``format_object_id_name`` could not use that method, because it needs a
     # name with no brackets, and it worked around the exclusion by joining the
-    # slots itself: ``".".join(...)``, bypassing the rendering *and* the
+    # slots itself: ``".".join(...)``, bypassing the formatting *and* the
     # checks. That is a policy leak with a live failure mode -- if the join were
     # ever lost, or if a slot were added, ``OBJECT_ID`` would return NULL for a
     # table that plainly exists, no test would notice, and no statement would

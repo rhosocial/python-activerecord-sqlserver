@@ -8,7 +8,7 @@ SQL Server adds table-level options that have no generic equivalent:
   memory-optimized table.
 
 These live on ``SQLServerCreateTableOptions`` (deriving the generic
-``CreateTableOptions``) and are rendered by the SQL Server
+``CreateTableOptions``) and are formatted by the SQL Server
 ``format_create_table_statement`` override.
 """
 

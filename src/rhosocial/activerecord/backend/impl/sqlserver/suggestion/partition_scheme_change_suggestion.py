@@ -3,7 +3,7 @@
 
 Table partitioning itself is native on SQL Server 2008+ and is an Enterprise
 feature (Developer and Evaluation are licensed for the same feature set), so
-there *are* partition functions, schemes and ``SWITCH`` statements to render.
+there *are* partition functions, schemes and ``SWITCH`` statements to format.
 Capability is not the question here: no chain of those nodes is a complete
 scheme change.
 
@@ -18,7 +18,7 @@ table itself is partitioned. To repartition a partitioned table, use
 back, and there is no in-place ``ALTER TABLE ... ON new_scheme``.
 
 Changing a table's scheme therefore needs a data-preserving rebuild/migration
-plan: build the destination table ON the new scheme, switch the staged data
+plan: create the destination table ON the new scheme, switch the staged data
 back into the destination partition (an explicit SWITCH-back step), put the
 destination in the live table's place, and only then drop the old scheme and
 function -- which cannot be dropped while the live table still uses them. A

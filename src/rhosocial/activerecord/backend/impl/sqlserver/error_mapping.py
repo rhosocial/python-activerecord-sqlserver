@@ -10,7 +10,7 @@ parsing the message again.
 pyodbc 5.x raises DB-API exceptions whose ``args`` are normally
 ``(sqlstate, message)``; the SQL Server native error number is embedded in the
 message as ``[2627]`` or ``(2627)``. The helpers below accept either form, so
-synthetic exceptions built for tests resolve the same way as driver-raised
+synthetic exceptions created for tests resolve the same way as driver-raised
 ones.
 """
 

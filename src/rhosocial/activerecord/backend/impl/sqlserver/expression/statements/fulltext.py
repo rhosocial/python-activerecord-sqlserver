@@ -26,7 +26,7 @@ class SQLServerCreateFullTextCatalogStatement(BaseExpression):
 
     Attributes:
         catalog_name: Name of the full-text catalog.
-        is_default: Whether to render ``AS DEFAULT`` (sets the default catalog
+        is_default: Whether to format ``AS DEFAULT`` (sets the default catalog
             for the database).
 
     Example:
@@ -54,7 +54,7 @@ class SQLServerCreateFullTextCatalogStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that renders this CREATE FULLTEXT CATALOG."""
+        """The dialect formatter that formats this CREATE FULLTEXT CATALOG."""
         return "format_create_full_text_catalog_statement"
 
 
@@ -83,7 +83,7 @@ class SQLServerDropFullTextCatalogStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that renders this DROP FULLTEXT CATALOG."""
+        """The dialect formatter that formats this DROP FULLTEXT CATALOG."""
         return "format_drop_full_text_catalog_statement"
 
 
@@ -133,7 +133,7 @@ class SQLServerCreateFullTextIndexStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that renders this CREATE FULLTEXT INDEX."""
+        """The dialect formatter that formats this CREATE FULLTEXT INDEX."""
         return "format_create_full_text_index_statement"
 
 
@@ -162,5 +162,5 @@ class SQLServerDropFullTextIndexStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that renders this DROP FULLTEXT INDEX."""
+        """The dialect formatter that formats this DROP FULLTEXT INDEX."""
         return "format_drop_full_text_index_statement"

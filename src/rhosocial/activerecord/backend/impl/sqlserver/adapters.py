@@ -423,7 +423,7 @@ class SQLServerGeometryAdapter(GeometryAdapterBase):
     ("Implicit conversion from data type varchar to geometry is not allowed").
     SQL Server requires the parameter to be wrapped, e.g.
     ``geometry::STGeomFromText(?, 4326)``. An ORM placeholder alone is therefore
-    not sufficient; call :meth:`bind_expression` to build the wrapper expression
+    not sufficient; call :meth:`bind_expression` to create the wrapper expression
     and bind the WKT text produced by :meth:`to_database` to it.
     """
 
@@ -519,7 +519,7 @@ class SQLServerBitStringAdapter(BitStringAdapterBase):
     (``VARCHAR``/``NVARCHAR``). Raw bytes can only represent whole bytes, so a
     bit string whose ``bit_length`` is not a multiple of 8 loses its exact
     length in the binary representation. The text target keeps the exact
-    length: :meth:`BitString.to_bits` renders the significant bits (including
+    length: :meth:`BitString.to_bits` formats the significant bits (including
     leading zeros), and :meth:`_decode` accepts that form unchanged.
     """
 
@@ -612,7 +612,7 @@ class SQLServerIPAddressAdapter(IPAddressAdapterBase):
 
     SQL Server has no IP address type; the value is stored in ``VARCHAR``/``NVARCHAR``
     as the canonical compressed text (``192.0.2.1`` / ``2001:db8::1``), which is
-    what the neutral :class:`IPAddress` renders and parses. The base class supplies
+    what the neutral :class:`IPAddress` formats and parses. The base class supplies
     the three conversion methods; only the two hooks below are backend-specific.
     """
 

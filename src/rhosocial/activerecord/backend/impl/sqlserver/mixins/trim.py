@@ -6,7 +6,7 @@ compatibility level. Up to 2019 (15.x) -- and in Azure Synapse Analytics -- the
 only spelling is ``TRIM([characters FROM] string)``, which always trims both
 ends and puts the character set *before* the operand. SQL Server 2022 (16.x)
 added the ``LEADING`` / ``TRAILING`` / ``BOTH`` keywords, but only at database
-compatibility level 160, so the ANSI default form the core renderer emits is
+compatibility level 160, so the ANSI default form the core formatter emits is
 not portable even on the newest server. The mapping therefore keeps the
 operand order SQL Server had first and encodes the direction in the name:
 
@@ -18,7 +18,7 @@ operand order SQL Server had first and encodes the direction in the name:
 (16.x) at compatibility level 160 as well; on an earlier server that form is
 refused by the engine. This mixin does not attempt to version-gate: the
 dialect has no mechanism for a per-expression support switch, and the
-rendering is recorded here instead.
+formatting is recorded here instead.
 
 Everything else about the node (the operands' parameters in order, the
 optional alias) is the default's.
@@ -30,7 +30,7 @@ if TYPE_CHECKING:  # pragma: no cover
 
 
 class SQLServerTrimMixin:
-    """Mixin rendering the TRIM family as SQL Server's TRIM/LTRIM/RTRIM."""
+    """Mixin formatting the TRIM family as SQL Server's TRIM/LTRIM/RTRIM."""
 
     #: TRIM is a spelling contract, not a gated capability.
     __capability_gate__ = False

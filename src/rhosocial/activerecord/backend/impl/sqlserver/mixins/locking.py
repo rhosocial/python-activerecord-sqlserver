@@ -25,9 +25,9 @@ class SQLServerLockingMixin:
     def supports_for_update_nowait(self) -> bool:
         """SQL Server has no ``FOR UPDATE NOWAIT``; the flag is refused.
 
-        Locking is rendered as table hints. The backend does not translate the
+        Locking is formatted as table hints. The backend does not translate the
         flag to the ``NOWAIT`` table hint, so answering ``True`` here would
-        promise a statement this formatter never renders -- the flag would be
+        promise a statement this formatter never formats -- the flag would be
         dropped and the caller would wait exactly when they asked not to.
         """
         return False
@@ -48,7 +48,7 @@ class SQLServerLockingMixin:
         is achieved through table hints: WITH (UPDLOCK, ROWLOCK) etc.
 
         Every modifier the clause carries is gated on its own probe: a flag the
-        caller set either appears in the rendered hints or is refused here. None
+        caller set either appears in the formatted hints or is refused here. None
         is dropped silently, because a dropped ``NOWAIT`` waits and a dropped
         ``OF`` lock list locks more rows than the caller asked for.
         """
@@ -86,10 +86,10 @@ class SQLServerLockingMixin:
         """Format a ``WITH (hint, ...)`` table hint clause.
 
         The clause holds hint *values* -- each is a word, not a node -- so the
-        formatter reads ``name`` off each one rather than asking it to render
+        formatter reads ``name`` off each one rather than asking it to format
         itself.
 
-        An empty clause renders as the empty string: the clause is a suffix on a
+        An empty clause formats as the empty string: the clause is a suffix on a
         table reference, and "no hints" means there is nothing to append.
         """
         if not expr.hints:

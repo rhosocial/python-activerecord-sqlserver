@@ -277,7 +277,7 @@ def _run(backend, dialect, steps: Iterable[Step], apply: bool) -> Summary:
 
 
 def _preview_statement(statement: Any) -> str:
-    """Render one planned statement, or say who materialises it."""
+    """Format one planned statement, or say who materialises it."""
     if statement is None:
         return "<statement built by the derivation layer>"
     try:

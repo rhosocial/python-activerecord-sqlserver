@@ -1,9 +1,9 @@
 # src/rhosocial/activerecord/backend/impl/sqlserver/suggestion/substitute_type_suggestion.py
-"""SQL Server's substitute answers for core concepts it cannot render.
+"""SQL Server's substitute answers for core concepts it cannot format.
 
 ``binary`` / ``varbinary``, ``interval``, ``array``, ``enum``, ``jsonb``,
 ``timetz`` and ``uuid`` each name a class this server does store. The keys stay
-disjoint from the rendered concepts because a type that is rendered needs no
+disjoint from the formatted concepts because a type that is formatted needs no
 substitute; the reasoning for every entry is carried on
 :meth:`suggest_substitute_types`.
 """
@@ -33,9 +33,9 @@ class SQLServerSubstituteTypeSuggestionMixin:
         """Concepts SQL Server cannot spell, and what it stores instead (D9).
 
         Returns a mapping ``{<generic name>: SubstituteTypeEntry}`` for every
-        core type this dialect does **not** render.  Keys are disjoint from the
-        framework-modelled types this dialect renders, and every entry is valued
-        with a class this dialect really renders -- a suggestion the backend
+        core type this dialect does **not** format.  Keys are disjoint from the
+        framework-modelled types this dialect formats, and every entry is valued
+        with a class this dialect really formats -- a suggestion the backend
         cannot produce would trade a clear "unsupported" for a worse one, one
         whose advice does not work.
 
@@ -45,7 +45,7 @@ class SQLServerSubstituteTypeSuggestionMixin:
             ``IMAGE``.  The framework models three byte concepts and only one of
             them has a T-SQL word of its own, so both the fixed- and
             variable-length concepts name the unbounded one -- which is what
-            ``BlobType`` renders.  A length on such a column is a fact about the
+            ``BlobType`` formats.  A length on such a column is a fact about the
             column, not about a type.
 
         ``interval``
@@ -62,7 +62,7 @@ class SQLServerSubstituteTypeSuggestionMixin:
 
         ``enum``
             SQL Server has no enum.  The value is stored as text and constrained
-            by a ``CHECK``, so the nearest type this dialect renders is a string
+            by a ``CHECK``, so the nearest type this dialect formats is a string
             column.
 
         ``jsonb``
@@ -79,12 +79,12 @@ class SQLServerSubstituteTypeSuggestionMixin:
         ``uuid``
             SQL Server **does** have the type, under another name:
             ``UNIQUEIDENTIFIER``, which is this backend's own class.  It is named
-            here rather than rendered under the core ``uuid`` name because T-SQL
+            here rather than formatted under the core ``uuid`` name because T-SQL
             writes ``UNIQUEIDENTIFIER`` and the dispatch key has to be a word
             this backend can produce.
 
         Note what is *not* here: ``xml`` and ``timestamptz``.  Both are
-        rendered, because SQL Server has native types for them (``XML`` and
+        formatted, because SQL Server has native types for them (``XML`` and
         ``DATETIMEOFFSET``) -- substituting text or a zoneless datetime for a
         concept the engine implements would be the wrong answer.
         """

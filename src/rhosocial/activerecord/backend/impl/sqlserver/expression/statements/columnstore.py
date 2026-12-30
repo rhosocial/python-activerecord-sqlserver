@@ -30,9 +30,9 @@ class SQLServerColumnstoreIndexStatement(BaseExpression):
             The bare keyword accepts a key list too; the server records that
             form as NONCLUSTERED (measured on 2019 / 2022 / 2025), but it is
             the *absence* of both keywords, not a third spelling.
-        clustered: ``True`` renders CLUSTERED; both parameters unset omits the
+        clustered: ``True`` formats CLUSTERED; both parameters unset omits the
             keyword entirely.
-        nonclustered: ``True`` renders NONCLUSTERED. Setting both raises
+        nonclustered: ``True`` formats NONCLUSTERED. Setting both raises
             ``ValueError``.
         order_columns: Optional ORDER (...) columns for ordered clustered
             columnstore (SQL Server 2022+).
@@ -80,5 +80,5 @@ class SQLServerColumnstoreIndexStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that renders this columnstore statement."""
+        """The dialect formatter that formats this columnstore statement."""
         return "format_columnstore_index_statement"

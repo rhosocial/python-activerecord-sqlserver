@@ -21,7 +21,7 @@ because a caller should be able to find "what can I ask" in one place.
 The mixin precedes the core bundle it overrides in ``SQLServerDialect``'s base
 list; see the comment there for why the position matters.
 
-The questions themselves are expression trees, and the text they render is
+The questions themselves are expression trees, and the text they format is
 written here too, in ``format_*_query_statement``: a SQL string is a formatting
 artefact and belongs to the dialect (org guide §16.2). That covers the families
 core models *and* the ones only SQL Server has -- the primary key, schemas,
@@ -102,7 +102,7 @@ _EXTENDED_PROPERTY_CLASSES = frozenset(
 #: therefore have a schema the ``sys.objects``/``sys.schemas`` join can narrow.
 #: Every other class names an id in its own space, so a schema filter would be
 #: a silent "no rows" rather than a contradiction -- refused before the query
-#: is built, below.
+#: is created, below.
 _OBJECT_SCOPED_PROPERTY_CLASSES = frozenset({"OBJECT_OR_COLUMN", "INDEX"})
 
 #: ``sys.objects.type`` codes the table question admits, and the spellings a
@@ -135,7 +135,7 @@ class SQLServerIntrospectionMixin(SQLServerNodeBuilderMixin):
     """SQL Server's answers to the shared catalogue capability questions.
 
     Each ``supports_*`` says which catalogue view answers the family; each
-    ``format_*_query_statement`` renders the question from the nodes the
+    ``format_*_query_statement`` formats the question from the nodes the
     statement carries.
     """
 
@@ -450,7 +450,7 @@ class SQLServerIntrospectionMixin(SQLServerNodeBuilderMixin):
         object id the column belongs to and the column's own id, neither of
         which ``INFORMATION_SCHEMA.COLUMNS`` carries, so ``sys.columns`` is
         joined to reach them. ``OBJECT_ID`` is evaluated on the qualified name
-        this statement already builds, and the join is a ``LEFT JOIN`` so a
+        this statement already creates, and the join is a ``LEFT JOIN`` so a
         column without a description keeps its row.
         """
         from rhosocial.activerecord.backend.expression import FunctionCall, JoinClause
@@ -831,7 +831,7 @@ class SQLServerIntrospectionMixin(SQLServerNodeBuilderMixin):
     #
     # The primary key, schemas, extended properties, routines and sequences
     # have no core statement class: the question is this backend's own. Each
-    # formatter below renders one of those statements from the nodes, and the
+    # formatter below formats one of those statements from the nodes, and the
     # construction lives here because the SQL is the dialect's -- the
     # introspector only constructs the statement and executes what comes back.
     # ------------------------------------------------------------------ #
@@ -839,7 +839,7 @@ class SQLServerIntrospectionMixin(SQLServerNodeBuilderMixin):
     def format_primary_key_query_statement(
         self, expr: "SQLServerPrimaryKeyQueryStatement"
     ) -> Tuple[str, tuple]:
-        """Render the primary-key column list of one table.
+        """Format the primary-key column list of one table.
 
         The two catalogue views are joined on the constraint name *and* the
         schema, so a same-named constraint in another schema cannot contribute
@@ -882,7 +882,7 @@ class SQLServerIntrospectionMixin(SQLServerNodeBuilderMixin):
     def format_schema_list_query_statement(
         self, expr: "SQLServerSchemaListQueryStatement"
     ) -> Tuple[str, tuple]:
-        """Render ``sys.schemas`` with the owning principal's name.
+        """Format ``sys.schemas`` with the owning principal's name.
 
         ``sys.schemas`` is joined to ``sys.database_principals`` on
         ``principal_id`` -- not on ``name`` -- because a schema and its owner
@@ -911,7 +911,7 @@ class SQLServerIntrospectionMixin(SQLServerNodeBuilderMixin):
     def format_extended_property_list_query_statement(
         self, expr: "SQLServerExtendedPropertyListQueryStatement"
     ) -> Tuple[str, tuple]:
-        """Render ``sys.extended_properties`` for one object, optionally one column.
+        """Format ``sys.extended_properties`` for one object, optionally one column.
 
         Two ways to name the object, one query each: by ``major_id`` when the
         caller already has the id, or by ``table_name`` when all it has is a
@@ -930,7 +930,7 @@ class SQLServerIntrospectionMixin(SQLServerNodeBuilderMixin):
         for the object-scoped classes (``OBJECT_OR_COLUMN`` above all), so
         asking for a schema while listing, say, ``DATABASE`` properties is a
         contradiction rather than an empty answer -- refused before the query
-        is built.
+        is created.
 
         A ``table_name`` narrows the question even further: only
         ``OBJECT_OR_COLUMN`` properties hang off a table, so any other class
@@ -1047,7 +1047,7 @@ class SQLServerIntrospectionMixin(SQLServerNodeBuilderMixin):
     def format_routine_list_query_statement(
         self, expr: "SQLServerRoutineListQueryStatement"
     ) -> Tuple[str, tuple]:
-        """Render the schema-scoped routines of the admitted ``sys.objects.type`` codes.
+        """Format the schema-scoped routines of the admitted ``sys.objects.type`` codes.
 
         One formatter for both families: a procedure is a routine whose
         ``sys.objects.type`` is ``P``/``PC`` and a function is one of the
@@ -1087,7 +1087,7 @@ class SQLServerIntrospectionMixin(SQLServerNodeBuilderMixin):
     def format_sequence_list_query_statement(
         self, expr: "SQLServerSequenceListQueryStatement"
     ) -> Tuple[str, tuple]:
-        """Render ``sys.sequences`` with every ``sql_variant`` value cast to text.
+        """Format ``sys.sequences`` with every ``sql_variant`` value cast to text.
 
         ``start_value``/``increment``/``minimum_value``/``maximum_value``/
         ``current_value`` are ``sql_variant``. pyodbc raises
@@ -1146,7 +1146,7 @@ class SQLServerIntrospectionMixin(SQLServerNodeBuilderMixin):
     def format_temporal_history_list_query_statement(
         self, expr: "SQLServerTemporalHistoryListQueryStatement"
     ) -> Tuple[str, tuple]:
-        """Render the history table a system-versioned table owns.
+        """Format the history table a system-versioned table owns.
 
         ``sys.tables.history_table_id`` is the engine's own link from the
         current table to the history table it maintains; a table that is not
@@ -1202,7 +1202,7 @@ class SQLServerIntrospectionMixin(SQLServerNodeBuilderMixin):
     def format_type_list_query_statement(
         self, expr: "SQLServerTypeListQueryStatement"
     ) -> Tuple[str, tuple]:
-        """Render ``sys.types`` for one schema's user-defined types.
+        """Format ``sys.types`` for one schema's user-defined types.
 
         ``sys.table_types`` inherits ``sys.types`` and adds the object id
         whose columns a table type declares, so it is a LEFT JOIN keyed on
@@ -1287,7 +1287,7 @@ class SQLServerIntrospectionMixin(SQLServerNodeBuilderMixin):
     def format_constraint_list_query_statement(
         self, expr: "SQLServerConstraintListQueryStatement"
     ) -> Tuple[str, tuple]:
-        """Render the constraint objects of one table or one schema.
+        """Format the constraint objects of one table or one schema.
 
         One ``sys.objects`` row per constraint, with the family's own view
         joined by ``object_id``: ``sys.key_constraints`` for ``PK``/``UQ``,
@@ -1609,7 +1609,7 @@ class SQLServerIntrospectionMixin(SQLServerNodeBuilderMixin):
         did not.
 
         So the probe answers ``False`` and the CLI refuses the question at the
-        capability gate rather than rendering a partial text. The four
+        capability gate rather than formatting a partial text. The four
         operational families this round *does* answer are listed above; this
         one stays a declared gap, and the roundtrip matrix in this repository
         keeps its pin for ``DDLStatementQueryStatement`` with this reason.
@@ -1914,7 +1914,7 @@ class SQLServerIntrospectionMixin(SQLServerNodeBuilderMixin):
 
         The opposite of the ``sys`` relations above: this one is whatever its
         owner declared, and it lives in a caller-named schema, so both parts go
-        through the dialect's identifier renderer. ``target`` is never empty --
+        through the dialect's identifier formatter. ``target`` is never empty --
         the formatters below fall back to :data:`DEFAULT_SCHEMA` the same way
         every other statement in this module does.
 
@@ -1928,14 +1928,14 @@ class SQLServerIntrospectionMixin(SQLServerNodeBuilderMixin):
 
         :meth:`_cast` asks the node to cast *itself*, which only a reference
         carrying a declared type can do; a literal, a ``CASE`` and a function
-        call are values, so the cast is built around them instead. The type is
+        call are values, so the cast is created around them instead. The type is
         parsed by the dialect's own parser, so the spelling in the statement is
         the one this backend uses everywhere else. That parser is this backend's
         ``introspection.type_parser.SQLServerTypeParser``, not core's
         generic ``parse_data_type_str``: the latter degrades an unknown spelling
         to ``CustomType``, whose validation rejects ``NVARCHAR(MAX)`` because
         ``MAX`` is not a numeric precision, while the backend parser maps it to
-        the unbounded text type the dialect renders back as ``NVARCHAR(MAX)``.
+        the unbounded text type the dialect formats back as ``NVARCHAR(MAX)``.
         """
         from rhosocial.activerecord.backend.expression.functions import CastExpression
 
@@ -2037,11 +2037,11 @@ class SQLServerIntrospectionMixin(SQLServerNodeBuilderMixin):
 
         The one place in this module where a set operator is written as text.
         Every arm is a real :class:`~...expression.statements.dql.QueryStatement`
-        -- the renderer owns its projection, its identifiers and its relation
+        -- the formatter owns its projection, its identifiers and its relation
         -- because a ``UNION ALL`` over a column list known only at run time
         has no node to represent it: the column list is a tuple on the
-        expression, not an operand in the tree. So each arm is rendered on its
-        own, its parameters are concatenated in arm order, and the rendered
+        expression, not an operand in the tree. So each arm is formatted on its
+        own, its parameters are concatenated in arm order, and the formatted
         arms are joined by the set operator's word. Nothing else here is text.
 
         Why the endpoints are cast to text, which is the one place this differs
@@ -2053,9 +2053,9 @@ class SQLServerIntrospectionMixin(SQLServerNodeBuilderMixin):
         beside a ``datetime`` fails the same way in the other direction.
         Nothing in the formatter knows a column's declared type, so there is no
         per-type cast to choose; text is the one target every scalar column
-        converts to, and the endpoints arrive as the engine's default rendering
+        converts to, and the endpoints arrive as the engine's default formatting
         of the value. The figures are exact; the Python types are the union's,
-        and a ``datetime`` endpoint renders without its sub-minute part because
+        and a ``datetime`` endpoint formats without its sub-minute part because
         that is what SQL Server's style-free conversion produces.
 
         ``null_count`` rather than a fraction: dividing by a row count that may
@@ -2072,7 +2072,7 @@ class SQLServerIntrospectionMixin(SQLServerNodeBuilderMixin):
 
         An empty column list answers with no rows. That case cannot arise from
         a real table -- SQL Server requires at least one column -- but the
-        branch has to render, so it is a statement that selects no rows rather
+        branch has to format, so it is a statement that selects no rows rather
         than a special-case string.
         """
         params = expr.get_params()
@@ -2187,7 +2187,7 @@ class SQLServerIntrospectionMixin(SQLServerNodeBuilderMixin):
 
         dialect = self._node_dialect
         # ``DISTINCT`` is a statement modifier rather than a predicate, so the
-        # overlap is built as a statement rather than through ``self._query``:
+        # overlap is formatted as a statement rather than through ``self._query``:
         # a node carries every parameter it was given at construction and is
         # never edited afterwards.
         overlap = QueryStatement(
@@ -2250,7 +2250,7 @@ class SQLServerIntrospectionMixin(SQLServerNodeBuilderMixin):
         between two objects, so both sides are carried explicitly and their
         identifiers are the dialect's to quote (see :meth:`_user_relation`).
         The aliases ``l`` and ``r`` are what keep the two columns apart in the
-        rendered statement, and they are quoted like every other identifier.
+        formatted statement, and they are quoted like every other identifier.
 
         The row carries both fractions because neither is meaningful alone. A
         left share of 1.0 beside a right share of 0.2 says every tested value

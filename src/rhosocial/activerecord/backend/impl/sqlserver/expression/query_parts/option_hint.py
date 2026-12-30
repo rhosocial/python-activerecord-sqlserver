@@ -35,8 +35,8 @@ def optimize_for_hint(pairs: Sequence[Tuple[str, Any]]) -> str:
 
     Args:
         pairs: Sequence of ``(variable, value)`` tuples. A ``None`` value
-            renders the ``UNKNOWN`` literal, e.g.
-            ``[("@p", 10), ("@q", None)]`` renders
+            formats the ``UNKNOWN`` literal, e.g.
+            ``[("@p", 10), ("@q", None)]`` formats
             ``OPTIMIZE FOR (@p = 10, @q = UNKNOWN)``.
     """
     parts = []
@@ -66,7 +66,7 @@ def merge_join_hint() -> str:
 class SQLServerOptionHintClause(BaseExpression):
     """SQL Server OPTION query hint clause.
 
-    Holds the individual hint expressions and delegates rendering to the
+    Holds the individual hint expressions and delegates formatting to the
     dialect's ``format_query_option_clause``.
 
     Attributes:
@@ -93,5 +93,5 @@ class SQLServerOptionHintClause(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that renders this OPTION hint clause."""
+        """The dialect formatter that formats this OPTION hint clause."""
         return "format_query_option_clause"

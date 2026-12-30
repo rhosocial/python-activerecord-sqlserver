@@ -47,7 +47,7 @@ __all__ = [
 class SQLServerAlterIndexRebuildOptions:
     """Typed WITH options for ``ALTER INDEX ... REBUILD``.
 
-    Only options that can be rendered unambiguously as scalar ``name = value``
+    Only options that can be formatted unambiguously as scalar ``name = value``
     clauses are modeled here. This keeps the formatter deterministic and avoids
     silently emitting SQL Server syntax the dialect does not fully understand.
     """
@@ -258,5 +258,5 @@ class SQLServerAlterIndexStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that renders this ALTER INDEX statement."""
+        """The dialect formatter that formats this ALTER INDEX statement."""
         return "format_alter_index_statement"

@@ -8,12 +8,12 @@ generic equivalent:
 * ``data_type`` — the new type for ``ALTER COLUMN col <type>``.
 * ``collate`` — the ``COLLATE <name>`` clause.
 * ``not_null`` / ``nullable`` — ``NOT NULL`` / ``NULL`` (one parameter per
-  spelling; neither renders nothing, both raises ``ValueError``).
+  spelling; neither formats nothing, both raises ``ValueError``).
 * ``sparse`` — the ``SPARSE`` storage clause.
 * ``masked_function`` / ``drop_masked`` — dynamic data masking.
 
 They live on ``SQLServerAlterColumn`` (deriving the generic
-``AlterColumnAction``) and are rendered by the SQL Server
+``AlterColumnAction``) and are formatted by the SQL Server
 ``format_alter_column_action`` override.
 SQL Server does **not** share them with any other backend.
 """

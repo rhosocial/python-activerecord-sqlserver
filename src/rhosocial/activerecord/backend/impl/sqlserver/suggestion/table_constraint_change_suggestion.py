@@ -77,10 +77,10 @@ def _spellable_constraint(constraint: TableConstraint) -> bool:
     """Whether ``ALTER TABLE ... ADD CONSTRAINT`` can spell this live node.
 
     The accepted kinds are the four T-SQL table constraints, each of which
-    the SQL Server dialect renders through its ``DDLColumnMixin``. ``EXCLUDE``
+    the SQL Server dialect formats through its ``DDLColumnMixin``. ``EXCLUDE``
     and any unknown branch have no spelling, so they are refused rather than
-    rendered into SQL the server rejects. The SQL-standard traits are refused
-    by this dialect's renderer (Msg 102/156 on 2019); saying ``False`` here
+    formatted into SQL the server rejects. The SQL-standard traits are refused
+    by this dialect's formatter (Msg 102/156 on 2019); saying ``False`` here
     keeps the chain renderable, instead of returning actions that fail at
     ``to_sql()`` time.
     """

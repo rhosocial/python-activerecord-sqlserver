@@ -12,7 +12,7 @@ from .cli import register_commands, COMMAND_NAMES
 
 
 def _create_parser():
-    """Build and return the argument parser with all subcommands registered."""
+    """Create and return the argument parser with all subcommands registered."""
     parser = argparse.ArgumentParser(
         description="Execute SQL queries against a SQL Server backend.",
         formatter_class=argparse.RawTextHelpFormatter,

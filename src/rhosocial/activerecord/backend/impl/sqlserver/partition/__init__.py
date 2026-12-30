@@ -4,7 +4,7 @@
 SQL Server does not partition with ``PARTITION BY``. Its model is three
 objects: a ``PARTITION FUNCTION`` that fixes the boundary values, a
 ``PARTITION SCHEME`` that maps each resulting partition to a filegroup, and a
-table built ``ON <scheme>(<column>)``. Removing a partition is not a ``DROP``:
+table created ``ON <scheme>(<column>)``. Removing a partition is not a ``DROP``:
 the boundary is merged away with ``MERGE RANGE``. There is no subpartitioning
 at any version, and no ``PARTITION OF``.
 

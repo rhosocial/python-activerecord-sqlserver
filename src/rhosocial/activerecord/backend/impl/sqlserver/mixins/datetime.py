@@ -116,7 +116,7 @@ class SQLServerDateTimeMixin:
 
         Dividing by ``1000.0`` keeps the millisecond part rather than truncating
         to whole seconds. A second is stored with sub-millisecond precision in
-        ``datetime2``, but ``DATEDIFF_BIG`` counts milliseconds, so the rendered
+        ``datetime2``, but ``DATEDIFF_BIG`` counts milliseconds, so the formatted
         value is exact to a millisecond and the finer part is the engine's
         rounding, not this node's.
 

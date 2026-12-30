@@ -60,7 +60,7 @@ def _parse_insert_header(sql: str) -> Optional[Tuple[Optional[str], str, str]]:
 
     Recognises ``INSERT INTO [schema].[table] (col, ...)``; the schema is
     optional, both names may be bracketed or bare, and the column list runs to
-    the first ``)``, as the statement renderer writes it.
+    the first ``)``, as the statement formatter writes it.
     """
     index = skip_space(sql, 0)
     after_insert = consume_keyword(sql, index, "INSERT")
@@ -255,7 +255,7 @@ _SQLSERVER_LANGUAGES = frozenset({
 
 
 def _sqlserver_literal(value) -> str:
-    """Render one value as a SQL Server literal for plan-only execution."""
+    """Format one value as a SQL Server literal for plan-only execution."""
     import datetime
     import decimal
 
@@ -277,7 +277,7 @@ def _inline_plan_params(sql: str, params) -> str:
 
     SQL Server's SHOWPLAN/STATISTICS settings do not produce a plan when the
     statement is sent through pyodbc's prepared-statement path. A plan is
-    read-only, so the parameter values are rendered as literals before the
+    read-only, so the parameter values are formatted as literals before the
     EXPLAIN batch runs.
     """
     if not params:
@@ -364,7 +364,7 @@ class SQLServerBackendMixin(
     def _relocate_table_hint(self, sql: str) -> str:
         """Move a trailing ``WITH (hint)`` table hint to right after the table.
 
-        The generic DQL renderer appends the ``FOR UPDATE`` clause at the end
+        The generic DQL formatter appends the ``FOR UPDATE`` clause at the end
         of the statement, producing ``SELECT ... FROM [users] WHERE ...
         WITH (UPDLOCK, ROWLOCK)``. SQL Server only accepts table hints
         immediately after the referenced table, so relocate the hint from the
@@ -387,7 +387,7 @@ class SQLServerBackendMixin(
     def _get_identity_columns(self, table_name: str) -> Set[str]:
         """Return the set of identity column names for a table (cached).
 
-        The catalogue question is built from nodes and rendered by the
+        The catalogue question is created from nodes and formatted by the
         dialect; this method only executes it.
         """
         cache_key = table_name.lower()
@@ -436,7 +436,7 @@ class SQLServerBackendMixin(
         statements that explicitly supply the table's identity column.
         SQL Server forbids such inserts unless ``IDENTITY_INSERT`` is enabled
         for the target table.  The column list alone decides: an explicit
-        value may arrive as a placeholder or as a literal rendered into the
+        value may arrive as a placeholder or as a literal formatted into the
         statement, and both are equally forbidden, so ``params`` is not
         consulted.
         """

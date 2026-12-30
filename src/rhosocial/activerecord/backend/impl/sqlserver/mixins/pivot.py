@@ -26,7 +26,7 @@ class SQLServerPivotMixin(PivotMixin):
     """SQL Server PIVOT / UNPIVOT capability and formatting implementation.
 
     Inheriting core's ``PivotMixin`` keeps ``format_pivot_value`` an override of
-    the declared core helper rather than a free-standing renderer with no kind.
+    the declared core helper rather than a free-standing formatter with no kind.
     """
 
     #: No group-level master gate: each member probe answers its own question.
@@ -41,7 +41,7 @@ class SQLServerPivotMixin(PivotMixin):
         return self.version_at_least(_SQL_SERVER_PIVOT_VERSION)  # type: ignore[attr-defined]
 
     def format_pivot_value(self, expr) -> Tuple[str, tuple]:
-        """Render one value in a PIVOT ``IN (...)`` list.
+        """Format one value in a PIVOT ``IN (...)`` list.
 
         SQL Server's PIVOT values name columns (identifiers), not data literals,
         so a bare value is quoted as an identifier rather than as a string.

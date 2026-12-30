@@ -18,8 +18,8 @@ address (``@name`` plus ``@level0type``/``@level0name``, ``@level1type``/
 
 The read side is ``SQLServerExtendedPropertyListQueryStatement``. This mixin
 owns the write side: one probe, and one public formatter for the one node that
-carries the operation word. There is deliberately no private renderer shared
-between operations -- a formatter is the only rendering seam a backend can
+carries the operation word. There is deliberately no private formatter shared
+between operations -- a formatter is the only formatting seam a backend can
 override.
 """
 
@@ -79,7 +79,7 @@ class SQLServerExtendedPropertyMixin:
     def format_extended_property_write_statement(
         self, expr: "SQLServerExtendedPropertyWriteStatement"
     ) -> Tuple[str, tuple]:
-        """Render one ``EXEC sys.sp_*extendedproperty @name = ...`` call.
+        """Format one ``EXEC sys.sp_*extendedproperty @name = ...`` call.
 
         Every value is inlined as an ``N'...'`` literal with its single quotes
         doubled; this is a DDL/administration call, so there is no bind

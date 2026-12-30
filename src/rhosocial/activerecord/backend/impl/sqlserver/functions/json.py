@@ -133,7 +133,7 @@ def json_unquote(
         alias: Optional output alias.
 
     Returns:
-        A ``SQLServerJSONExtractExpression`` rendering ``JSON_VALUE``.
+        A ``SQLServerJSONExtractExpression`` formatting ``JSON_VALUE``.
 
     Raises:
         UnsupportedFeatureError: If no path is given.

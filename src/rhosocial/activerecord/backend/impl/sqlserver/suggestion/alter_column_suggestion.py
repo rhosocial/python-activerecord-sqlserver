@@ -14,7 +14,7 @@ and value.  T-SQL spells them as:
   a rebuild.
 
 ``ADD COLUMN IF NOT EXISTS`` does not exist in T-SQL; a request that asks for it
-is refused rather than rendered without it.
+is refused rather than formatted without it.
 """
 
 from __future__ import annotations

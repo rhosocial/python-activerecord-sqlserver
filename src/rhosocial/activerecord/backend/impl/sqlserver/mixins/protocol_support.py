@@ -6,7 +6,7 @@ Implements the SQL Server-specific protocol contracts declared in
 home is this backend -- the full-text statements and predicates, the TRY_CAST /
 TRY_CONVERT nodes and the table-hint clause. Each node names one of these
 through ``format_method``, and nothing else formats it. A node is handed here
-directly; there is no second, part-built entry point.
+directly; there is no second, entry point that takes the parts.
 
 Still-missing capabilities (temporal DDL, indexed views) are expressed through
 the statement nodes' own formatters, which refuse with
@@ -71,7 +71,7 @@ if TYPE_CHECKING:
 
 
 class SQLServerProtocolSupportMixin(SQLServerStringConcatenationSuggestionMixin):
-    """SQL Server protocol contracts: one formatter per node, plus part-built entry points."""
+    """SQL Server protocol contracts: one formatter per node, plus entry points that take the parts."""
 
     #: This module aggregates protocol formatters; it answers no single question.
     __capability_kind__ = "container"
@@ -329,8 +329,8 @@ class SQLServerProtocolSupportMixin(SQLServerStringConcatenationSuggestionMixin)
         The target table is taken from ``expr.select_into_table``. T-SQL puts
         the INTO clause between the select list and the FROM clause, so the
         statement is composed from its own parts rather than patched after
-        rendering: the projection is rendered with the INTO clause attached to
-        it, then the clauses that follow the projection are rendered. The
+        formatting: the projection is formatted with the INTO clause attached to
+        it, then the clauses that follow the projection are formatted. The
         boundary between the two is what the node's clauses *are*, never a
         position searched for in the text.
         """
@@ -344,11 +344,11 @@ class SQLServerProtocolSupportMixin(SQLServerStringConcatenationSuggestionMixin)
         return f"{head_sql}{tail_sql}", tuple(head_params + tail_params)
 
     def format_select_into_head(self, expr: "SQLServerSelectIntoExpression") -> Tuple[str, tuple]:
-        """Render the SELECT projection with the INTO clause after it.
+        """Format the SELECT projection with the INTO clause after it.
 
-        The projection is rendered item by item, so the INTO clause lands
+        The projection is formatted item by item, so the INTO clause lands
         exactly where T-SQL wants it -- right after the last select item --
-        without the rendered text being taken apart again.
+        without the formatted text being taken apart again.
         """
         select_parts: List[str] = []
         params: List[Any] = []
@@ -361,12 +361,12 @@ class SQLServerProtocolSupportMixin(SQLServerStringConcatenationSuggestionMixin)
         return f"SELECT{modifier} {', '.join(select_parts)} INTO {target}", params
 
     def format_query_tail(self, expr: "SQLServerSelectIntoExpression") -> Tuple[str, tuple]:
-        """Render the clauses a query carries after its projection.
+        """Format the clauses a query carries after its projection.
 
         The generic query formatter writes projection and tail in one pass,
-        which leaves no place for the INTO clause; this renders the tail
+        which leaves no place for the INTO clause; this formats the tail
         alone so the two halves can be put together in T-SQL's order. Each
-        clause object renders itself, so a clause the dialect spells its own
+        clause object formats itself, so a clause the dialect spells its own
         way (OFFSET/FETCH here) keeps that spelling.
 
         Bind parameters follow the clauses' order in the statement, so the
@@ -396,7 +396,7 @@ class SQLServerProtocolSupportMixin(SQLServerStringConcatenationSuggestionMixin)
         return "".join(tail_parts), params
 
     def format_from_clause_source(self, source: Any) -> Tuple[str, tuple]:
-        """Render the FROM clause from a query's source value.
+        """Format the FROM clause from a query's source value.
 
         The source is a name, one source expression, or a list of them; a
         VALUES list and a set operation need parentheses to stand as a
@@ -418,7 +418,7 @@ class SQLServerProtocolSupportMixin(SQLServerStringConcatenationSuggestionMixin)
         return f" FROM {source_sql}", source_params
 
     def format_from_source(self, source: Any) -> Tuple[str, tuple]:
-        """Render one FROM source, parenthesising the ones that need it."""
+        """Format one FROM source, parenthesising the ones that need it."""
         if isinstance(source, str):
             return self.format_identifier(source), []
         source_sql, source_params = source.to_sql()

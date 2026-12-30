@@ -31,7 +31,7 @@ class SQLServerAlterColumnModifierMixin:
     SQL Server supports ``DROP COLUMN IF EXISTS`` and
     ``DROP CONSTRAINT IF EXISTS`` since 2016, but **not**
     ``ADD COLUMN IF NOT EXISTS``. Applications opt in via
-    ``if_exists`` / ``if_not_exists``; ``None`` (default) renders the
+    ``if_exists`` / ``if_not_exists``; ``None`` (default) formats the
     plain form.
     """
 
@@ -141,12 +141,12 @@ class SQLServerAlterColumnModifierMixin:
         standard SET/DROP subclauses. The ``operation`` value selects the
         variant:
 
-        - ``SET DATA TYPE`` (or a typed ``data_type`` field) renders the
+        - ``SET DATA TYPE`` (or a typed ``data_type`` field) formats the
           T-SQL ``ALTER COLUMN col type [COLLATE ...] [NULL | NOT NULL] [SPARSE]``
           form via ``format_alter_column_type_action``.
-        - ``ADD MASKED`` renders dynamic data masking via
+        - ``ADD MASKED`` formats dynamic data masking via
           ``format_add_masked_action``.
-        - ``DROP MASKED`` renders ``format_drop_masked_action``.
+        - ``DROP MASKED`` formats ``format_drop_masked_action``.
         """
         op_str = operation_spelling(expr.operation)
 

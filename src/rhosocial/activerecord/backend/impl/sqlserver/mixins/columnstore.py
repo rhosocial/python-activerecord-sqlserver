@@ -54,7 +54,7 @@ class SQLServerColumnstoreIndexMixin:
         :class:`Index` and :class:`Table` objects ``CREATE INDEX`` takes, and
         found no field of that name. Both belong to
         :class:`SQLServerColumnstoreIndexStatement`, which names its target as
-        text; each is turned into the matching object and rendered through the
+        text; each is turned into the matching object and formatted through the
         one qualified-name entry point, so the bracket-free shape below is the
         only shape the statement can produce.
 

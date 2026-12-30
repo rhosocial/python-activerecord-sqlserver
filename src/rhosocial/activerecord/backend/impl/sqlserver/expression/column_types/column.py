@@ -8,7 +8,7 @@ that have no generic equivalent:
 * ``ROWGUIDCOL`` — marks a ``uniqueidentifier`` column as the row GUID column.
 
 These live on ``SQLServerColumnDefinition`` (deriving the generic
-``ColumnDefinition``) and are rendered by the SQL Server
+``ColumnDefinition``) and are formatted by the SQL Server
 ``format_column_definition`` override. They are declared through
 ``SQLServerColumnOptions`` (deriving the generic ``ColumnOptions``).
 """
@@ -76,7 +76,7 @@ class SQLServerColumnOptions(ColumnOptions):
         self.rowguidcol = rowguidcol
 
     def column_definition_class(self):
-        """Build a ``SQLServerColumnDefinition`` for these options."""
+        """Create a ``SQLServerColumnDefinition`` for these options."""
         return SQLServerColumnDefinition
 
     def apply_to(self, column) -> None:

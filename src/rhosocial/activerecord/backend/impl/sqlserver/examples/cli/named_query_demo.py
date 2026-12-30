@@ -77,7 +77,7 @@ python -m rhosocial.activerecord.backend.impl.sqlserver named-expression \
 
 
 def connection_args():
-    """Build connection arguments from environment (or defaults).
+    """Create connection arguments from environment (or defaults).
 
     pyodbc may resolve 'localhost' to ::1 where the SQL Server container
     does not listen, so the demos pass an explicit host/port.
@@ -195,7 +195,7 @@ def main():
         ]
     )
 
-    # 3. Dry-run: render SQL only
+    # 3. Dry-run: format SQL only
     print("\n【3】Dry-run: render SQL, don't execute")
     run_cli_command(
         [
@@ -208,7 +208,7 @@ def main():
     )
 
     # 4. Execute named query
-    # The named expression only builds SQL; the tables must exist in the
+    # The named expression only formats SQL; the tables must exist in the
     # target database. Pre-populate the schema via the order_expressions
     # module's own prepare_orders_demo helper.
     print("\n【4】Execute named query")

@@ -224,7 +224,7 @@ class SQLServerIntrospectorMixin(SQLServerNodeBuilderMixin, IntrospectorMixin):
 
     @property
     def _node_dialect(self) -> "SQLDialectBase":
-        """The dialect the node builders bind their trees to."""
+        """The dialect the node creators bind their trees to."""
         return self.dialect
 
     def _get_version(self) -> tuple:
@@ -234,17 +234,17 @@ class SQLServerIntrospectorMixin(SQLServerNodeBuilderMixin, IntrospectorMixin):
     # ------------------------------------------------------------------
     # Backend-specific statement factories
     #
-    # Every family core models is a statement its dialect renders; this
+    # Every family core models is a statement its dialect formats; this
     # layer constructs it and executes what comes back. The families core has
     # no statement for are SQL Server's own -- the primary key, schemas,
     # extended properties, routines and sequences -- and each gets a factory
     # here returning the statement object. Each collects every parameter at
     # construction (keyword-only: a question is asked once and never edited),
-    # the dialect renders it, and each carries the family name into its cache
+    # the dialect formats it, and each carries the family name into its cache
     # key (see the managers below) so two families never answer each other's
     # question.
     #
-    # Nothing here renders: a SQL string is the dialect formatter's, so a
+    # Nothing here formats: a SQL string is the dialect formatter's, so a
     # factory below names a statement and stops.
     # ------------------------------------------------------------------
 
@@ -379,8 +379,8 @@ class SQLServerIntrospectorMixin(SQLServerNodeBuilderMixin, IntrospectorMixin):
         The single statement returns the partition number, row count, used
         pages and the two boundary values, so an answer that asks for
         statistics gets bounds and measurements from one read. It is never
-        rendered when ``include_stats`` is false: ``get_partition_state``
-        builds bounds from the function's boundary rows in that case, and
+        formatted when ``include_stats`` is false: ``get_partition_state``
+        creates bounds from the function's boundary rows in that case, and
         nothing touches ``sys.dm_db_partition_stats``.
         """
         from ..expression.query_parts.partition import SQLServerPartitionRangeQueryStatement

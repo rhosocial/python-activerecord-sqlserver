@@ -4,7 +4,7 @@
 T-SQL returns the affected rows through an ``OUTPUT`` clause, a result set the
 client reads back; it has no single-value identity function. The suggestion
 names ``IMMEDIATE`` for every writable table: the answer arrives with the write
-statement itself, and the renderer spells it ``OUTPUT``. ``supports_returning_into()``
+statement itself, and the formatter spells it ``OUTPUT``. ``supports_returning_into()``
 being true means the rows may be redirected ``INTO`` a table, a placement choice
 inside the same OUTPUT mechanism -- it does not change the mechanism, because the
 suggestion records when the answer comes back, not how it is spelled.

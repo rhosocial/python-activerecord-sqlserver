@@ -85,7 +85,7 @@ class SQLServerCheckConstraintStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that renders this CHECK statement."""
+        """The dialect formatter that formats this CHECK statement."""
         return "format_check_constraint_statement"
 
 
@@ -137,5 +137,5 @@ class SQLServerNocheckConstraintStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that renders this NOCHECK statement."""
+        """The dialect formatter that formats this NOCHECK statement."""
         return "format_nocheck_constraint_statement"

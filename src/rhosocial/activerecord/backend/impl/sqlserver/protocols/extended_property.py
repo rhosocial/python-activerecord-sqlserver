@@ -2,7 +2,7 @@
 """SQL Server extended-property write capability contract.
 
 One probe answers whether the server can write the catalogue; one formatter
-renders the single node that carries the operation word. The read side is a
+formats the single node that carries the operation word. The read side is a
 different family (``supports_extended_property_introspection``) and is not
 part of this protocol.
 """

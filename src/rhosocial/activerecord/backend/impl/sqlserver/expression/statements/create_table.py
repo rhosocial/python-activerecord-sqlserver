@@ -8,7 +8,7 @@ SQL Server adds table-level graph features with no generic equivalent:
   2019+).
 
 They live on ``SQLServerCreateTableStatement`` (deriving the generic
-``CreateTableStatement``) and are rendered by the SQL Server
+``CreateTableStatement``) and are formatted by the SQL Server
 ``format_create_table_statement`` override.
 """
 

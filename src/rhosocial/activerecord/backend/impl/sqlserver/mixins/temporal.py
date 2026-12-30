@@ -1,7 +1,7 @@
 # src/rhosocial/activerecord/backend/impl/sqlserver/mixins/temporal.py
 """SQL Server temporal table capability and formatting.
 
-Temporal tables arrived with SQL Server 2016. The two nodes this mixin renders
+Temporal tables arrived with SQL Server 2016. The two nodes this mixin formats
 are the *clauses* of a temporal CREATE TABLE, not statements of their own:
 
     PERIOD FOR SYSTEM_TIME (SysStartTime, SysEndTime)
@@ -67,9 +67,9 @@ class SQLServerTemporalMixin:
         SQL Syntax:
             WITH (SYSTEM_VERSIONING = ON [, HISTORY_TABLE = <table>])
 
-        The history table renders through its own formatter, so a schema-
-        qualified name keeps the namespace it was built with; a clause with no
-        history table renders the bare switch, which is how the engine picks the
+        The history table formats through its own formatter, so a schema-
+        qualified name keeps the namespace it was created with; a clause with no
+        history table formats the bare switch, which is how the engine picks the
         default name.
         """
         self.validate_temporal_tables_gate(expr)

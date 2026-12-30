@@ -28,7 +28,7 @@ class SQLServerPivotExpression(BaseExpression):
         value_column: Column to aggregate.
         pivot_column: Column whose values become the new column names.
         values: List of pivot values to rotate into columns. Values are
-            rendered verbatim; quote string literals yourself when needed.
+            formatted verbatim; quote string literals yourself when needed.
         alias: Optional alias for the pivoted result.
 
     Example:
@@ -70,7 +70,7 @@ class SQLServerPivotExpression(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that renders this PIVOT clause."""
+        """The dialect formatter that formats this PIVOT clause."""
         return "format_pivot"
 
 
@@ -121,5 +121,5 @@ class SQLServerUnpivotExpression(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that renders this UNPIVOT clause."""
+        """The dialect formatter that formats this UNPIVOT clause."""
         return "format_unpivot"

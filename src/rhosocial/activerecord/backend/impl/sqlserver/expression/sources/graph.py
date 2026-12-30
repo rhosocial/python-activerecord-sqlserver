@@ -77,7 +77,7 @@ class SQLServerGraphNodeRef(BaseExpression):
     Attributes:
         table: Node table name or alias.
         alias: Optional alias used in the ASCII-art pattern.
-        last_node: Render as ``LAST_NODE(<node>)``.
+        last_node: Format as ``LAST_NODE(<node>)``.
     """
     KIND_RESERVED = ("SQLServer",)
 
@@ -238,7 +238,7 @@ class SQLServerForPathTable(BaseExpression):
     Graph tables **do** support a namespace here. A SQL Graph node or edge
     table is an ordinary table as far as SQL Server is concerned -- it lives in
     a schema and is qualified like any other -- so the schema and catalog slots
-    are accepted and rendered through the shared qualified-name entry point.
+    are accepted and formatted through the shared qualified-name entry point.
     The ``AS`` alias stays a plain identifier: it renames the row for this one
     statement and renames nothing in the catalogue, so it is not a schema
     object.

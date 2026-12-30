@@ -32,7 +32,7 @@ class SQLServerTemporalPeriodDefinition(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that renders this PERIOD FOR SYSTEM_TIME."""
+        """The dialect formatter that formats this PERIOD FOR SYSTEM_TIME."""
         return "format_sqlserver_temporal_period_definition"
 
 
@@ -84,5 +84,5 @@ class SQLServerSystemVersioningClause(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that renders this SYSTEM_VERSIONING clause."""
+        """The dialect formatter that formats this SYSTEM_VERSIONING clause."""
         return "format_sqlserver_system_versioning_clause"

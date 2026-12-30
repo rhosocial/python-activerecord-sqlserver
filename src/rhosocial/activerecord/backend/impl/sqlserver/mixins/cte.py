@@ -22,7 +22,7 @@ class SQLServerCTEMixin:
         ``WITH c AS (...)`` is accepted, while ``AS MATERIALIZED`` and
         ``AS NOT MATERIALIZED`` are syntax errors near ``MATERIALIZED`` /
         ``NOT``.  An explicitly requested hint is refused by name rather than
-        rendered, so the declaration is never silently bypassed.
+        formatted, so the declaration is never silently bypassed.
         """
         return False
 

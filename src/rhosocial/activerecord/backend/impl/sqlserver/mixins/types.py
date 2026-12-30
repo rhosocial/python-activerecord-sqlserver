@@ -44,7 +44,7 @@ from rhosocial.activerecord.backend.expression.types import (
 class SQLServerTypeSupportMixin(DataTypeMixin):
     """SQL Server DataType formatting.
 
-    Satisfies ``DataTypeSupport`` so the dialect can render ``DataType``
+    Satisfies ``DataTypeSupport`` so the dialect can format ``DataType``
     expressions to SQL strings. Reading a server-reported type spelling back
     into a ``DataType`` is an introspection-only concern handled by
     ``introspection.type_parser.SQLServerTypeParser``.
@@ -52,13 +52,13 @@ class SQLServerTypeSupportMixin(DataTypeMixin):
     Formatting dispatches by the type instance's ``name`` through the
     naming-convention ``format_data_type_<name>`` methods (see
     ``DataTypeMixin``). SQL Server-specific types carry ``sqlserver_``-prefixed
-    names; core types render their real SQL Server SQL.
+    names; core types format their real SQL Server SQL.
 
     Spellings
     ---------
     A concept with several spellings (``INTEGER``/``INT``, ``DECIMAL``/
     ``NUMERIC``/``DEC``) declares them as a closed ``SPELLINGS`` list and the
-    formatter states which of them this backend renders through
+    formatter states which of them this backend formats through
     ``check_spelling``.  T-SQL writes none of the alternatives below, so every
     spelling of every concept is accepted and normalised to the T-SQL word —
     refusing one would refuse the concept's own default spelling, which is the
@@ -101,7 +101,7 @@ class SQLServerTypeSupportMixin(DataTypeMixin):
 
     Everything else this dialect models is honoured: ``DECIMAL(p, s)``,
     ``FLOAT(p)``, ``DATETIME2(p)``, ``TIME(p)`` and ``DATETIMEOFFSET(p)`` all
-    take the parameter they are given and render it, which is what makes two
+    take the parameter they are given and format it, which is what makes two
     declarations that differ in one a different column in the DDL as well as in
     ``identity()``.
     """
@@ -112,8 +112,8 @@ class SQLServerTypeSupportMixin(DataTypeMixin):
     # ------------------------------------------------------------------
     # What this dialect supplies for a width left undeclared
     # ------------------------------------------------------------------
-    # A bare ``CHAR`` / ``NCHAR`` renders as length 1 (also the measured server
-    # default), while a bare ``VARCHAR`` / ``NVARCHAR`` renders as length 255 --
+    # A bare ``CHAR`` / ``NCHAR`` formats as length 1 (also the measured server
+    # default), while a bare ``VARCHAR`` / ``NVARCHAR`` formats as length 255 --
     # 255 is a decision of this backend, not T-SQL's own default of 1, which
     # would silently truncate every bare string column.  These widths are now
     # written as literals in the formatters (and in the introspection type
@@ -133,7 +133,7 @@ class SQLServerTypeSupportMixin(DataTypeMixin):
         checks the intersection of the page's two statements about the lower
         bound.  Declaring no length is this dialect's ``NVARCHAR(255)`` — which
         T-SQL does **not** do (its own default is 1).  A type that carries no
-        length still renders the declared width,
+        length still formats the declared width,
         because the fallback here and the declaration there are the same number
         and neither may drift from the other.
         """
@@ -180,7 +180,7 @@ class SQLServerTypeSupportMixin(DataTypeMixin):
     def format_data_type_sqlserver_xml(self, expr: "SQLServerXmlType") -> Tuple[str, tuple]:
         """SQL Server's own ``xml`` spelling.
 
-        SQL Server has a native ``xml`` type, so the XML concept is *rendered*
+        SQL Server has a native ``xml`` type, so the XML concept is *formatted*
         here rather than substituted with text.  It is not text either: the
         storage is a binary representation (see ``SQLServerXmlType``).
         """
@@ -192,7 +192,7 @@ class SQLServerTypeSupportMixin(DataTypeMixin):
         No ``UNSIGNED`` modifier is emitted: T-SQL's ``TINYINT`` *is* unsigned
         and has no signed spelling, so the ``unsigned`` field on the type class
         records the fact rather than the DDL spelling it.  ``INT1`` is not a
-        T-SQL word but names the same 8-bit concept, so it renders as
+        T-SQL word but names the same 8-bit concept, so it formats as
         ``TINYINT`` rather than being refused.
 
         There is nothing to refuse here, and that is worth stating: this class
@@ -221,7 +221,7 @@ class SQLServerTypeSupportMixin(DataTypeMixin):
     ) -> Tuple[str, tuple]:
         return "UNIQUEIDENTIFIER", ()
 
-    # --- Core types (pure names) rendered to real SQL Server SQL ---
+    # --- Core types (pure names) formatted to real SQL Server SQL ---
 
     #: The documented range of each signed T-SQL integer width, written as the
     #: reference writes it.  Quoted in the refusal below so the caller reads the
@@ -246,8 +246,8 @@ class SQLServerTypeSupportMixin(DataTypeMixin):
         class, so ``IntegerType(unsigned=True)`` is constructible and the flag
         reaches the formatter.  It is also in ``PARAMETERS``, hence in
         ``__eq__``/``__hash__``, hence two declarations differing only in it are
-        different columns — so the flag has to change the rendered SQL or stop
-        the render.  Writing the signed column and reporting success is the
+        different columns — so the flag has to change the formatted SQL or stop
+        the format.  Writing the signed column and reporting success is the
         second thing: the column then accepts the negatives the caller declared
         it would not, and nothing says so.
 
@@ -288,14 +288,14 @@ class SQLServerTypeSupportMixin(DataTypeMixin):
         statement that this particular column holds no negative value, and that
         belongs in a ``CHECK`` constraint.
 
-        The shape of ``unsigned`` is checked here, at the rendering end, rather
+        The shape of ``unsigned`` is checked here, at the formatting end, rather
         than in the expression's constructor: an expression collects its
         parameters without judging them, because only the formatter knows which
         backend will have to honour this flag.  A non-boolean therefore arrives
         here instead of being turned away at construction, and is named here --
         testing its truth instead would let ``unsigned="yes"`` through the same
         branch as ``True`` and report a refusal about a value the caller never
-        declared, while ``unsigned=0`` would slip past it and render the signed
+        declared, while ``unsigned=0`` would slip past it and format the signed
         column silently.
         """
         if not isinstance(data_type.unsigned, bool):
@@ -368,9 +368,9 @@ class SQLServerTypeSupportMixin(DataTypeMixin):
         not, and report success: the same silent loss as accepting the flag and
         discarding it, which is what this replaces.
 
-        ``word`` is the word T-SQL writes -- ``DOUBLE PRECISION`` is rendered
+        ``word`` is the word T-SQL writes -- ``DOUBLE PRECISION`` is formatted
         ``FLOAT(53)`` and ``DECIMAL`` keeps its own spelling -- so the message
-        names the request and the rendering together.
+        names the request and the formatting together.
 
         ``UnsupportedFeatureError``, not ``ValueError``: this is a declaration
         the grammar cannot express at all rather than a wrong value, and the two
@@ -382,7 +382,7 @@ class SQLServerTypeSupportMixin(DataTypeMixin):
         so whether ``unsigned`` exists is statically settled -- ``DecimalType``,
         ``FloatType``, ``RealType`` and ``DoubleType`` all declare it in
         ``PARAMETERS`` -- and a probe would turn "the caller passed the wrong
-        class" into a silent signed rendering.
+        class" into a silent signed formatting.
         """
         if not isinstance(data_type.unsigned, bool):
             raise TypeError(
@@ -421,18 +421,18 @@ class SQLServerTypeSupportMixin(DataTypeMixin):
         https://learn.microsoft.com/en-us/sql/t-sql/data-types/int-bigint-smallint-and-tinyint-transact-sql
 
         So there is no second T-SQL word for the flag to switch to: the
-        rendering for ``unsigned=True`` and for ``unsigned=False`` would be the
+        formatting for ``unsigned=True`` and for ``unsigned=False`` would be the
         same ``TINYINT`` column, which is precisely the paradigm violation —
         and the unsigned column it would produce is already declared by
         :class:`SQLServerTinyIntType`, which pins ``unsigned=True`` in its own
-        ``__init__`` and renders that same ``TINYINT``.  Honouring the flag
+        ``__init__`` and formats that same ``TINYINT``.  Honouring the flag
         here would give the caller two declarations for one column that a
         differ could not tell apart by their SQL, so it is refused and the class
         that owns the column is named instead.
 
         What the flag cannot express on this width is the other direction
         either, and that is stated rather than papered over: T-SQL has no
-        signed 8-bit integer, so a *signed* ``TinyIntType`` also renders
+        signed 8-bit integer, so a *signed* ``TinyIntType`` also formats
         ``TINYINT``, an unsigned column.  That is the signedness collapse this
         backend performs, in the same place SQLite collapses every integer
         width to ``INTEGER`` — the vendor fixes the range of the only 8-bit
@@ -446,7 +446,7 @@ class SQLServerTypeSupportMixin(DataTypeMixin):
         keeps :class:`SQLServerTinyIntType` working: this helper is reached only
         from the *generic* concept, whose caller may write either value,
         whereas ``SQLServerTinyIntType`` pins ``unsigned=True`` in its own
-        ``__init__`` and must render, not be refused.  A guard that asked
+        ``__init__`` and must format, not be refused.  A guard that asked
         "is this unsigned?" and then refused would turn that class's own
         declaration into an error.
         """
@@ -516,7 +516,7 @@ class SQLServerTypeSupportMixin(DataTypeMixin):
         """``TINYINT`` for both spellings.
 
         This is the concept class; the unsigned 8-bit backend class is
-        :class:`SQLServerTinyIntType`.  Both render ``TINYINT`` because T-SQL
+        :class:`SQLServerTinyIntType`.  Both format ``TINYINT`` because T-SQL
         has no signed 8-bit integer to distinguish: the range of the only
         8-bit type is fixed by the vendor, so the ``unsigned`` field records a
         property of the type rather than a word to write.
@@ -561,7 +561,7 @@ class SQLServerTypeSupportMixin(DataTypeMixin):
         ``FLOAT(53)``: ``REAL`` is its own row in "Approximate Numerics", a
         4-byte single-precision type with its own documented range -- "- 3.40E +
         38 to -1.18E - 38, 0 and 1.18E - 38 to 3.40E + 38" -- while 8-byte double
-        precision is separately rendered ``FLOAT(53)`` by
+        precision is separately formatted ``FLOAT(53)`` by
         :meth:`format_data_type_double`.  So this formatter drops the field on a
         concept whose storage really is that concept, not on one standing in for
         another.  ``REAL`` is one of the two words T-SQL writes verbatim, so
@@ -583,7 +583,7 @@ class SQLServerTypeSupportMixin(DataTypeMixin):
 
         T-SQL has no ``DOUBLE``: 8-byte floating point *is* ``FLOAT(53)``, the
         form the server itself reports for a ``double precision`` column, so
-        that is what a requested double precision renders as -- Microsoft says so
+        that is what a requested double precision formats as -- Microsoft says so
         in its own words: "The synonym for **double precision** is
         **float(53)**".
         https://learn.microsoft.com/en-us/sql/t-sql/data-types/float-and-real-transact-sql
@@ -687,7 +687,7 @@ class SQLServerTypeSupportMixin(DataTypeMixin):
         That is the whole of the asymmetry in the table above, and it is worth
         writing out rather than resolving silently.  Refusing ``VARCHAR(0)`` would
         be enforcing one sentence against another on one page, so it is not
-        refused; rendering ``VARCHAR(0)`` verbatim is at least faithful — the
+        refused; formatting ``VARCHAR(0)`` verbatim is at least faithful — the
         declaration the caller wrote is the declaration that reaches the DDL, and
         the check does not invent a bound the vendor has not stated.  A negative
         ``n`` is excluded by *both* readings of both character pages, so it is
@@ -747,7 +747,7 @@ class SQLServerTypeSupportMixin(DataTypeMixin):
         a fractional column and would have been handed one with none.  And the
         only other spelling that reaches a scale at all, ``DECIMAL(p)``, means
         scale 0 for the same reason.  Neither the precision nor the scale is this
-        formatter's to invent, so the render stops and says which field is
+        formatter's to invent, so the format stops and says which field is
         missing.
 
         **A negative scale is refused, with ``ValueError``**, and that is a
@@ -757,7 +757,7 @@ class SQLServerTypeSupportMixin(DataTypeMixin):
         for *every* possible ``p``, so no precision rescues it — telling the
         caller to add a precision would be advice that does not work.  The
         existing ``scale <= precision`` comparison cannot see it, because ``-1``
-        is not greater than ``10``; ``DECIMAL(10, -1)`` used to render that way
+        is not greater than ``10``; ``DECIMAL(10, -1)`` used to format that way
         and the server rejected it.  Nothing is clamped to 0.
 
         The two exceptions are not interchangeable — they do not share a base
@@ -770,7 +770,7 @@ class SQLServerTypeSupportMixin(DataTypeMixin):
         that carries a precision.  ``DECIMAL(10, 2)`` and ``DECIMAL(10, 0)`` are
         different columns — T-SQL's own reference says "SQL Server considers each
         combination of precision and scale as a different data type" — and this
-        dialect renders them differently, which is what keeps them different.
+        dialect formats them differently, which is what keeps them different.
         Only the un-anchorable request and the out-of-range value are refused.
 
         ``unsigned`` is refused as well, and by the same method that refuses it
@@ -835,7 +835,7 @@ class SQLServerTypeSupportMixin(DataTypeMixin):
         normalised to the word the catalog reports.  An undeclared width is this
         dialect's **255** — which is a choice of this backend and *not* what T-SQL
         does, whose own default is 1.  The literal fallback exists only for a
-        type built without a dialect: a type bound to this one has already
+        type created without a dialect: a type bound to this one has already
         resolved to the declared 255 in its own ``length``, so the two answers
         stay the same.
 
@@ -859,7 +859,7 @@ class SQLServerTypeSupportMixin(DataTypeMixin):
         rather than variable-length.  Declaring no length is ``CHAR(1)``, and here
         that is T-SQL's own default as well — measured, not assumed.  As in
         :meth:`format_data_type_varchar` the literal fallback applies only to a
-        type built without a dialect.
+        type created without a dialect.
 
         A declared length is range-checked exactly as :meth:`format_data_type_varchar`
         range-checks a ``VARCHAR`` one; see :meth:`_check_length`.
@@ -914,7 +914,7 @@ class SQLServerTypeSupportMixin(DataTypeMixin):
         return "TIME", ()
 
     def format_data_type_timestamp(self, expr: TimestampType) -> Tuple[str, tuple]:
-        """``DATETIME2`` — SQL Server renders this concept as its own datetime.
+        """``DATETIME2`` — SQL Server formats this concept as its own datetime.
 
         Worth stating because it is the opposite of what the spelling suggests:
         T-SQL's ``TIMESTAMP`` is *not* a timestamp, it is the ``ROWVERSION``
@@ -934,7 +934,7 @@ class SQLServerTypeSupportMixin(DataTypeMixin):
     def format_data_type_timestamptz(self, expr: TimestampTzType) -> Tuple[str, tuple]:
         """``DATETIMEOFFSET`` — SQL Server's timezone-aware datetime.
 
-        The concept is rendered, not substituted, because T-SQL really has the
+        The concept is formatted, not substituted, because T-SQL really has the
         type: ``DATETIMEOFFSET`` keeps the local time *and* the offset, which is
         what distinguishes it from the ``DATETIME2`` above.  The one thing it
         does not keep is the zone *identifier* — there is no time-zone name in
@@ -954,7 +954,7 @@ class SQLServerTypeSupportMixin(DataTypeMixin):
 
         JSON arrives in SQL Server 2016 as text in an ordinary column, and
         ``OPENJSON`` / ``JSON_VALUE`` / ``ISJSON`` are functions over that
-        text, not a storage type.  So the concept is rendered as the text
+        text, not a storage type.  So the concept is formatted as the text
         column that actually holds it, which is also why
         ``suggest_substitute_types`` names this class for ``jsonb`` and ``array``.
         """
@@ -965,7 +965,7 @@ class SQLServerTypeSupportMixin(DataTypeMixin):
 
         Unlike ``json``, this concept is not text here: the storage is a binary
         representation that supports ``.nodes()`` / ``.value()`` / ``.exist()``
-        / ``.modify()``, so the XML concept is rendered rather than substituted
+        / ``.modify()``, so the XML concept is formatted rather than substituted
         with a string column.  An associated XML Schema Collection is a column
         attribute, so it does not appear here.
         """
@@ -1071,7 +1071,7 @@ class SQLServerTypeSupportMixin(DataTypeMixin):
     def supports_data_type_timestamptz(self) -> bool:
         """``DATETIMEOFFSET`` arrived with SQL Server 2008 (10.0).
 
-        The concept is rendered rather than substituted, so this gate is the
+        The concept is formatted rather than substituted, so this gate is the
         only thing standing between a 2005 dialect and a column the server will
         reject with 'DATETIMEOFFSET is not a recognized user-defined type'.  An
         unconditional ``True`` would send the DDL and let the server answer,
@@ -1080,7 +1080,7 @@ class SQLServerTypeSupportMixin(DataTypeMixin):
         return self.version_at_least((10, 0, 0))
 
     def supports_data_type_json(self) -> bool:
-        """Unconditional, because the storage this concept renders to has
+        """Unconditional, because the storage this concept formats to has
         always existed.
 
         JSON itself arrived in SQL Server 2016, but a JSON *value* lives in an

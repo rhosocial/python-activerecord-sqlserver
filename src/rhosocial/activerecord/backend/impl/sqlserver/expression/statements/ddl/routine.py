@@ -29,8 +29,8 @@ class SQLServerCreateProcedureStatement(BaseExpression):
         parameters: List of parameters. Each entry is either a raw
             ``"@x INT"`` string or a ``{"name": "@x", "type": "INT"}`` dict.
         body: Raw T-SQL body passed through verbatim.
-        schema: Optional schema qualifier (rendered as ``[schema].[name]``).
-        or_alter: Whether to render ``CREATE OR ALTER PROCEDURE``.
+        schema: Optional schema qualifier (formatted as ``[schema].[name]``).
+        or_alter: Whether to format ``CREATE OR ALTER PROCEDURE``.
 
     Example:
         >>> expr = SQLServerCreateProcedureStatement(
@@ -69,7 +69,7 @@ class SQLServerCreateProcedureStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that renders this CREATE PROCEDURE statement."""
+        """The dialect formatter that formats this CREATE PROCEDURE statement."""
         return "format_create_procedure_statement"
 
 
@@ -83,7 +83,7 @@ class SQLServerCreateFunctionStatement(BaseExpression):
         returns: Scalar return data type, e.g. ``INT``.
         body: Raw T-SQL body passed through verbatim.
         schema: Optional schema qualifier.
-        or_alter: Whether to render ``CREATE OR ALTER FUNCTION``.
+        or_alter: Whether to format ``CREATE OR ALTER FUNCTION``.
 
     Example:
         >>> expr = SQLServerCreateFunctionStatement(
@@ -126,7 +126,7 @@ class SQLServerCreateFunctionStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that renders this CREATE FUNCTION statement."""
+        """The dialect formatter that formats this CREATE FUNCTION statement."""
         return "format_create_function_statement"
 
 
@@ -137,7 +137,7 @@ class SQLServerDropRoutineStatement(BaseExpression):
         name: Routine name (may be schema-qualified).
         kind: Either ``PROCEDURE`` or ``FUNCTION``.
         schema: Optional schema qualifier.
-        if_exists: Render ``IF EXISTS`` (SQL Server 2016+ only).
+        if_exists: Format ``IF EXISTS`` (SQL Server 2016+ only).
 
     Example:
         >>> expr = SQLServerDropRoutineStatement(dialect, "p", "PROCEDURE")
@@ -171,5 +171,5 @@ class SQLServerDropRoutineStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that renders this DROP routine statement."""
+        """The dialect formatter that formats this DROP routine statement."""
         return "format_drop_routine_statement"

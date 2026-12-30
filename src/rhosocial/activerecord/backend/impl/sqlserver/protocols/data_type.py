@@ -2,7 +2,7 @@
 """SQL Server column-type protocol.
 
 The generic ``format_data_type_<name>`` / ``supports_data_type_<name>`` pair is
-the dispatch contract, and it is enough to render a type.  It is *not* enough
+the dispatch contract, and it is enough to format a type.  It is *not* enough
 to answer the questions a caller actually has about SQL Server's own types,
 which is why the ones that exist only here get a stated shape: whether ``xml``
 is a real type here or a text column in disguise, whether the 8-bit integer is

@@ -2,7 +2,7 @@
 """SQL Server's suggested data types, as a suggestion mixin.
 
 The table lives in :mod:`data_type_suggestions`; this module holds only the
-protocol method that reports it. Each call builds a fresh ``dict`` so the
+protocol method that reports it. Each call creates a fresh ``dict`` so the
 frozen suggestion dataclass never shares a mutable table with the caller or a
 later call.
 """

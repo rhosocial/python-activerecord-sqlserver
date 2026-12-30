@@ -47,5 +47,5 @@ class SQLServerNextValueForExpression(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that renders this NEXT VALUE FOR expression."""
+        """The dialect formatter that formats this NEXT VALUE FOR expression."""
         return "format_next_value_for_expression"

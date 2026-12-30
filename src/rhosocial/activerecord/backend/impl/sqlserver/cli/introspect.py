@@ -30,7 +30,7 @@ too, each gated on the switch that answers for it. SQL Server answers eight
 of the nine from its dynamic management views and the rows themselves; the
 one it does not answer at all -- per-table usage counters, which it keeps per
 *index* -- answers ``False``, and the capability check refuses it with exit 2
-rather than letting a rendered statement fail at execution.
+rather than letting a formatted statement fail at execution.
 
 DDL extraction is not offered by this command at all. The engine has no
 per-object call of the kind ``SHOW CREATE TABLE`` is, so
@@ -178,7 +178,7 @@ class _OptionalFlags:
     """The type-dependent flags a request may carry.
 
     ``argparse.Namespace`` is a dynamic bag, and the handlers are also driven
-    with hand-built namespaces that carry only the flags under test. Reading
+    with hand-assembled namespaces that carry only the flags under test. Reading
     the bag once into this dataclass keeps every later decision on declared
     fields: a flag absent from the namespace is "not given".
     """
@@ -215,7 +215,7 @@ _OPTION_READERS: Dict[str, Callable[[_OptionalFlags], Any]] = {
     "right_column": lambda flags: flags.right_column,
 }
 
-#: Titles for the one-result types. The table-scoped types build their title
+#: Titles for the one-result types. The table-scoped types create their title
 #: from the table name instead (see ``_title_for``).
 _RESULT_TITLES = {
     "list_tables": "Tables",
@@ -876,13 +876,13 @@ def _require_measured(method: str, kwargs: Dict[str, Any], value: Any) -> None:
 
 
 def _partition_rows(value: Any) -> List[Dict[str, Any]]:
-    """Render one neutral ``PartitionState`` as rows of its bounds.
+    """Format one neutral ``PartitionState`` as rows of its bounds.
 
     The state is one object whose interesting part is a tuple of bounds;
-    rendering it as one record would put that tuple in a single cell, which
-    a table, CSV or TSV renderer cannot show usefully. One row per bound
+    formatting it as one record would put that tuple in a single cell, which
+    a table, CSV or TSV formatter cannot show usefully. One row per bound
     keeps every field a scalar. An unpartitioned table is an empty state from
-    core -- ``scheme`` is ``None`` -- and renders as a single row whose
+    core -- ``scheme`` is ``None`` -- and formats as a single row whose
     ``scheme`` is ``None`` rather than as no answer at all.
     """
     scheme = value.scheme.value if value.scheme else None
@@ -909,11 +909,11 @@ def _partition_rows(value: Any) -> List[Dict[str, Any]]:
 def _value_sections(
     method: str, kwargs: Dict[str, Any], value: Any
 ) -> List[Tuple[str, Any]]:
-    """Turn one introspection result into the sections to render.
+    """Turn one introspection result into the sections to format.
 
     One result, one section. Nothing is expanded into parts here any more,
     because no type asks more than one question. The partition state is the
-    one result whose bounds are rendered as rows; the section is still one.
+    one result whose bounds are formatted as rows; the section is still one.
     """
 
     if method == "get_database_info":
@@ -955,7 +955,7 @@ def _serialize_for_output(obj: Any) -> Any:
 
 
 def _format_sections(provider, sections: List[Tuple[str, Any]]) -> None:
-    """Render each section through the configured output provider."""
+    """Format each section through the configured output provider."""
     for title, value in sections:
         data = _serialize_for_output(value)
         if not isinstance(data, list):
@@ -968,7 +968,7 @@ def _handle_introspect_sync(args, backend: SQLServerBackend, provider):
     try:
         backend.connect()
         # Adapt before the first question: the dialect's capability gates and
-        # its version-syntax rendering read a version the handshake supplies,
+        # its version-syntax formatting read a version the handshake supplies,
         # and a CLI that skipped this asked them while they still refused.
         backend.introspect_and_adapt()
         _require_capability(backend, args.type)

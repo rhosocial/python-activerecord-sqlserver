@@ -43,7 +43,7 @@ class SQLServerIdentityColumnMixin:
     def supports_identity_column(self) -> bool:
         """SQL Server accepts ``IDENTITY(seed, increment)`` at every version.
 
-        The override in :meth:`format_identity_clause` renders SQL Server's
+        The override in :meth:`format_identity_clause` formats SQL Server's
         own spelling, and that spelling is this dialect's identity
         expression -- not a fallback for the standard grammar, which every
         measured version refuses (2019 / 2022 / 2025).
@@ -115,7 +115,7 @@ class SQLServerIdentityColumnMixin:
         Its generated-value spelling is the parameterised identity property,
         a different mechanism from the parameterless marker. Answering
         ``False`` keeps ``AutoIncrementClause`` fail-closed: it refuses
-        rather than rendering a token the server rejects.
+        rather than formatting a token the server rejects.
         """
         return False
 
@@ -130,7 +130,7 @@ class SQLServerIdentityColumnMixin:
         return True
 
     def format_identity_clause(self, expr: "IdentityClause") -> Tuple[str, tuple]:
-        """Render SQL Server's ``IDENTITY(seed, increment)``.
+        """Format SQL Server's ``IDENTITY(seed, increment)``.
 
         Every gate fails closed and refuses by name rather than dropping the
         clause or an option:
@@ -138,7 +138,7 @@ class SQLServerIdentityColumnMixin:
         * :meth:`supports_identity_column` gates the clause as a whole;
         * :meth:`supports_identity_generation_always` gates ``ALWAYS`` (this
           dialect's property has no generation mode, so an ``ALWAYS`` request
-          is refused, never silently rendered as the bare property);
+          is refused, never silently formatted as the bare property);
         * :meth:`supports_identity_start` / ``_increment`` gate the seed and
           increment, the two parameters the property actually takes;
         * :meth:`supports_identity_minvalue` / ``_maxvalue`` / ``_cycle`` /
@@ -147,7 +147,7 @@ class SQLServerIdentityColumnMixin:
 
         Each two-spelling option carries one parameter per spelling --
         ``cycle`` / ``no_cycle``, ``cache`` / ``no_cache``, ``order`` /
-        ``no_order``. An unset pair renders nothing; an explicit spelling whose
+        ``no_order``. An unset pair formats nothing; an explicit spelling whose
         probe is ``False`` is refused naming the requested spelling. The
         refusal never falls through to the bare property, which would be a
         silent downgrade.
@@ -163,7 +163,7 @@ class SQLServerIdentityColumnMixin:
                 clause, the requested generation mode, or one of the
                 requested options.
         """
-        # A malformed two-spelling option is judged here, at render time, by
+        # A malformed two-spelling option is judged here, at format time, by
         # core's public validation rather than in the constructor.
         expr.validate()
         self.validate_identity_clause(expr)

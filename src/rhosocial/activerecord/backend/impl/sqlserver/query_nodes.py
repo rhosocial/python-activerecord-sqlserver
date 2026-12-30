@@ -1,5 +1,5 @@
 # src/rhosocial/activerecord/backend/impl/sqlserver/query_nodes.py
-"""Expression-node builders for the SQL Server backend's own queries.
+"""Expression-node creators for the SQL Server backend's own queries.
 
 An introspection or probe query is a *question* about the catalogue, and this
 backend used to spell it as text: f-strings, ``sql +=`` fragments and whole
@@ -11,7 +11,7 @@ and executes.
 
 Each helper below states one construction once -- a column reference, a value,
 a catalogue relation, a conjunction, a projection into a SELECT -- so the
-builders read as the questions they ask instead of as the grammar they happen
+creators read as the questions they ask instead of as the grammar they happen
 to be written in. They take the dialect as their first argument because both
 the introspectors and the backend classes ask these questions, and those two
 families do not share a base class.
@@ -176,7 +176,7 @@ def query(
     order_by: Optional[list] = None,
     limit: Optional[int] = None,
 ):
-    """A ``QueryStatement`` node, ready to render or to nest.
+    """A ``QueryStatement`` node, ready to format or to nest.
 
     Args:
         dialect: The dialect the node is bound to.
@@ -187,7 +187,7 @@ def query(
         group_by: Grouping expressions, or ``None``.
         order_by: ``(expression, direction)`` pairs, or ``None``.
         limit: A row cap, or ``None``. This is the pagination node, which SQL
-            Server renders as ``OFFSET 0 ROWS FETCH NEXT n ROWS ONLY`` and
+            Server formats as ``OFFSET 0 ROWS FETCH NEXT n ROWS ONLY`` and
             therefore requires 2012+ and an ORDER BY.
 
     Returns:
@@ -239,7 +239,7 @@ def select_sql(
     order_by: Optional[list] = None,
     limit: Optional[int] = None,
 ) -> Tuple[str, tuple]:
-    """Render one SELECT from nodes, in the dialect's own spelling."""
+    """Format one SELECT from nodes, in the dialect's own spelling."""
     return query(
         dialect,
         select,
@@ -345,21 +345,21 @@ def health_check_sql(dialect: "SQLDialectBase") -> Tuple[str, tuple]:
 
 
 class SQLServerNodeBuilderMixin:
-    """The node builders above, bound to the object that owns the spelling.
+    """The node creators above, bound to the object that owns the spelling.
 
     Two families ask these questions. The introspectors reach their dialect
     through the core introspector mixin; the dialect itself is the spelling.
     They share no base class, so the binding is asked for once -- here, under
-    :attr:`_node_dialect` -- and every builder below reads it from there.
+    :attr:`_node_dialect` -- and every creator below reads it from there.
     """
 
     #: The dialect an introspector reaches through core's introspector mixin.
-    #: A dialect that uses these builders overrides ``_node_dialect`` instead.
+    #: A dialect that uses these creators overrides ``_node_dialect`` instead.
     dialect: "SQLDialectBase"
 
     @property
     def _node_dialect(self) -> "SQLDialectBase":
-        """The dialect every node built here is bound to."""
+        """The dialect every node created here is bound to."""
         return self.dialect
 
     def _col(self, name: str, table: Optional[str] = None, alias: Optional[str] = None):
@@ -425,7 +425,7 @@ class SQLServerNodeBuilderMixin:
         return subquery(self._node_dialect, select, from_=from_, where=where, alias=alias)
 
     def _query(self, select, from_=None, where=None, group_by=None, order_by=None, limit=None):
-        """A ``QueryStatement`` node, ready to render or to nest."""
+        """A ``QueryStatement`` node, ready to format or to nest."""
         return query(
             self._node_dialect,
             select,
@@ -437,7 +437,7 @@ class SQLServerNodeBuilderMixin:
         )
 
     def _select(self, select, from_=None, where=None, group_by=None, order_by=None, limit=None):
-        """Render one SELECT from nodes, in the dialect's own spelling."""
+        """Format one SELECT from nodes, in the dialect's own spelling."""
         return select_sql(
             self._node_dialect,
             select,

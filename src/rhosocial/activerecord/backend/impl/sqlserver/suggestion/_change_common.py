@@ -5,7 +5,7 @@ The core freezes a declaration projection with ``_freeze``: a mapping becomes
 ``("params", ((key, value), ...))`` and a value it cannot reduce further becomes
 ``("repr", ...)``. Callers may also hand a real expression node or a plain
 mapping. These readers give the four ``suggest_*`` mixins one way to look at
-either shape without rendering SQL or guessing a class the projection does not
+either shape without formatting SQL or guessing a class the projection does not
 carry. An opaque ``repr`` projection answers no fields, which is what lets a
 mixin refuse honestly instead of inventing a node.
 
@@ -118,7 +118,7 @@ def projection_name(value: Any) -> Optional[str]:
 
 
 def projection(value: Any) -> Any:
-    """Comparable form of a declaration value, without rendering SQL.
+    """Comparable form of a declaration value, without formatting SQL.
 
     This mirrors core's ``_freeze`` so a frozen projection and a live
     declaration of the same constraint/index compare equal by the same facts

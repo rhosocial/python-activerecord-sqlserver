@@ -149,7 +149,7 @@ class SQLServerPartitionByRangeClause(PartitionClause):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that renders this RANGE partition clause."""
+        """The dialect formatter that formats this RANGE partition clause."""
         return "format_partition_clause"
 
 
@@ -180,7 +180,7 @@ class SQLServerPartitionFunctionExpression(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that renders this CREATE PARTITION FUNCTION."""
+        """The dialect formatter that formats this CREATE PARTITION FUNCTION."""
         return "format_partition_function_expression"
 
 
@@ -214,7 +214,7 @@ class SQLServerPartitionSchemeExpression(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that renders this CREATE PARTITION SCHEME."""
+        """The dialect formatter that formats this CREATE PARTITION SCHEME."""
         return "format_partition_scheme_expression"
 
 
@@ -223,8 +223,8 @@ class _SQLServerPartitionFunctionRangeExpression(BaseExpression, ABC):
 
     SQL Server removes or adds one boundary at a time: there is no
     ``DROP PARTITION`` and no way to create an empty partition on its own. The
-    two statements differ only by the verb, so the rendering is shared in the
-    dialect and each concrete class carries its own renderer.
+    two statements differ only by the verb, so the formatting is shared in the
+    dialect and each concrete class carries its own formatter.
 
     Abstract so the expression matrix does not take this shape for a statement
     of its own: it has no verb, and only the two concrete classes do.
@@ -244,10 +244,10 @@ class _SQLServerPartitionFunctionRangeExpression(BaseExpression, ABC):
         """Record one range operation.
 
         Args:
-            dialect: The dialect that renders the statement.
+            dialect: The dialect that formats the statement.
             function_name: Partition function name, optionally dotted.
             boundary_value: The boundary the operation acts on. SQL Server
-                accepts only a constant here, so the value is rendered as an
+                accepts only a constant here, so the value is formatted as an
                 inline literal rather than as a bind parameter.
         """
         super().__init__(dialect)
@@ -259,7 +259,7 @@ class _SQLServerPartitionFunctionRangeExpression(BaseExpression, ABC):
     @property
     @abstractmethod
     def format_method(self) -> str:
-        """Name the dialect formatter the concrete range verb renders through."""
+        """Name the dialect formatter the concrete range verb formats through."""
 
 
 class SQLServerPartitionFunctionSplitExpression(
@@ -277,7 +277,7 @@ class SQLServerPartitionFunctionSplitExpression(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that renders ``ALTER ... SPLIT RANGE``."""
+        """The dialect formatter that formats ``ALTER ... SPLIT RANGE``."""
         return "format_partition_function_split_expression"
 
 
@@ -296,7 +296,7 @@ class SQLServerPartitionFunctionMergeExpression(
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that renders ``ALTER ... MERGE RANGE``."""
+        """The dialect formatter that formats ``ALTER ... MERGE RANGE``."""
         return "format_partition_function_merge_expression"
 
 
@@ -327,7 +327,7 @@ class SQLServerPartitionSchemeNextUsedExpression(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that renders ``ALTER ... NEXT USED``."""
+        """The dialect formatter that formats ``ALTER ... NEXT USED``."""
         return "format_partition_scheme_next_used_expression"
 
 
@@ -359,7 +359,7 @@ class SQLServerSwitchPartitionExpression(BaseExpression):
     ):
         """
         Args:
-            dialect: The dialect that renders the statement.
+            dialect: The dialect that formats the statement.
             table: Source table name, optionally schema-qualified with dots.
             target_table: Target table name, optionally schema-qualified.
             source_partition: Source partition number, or ``None`` for the
@@ -400,7 +400,7 @@ class SQLServerSwitchPartitionExpression(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that renders ``ALTER TABLE ... SWITCH``."""
+        """The dialect formatter that formats ``ALTER TABLE ... SWITCH``."""
         return "format_switch_partition_expression"
 
 
@@ -422,14 +422,14 @@ class SQLServerDropPartitionFunctionExpression(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that renders ``DROP PARTITION FUNCTION``."""
+        """The dialect formatter that formats ``DROP PARTITION FUNCTION``."""
         return "format_drop_partition_function_expression"
 
 
 class SQLServerDropPartitionSchemeExpression(BaseExpression):
     """``DROP PARTITION SCHEME`` -- removes the scheme itself.
 
-    A scheme can only be dropped when no table is built ``ON`` it; dropping a
+    A scheme can only be dropped when no table is created ``ON`` it; dropping a
     scheme does not drop the function it maps.
     """
 
@@ -443,7 +443,7 @@ class SQLServerDropPartitionSchemeExpression(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that renders ``DROP PARTITION SCHEME``."""
+        """The dialect formatter that formats ``DROP PARTITION SCHEME``."""
         return "format_drop_partition_scheme_expression"
 
 
@@ -457,7 +457,7 @@ class _SQLServerPartitionCatalogStatement(IntrospectionExpression, ABC):
     questions use.
 
     Abstract because it asks no question of its own; each concrete class
-    supplies a filter and a renderer.
+    supplies a filter and a formatter.
     """
 
     KIND_RESERVED = ("SQLServer",)
@@ -469,7 +469,7 @@ class _SQLServerPartitionCatalogStatement(IntrospectionExpression, ABC):
     @property
     @abstractmethod
     def format_method(self) -> str:
-        """Name the dialect formatter the concrete question renders through."""
+        """Name the dialect formatter the concrete question formats through."""
 
 
 class SQLServerPartitionFunctionQueryStatement(_SQLServerPartitionCatalogStatement):
@@ -568,7 +568,7 @@ class SQLServerPartitionBoundaryQueryStatement(_SQLServerPartitionCatalogStateme
     The comparison is made by the server, with the boundary cast to the
     function's declared type. This is what keeps ``ensure`` from splitting at
     a boundary that is already there: ``SPLIT RANGE`` refuses an existing
-    boundary, and comparing rendered text is unreliable across date/time
+    boundary, and comparing formatted text is unreliable across date/time
     styles and decimal spellings.
     """
 

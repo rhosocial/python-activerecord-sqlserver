@@ -11,7 +11,7 @@ create it and wire its next value into the column default.
 
 The answer is a value, never an exception: an unavailable mechanism becomes a
 ``refused`` answer whose alternatives are the mechanisms this dialect really
-offers. ``default_type`` is inspected, never rendered -- the identity property
+offers. ``default_type`` is inspected, never formatted -- the identity property
 needs the column's storage, not its SQL text.
 """
 

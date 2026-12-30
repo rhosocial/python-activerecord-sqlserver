@@ -114,7 +114,7 @@ class SQLServerConstraintMixin:
             -> Incorrect syntax near 'MATCH'. (102)
 
         Unlike MySQL 8 (which parses ``MATCH FULL`` and then silently drops
-        it), SQL Server rejects it at the parser, so a renderer that emitted
+        it), SQL Server rejects it at the parser, so a formatter that emitted
         it would fail loudly rather than mislead.
         """
         return False
@@ -280,10 +280,10 @@ class SQLServerConstraintMixin:
     def format_check_constraint_statement(
         self, expr: "SQLServerCheckConstraintStatement"
     ) -> Tuple[str, tuple]:
-        """Render ``ALTER TABLE ... [WITH ...] CHECK CONSTRAINT ...``.
+        """Format ``ALTER TABLE ... [WITH ...] CHECK CONSTRAINT ...``.
 
         Validation lives here, not in the constructor: the mutually exclusive
-        pairs are checked again on every render so a mutated or deserialised
+        pairs are checked again on every format so a mutated or deserialised
         node cannot smuggle both spellings into one statement. The address is
         ``ALL`` or a list of bracket-quoted names, never both and never
         neither; the table goes through the one dotted-name entry point so
@@ -330,7 +330,7 @@ class SQLServerConstraintMixin:
     def format_nocheck_constraint_statement(
         self, expr: "SQLServerNocheckConstraintStatement"
     ) -> Tuple[str, tuple]:
-        """Render ``ALTER TABLE ... [WITH ...] NOCHECK CONSTRAINT ...``.
+        """Format ``ALTER TABLE ... [WITH ...] NOCHECK CONSTRAINT ...``.
 
         The disable half, with its own formatter: one expression, one
         formatter in both directions, so dispatch can never confuse enabling
@@ -421,7 +421,7 @@ class SQLServerConstraintMixin:
         """Refuse the SQL-standard traits on a column constraint, by name.
 
         The public seam, not ``_format_constraint_enforcement``: that private
-        hook is shared with the table-level trait renderer, so an override
+        hook is shared with the table-level trait formatter, so an override
         there would have to tell the two families apart by hand.  Overriding
         the column seam makes the family the override's own business.
 
@@ -433,7 +433,7 @@ class SQLServerConstraintMixin:
         spellings on 2019.
 
         The branch, not a tag, says which kind this is; the ``CONSTRAINT
-        <name>`` prefix and the branch body are core's to render.
+        <name>`` prefix and the branch body are core's to format.
         """
         self._refuse_constraint_traits(
             expr,
@@ -467,7 +467,7 @@ class SQLServerConstraintMixin:
         A column-level reference is written as ``col INT REFERENCES t (c)``,
         and T-SQL's column grammar has no ``REFERENCES`` production: a table
         constraint is the only spelling, which is what
-        :meth:`format_table_foreign_key_constraint` renders.
+        :meth:`format_table_foreign_key_constraint` formats.
         """
         from rhosocial.activerecord.backend.dialect.exceptions import (
             UnsupportedFeatureError,

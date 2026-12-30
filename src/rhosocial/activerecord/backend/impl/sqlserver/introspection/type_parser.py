@@ -184,7 +184,7 @@ class SQLServerTypeParser:
                 return CharType(dialect=dialect, length=length)
             # ``CLOB`` / ``TEXT`` / ``NTEXT`` are all unbounded text: the first
             # is the portable spelling, the other two the deprecated T-SQL
-            # ones, and all three render ``NVARCHAR(MAX)``.
+            # ones, and all three format ``NVARCHAR(MAX)``.
             spelling = "clob" if upper.startswith("CLOB") else "text"
             return TextType(dialect=dialect, spelling=spelling)
 

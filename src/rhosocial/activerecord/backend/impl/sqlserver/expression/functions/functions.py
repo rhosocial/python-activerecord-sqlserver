@@ -37,7 +37,7 @@ class SQLServerTryCastExpression(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that renders this TRY_CAST expression."""
+        """The dialect formatter that formats this TRY_CAST expression."""
         return "format_sqlserver_try_cast_expression"
 
 
@@ -71,7 +71,7 @@ class SQLServerTryConvertExpression(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that renders this TRY_CONVERT expression."""
+        """The dialect formatter that formats this TRY_CONVERT expression."""
         return "format_sqlserver_try_convert_expression"
 
 
@@ -105,7 +105,7 @@ class SQLServerContainsPredicate(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that renders this CONTAINS predicate."""
+        """The dialect formatter that formats this CONTAINS predicate."""
         return "format_sqlserver_contains_predicate"
 
 
@@ -139,5 +139,5 @@ class SQLServerFreetextPredicate(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that renders this FREETEXT predicate."""
+        """The dialect formatter that formats this FREETEXT predicate."""
         return "format_sqlserver_freetext_predicate"

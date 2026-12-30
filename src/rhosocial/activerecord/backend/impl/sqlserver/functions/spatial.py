@@ -4,7 +4,7 @@ SQL Server spatial function factories.
 
 SQL Server exposes spatial operations through the geometry/geography CLR
 types (``geometry::STGeomFromText``, ``geom.STAsText()``, etc.). These
-factories render approximations using the equivalent SQL Server functions.
+factories format approximations using the equivalent SQL Server functions.
 
 Functions: st_geom_from_text, st_geom_from_wkb, st_as_text, st_as_geojson,
 st_distance, st_within, st_contains, st_intersects

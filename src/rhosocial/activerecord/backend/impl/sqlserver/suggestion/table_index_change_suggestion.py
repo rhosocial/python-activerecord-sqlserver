@@ -6,7 +6,7 @@ Learn (``ALTER TABLE (Transact-SQL)``, ALTER INDEX / ADD / INDEX) states that
 ``ALTER TABLE ... ADD``/``DROP``/``ALTER INDEX`` is "supported only for
 memory-optimized tables". The honest nodes for a normal table are the
 standalone ``CREATE INDEX`` / ``DROP INDEX`` statements, which this dialect
-renders as ``CREATE INDEX [ix] ON [t] (...)`` and ``DROP INDEX [ix] ON [t]``.
+formats as ``CREATE INDEX [ix] ON [t] (...)`` and ``DROP INDEX [ix] ON [t]``.
 One statement per index; the core ``AddIndexAction`` / ``DropIndexAction``
 ALTER TABLE actions are deliberately not used.
 

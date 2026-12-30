@@ -2,13 +2,13 @@
 """Shared helpers and the common base for SQL Server's partition suggestion mixins.
 
 The ``suggest_partition_*`` mixins are split one-per-file, but they all read the
-same opaque ``plan`` shape and build their expression chains from the same
+same opaque ``plan`` shape and create their expression chains from the same
 nodes. The plan readers and boundary-comparison helpers live here so there is a
 single source for how SQL Server interprets a suggestion plan; each mixin keeps
 only its own ``suggest_partition_<x>()`` method and the imports that method
 needs.
 
-This module also owns the private value helpers that build core's per-operation
+This module also owns the private value helpers that create core's per-operation
 suggestion values. They add no decision of their own: a backend method chooses
 the status, state, operations, alternatives and honoured properties, and these
 helpers only assemble that choice into the one frozen value class of the
@@ -140,7 +140,7 @@ def _coerce_boundary(data_type: Any, value: Any) -> Any:
 
 
 def _valued(request: PartitionRequestBase, suggestion_class, operations, honoured=()):
-    """Build one operation's satisfied, valued answer."""
+    """Create one operation's satisfied, valued answer."""
     return suggestion_class(
         status=SuggestionAnswerStatus.SATISFIED,
         state=SuggestionValueState.VALUED,
@@ -150,7 +150,7 @@ def _valued(request: PartitionRequestBase, suggestion_class, operations, honoure
 
 
 def _no_action(request: PartitionRequestBase, suggestion_class, honoured=(), reasons=None):
-    """Build a satisfied answer for which no statement is necessary."""
+    """Create a satisfied answer for which no statement is necessary."""
     return suggestion_class(
         status=SuggestionAnswerStatus.SATISFIED,
         state=SuggestionValueState.ABSENT,
@@ -161,7 +161,7 @@ def _no_action(request: PartitionRequestBase, suggestion_class, honoured=(), rea
 def _refused(
     request: PartitionRequestBase, suggestion_class, alternatives=None, honoured=(), reasons=None
 ):
-    """Build an absent refusal whose alternatives are partition operations.
+    """Create an absent refusal whose alternatives are partition operations.
 
     Omitting ``alternatives`` means "ask for this operation again with the
     missing or corrected input". A backend names a different operation when it

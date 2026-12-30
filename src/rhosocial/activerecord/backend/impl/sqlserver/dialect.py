@@ -16,10 +16,10 @@ from rhosocial.activerecord.backend.dialect.mixins import (
     CollationMixin,
     ColumnAttributeMixin,
     CTEMixin,
-    # Named objects: each *NameMixin renders one object kind through
+    # Named objects: each *NameMixin formats one object kind through
     # NamespaceMixin.format_qualified_name, so they precede it. A statement that
     # now holds an object -- CREATE INDEX's index and table, TRUNCATE's table --
-    # has nowhere else to render it.
+    # has nowhere else to format it.
     TableObjectMixin,
     ViewObjectMixin,
     MaterializedViewObjectMixin,
@@ -318,7 +318,7 @@ class SQLServerDialect(
     # of its own: there is exactly one, and it lives in the mixin.
     SQLServerIdentifierMixin,
     # Which namespace levels a name carries, and what SQL Server will accept as
-    # one. The per-kind rendering lives in the core *NameMixin classes listed
+    # one. The per-kind formatting lives in the core *NameMixin classes listed
     # below, which is where every object kind is spelled.
     SQLServerNamespaceMixin,
     # Which catalogue questions SQL Server can answer. These override core's
@@ -329,13 +329,13 @@ class SQLServerDialect(
     # replaces.
     SQLServerIntrospectionMixin,
     # A JOIN side is a row source, not an object: it carries the alias the
-    # object has no room for, and renders the relation's name through that
+    # object has no room for, and formats the relation's name through that
     # relation's own format_<kind>_object.
     RelationSourceMixin,
-    # One renderer per object kind. Each inherits NamespaceMixin, which is what
+    # One formatter per object kind. Each inherits NamespaceMixin, which is what
     # SQLServerNamespaceMixin refines, so they follow it here and precede it in
     # the MRO -- and a statement that holds a Table or an Index has somewhere to
-    # render it without a formatter of its own.
+    # format it without a formatter of its own.
     TableObjectMixin,
     ViewObjectMixin,
     MaterializedViewObjectMixin,
@@ -386,11 +386,11 @@ class SQLServerDialect(
     # NotImplementedError. A table placed after the class it stands in for
     # never wins, so the backend's 24-key answer sits ahead of the core mixin.
     SQLServerDataTypeSuggestionsMixin,
-    # D9's substitute answers: concepts this dialect cannot render, and the
+    # D9's substitute answers: concepts this dialect cannot format, and the
     # class it stores instead. A table placed after the class it stands in for
     # never wins, so it sits ahead of the core bundle.
     SQLServerSubstituteTypeSuggestionMixin,
-    # The type renderers and their gates, in the MRO rather than copied onto
+    # The type formatters and their gates, in the MRO rather than copied onto
     # this class. Copying put them in this module, so the kernel attributed
     # every data-type answer to the composition skeleton instead of to the
     # domain that owns it: ``sqlserver:dialect`` held 117 members, of which the
@@ -626,10 +626,10 @@ class SQLServerDialect(
         return SQLServerSchemaDiffer()
 
     def format_exists_predicate(self, expr: "ExistsPredicate") -> Tuple[str, tuple]:
-        """Render a scalar ``EXISTS`` as T-SQL ``CASE WHEN ... THEN 1 ELSE 0 END``.
+        """Format a scalar ``EXISTS`` as T-SQL ``CASE WHEN ... THEN 1 ELSE 0 END``.
 
         Core's ``exists()`` uses ``ExistsPredicate`` as an aliased scalar select
-        expression, which renders as ``SELECT EXISTS (subquery) AS ...`` on
+        expression, which formats as ``SELECT EXISTS (subquery) AS ...`` on
         dialects with a boolean type. T-SQL has no boolean scalar and rejects
         EXISTS in a SELECT list (error 156), so the aliased (scalar) form maps to
         the portable integer 1/0 form; ``_run_scalar`` reads it back and
@@ -695,14 +695,14 @@ class SQLServerDialect(
         ``expr.table`` is already the object being named, so the only decision
         left here is whether it is the temporary form: SQL Server spells a
         temporary table by prefixing its *name* with ``#``, which is a fact
-        about the table rather than a rendering choice. Both places the name
+        about the table rather than a formatting choice. Both places the name
         appears -- the ``OBJECT_ID`` guard and the ``CREATE TABLE`` header --
-        then render that one object, so the temporary and ordinary paths cannot
+        then format that one object, so the temporary and ordinary paths cannot
         disagree about what they named.
 
         Raises:
             TypeError: ``expr.table`` is not a Table. A view or an index handed
-                here would render as a well-formed ``CREATE TABLE`` over that
+                here would format as a well-formed ``CREATE TABLE`` over that
                 object's name, because the object carries its own
                 ``format_method`` and the dialect has no other way to tell.
         """
@@ -862,7 +862,7 @@ class SQLServerDialect(
         the trailing traits, and the branch holds what belongs to one
         alternative.  Everything except the two kinds whose spelling the
         memory-optimized flag changes is delegated to
-        :meth:`format_column_constraint`, which renders the prefix, dispatches
+        :meth:`format_column_constraint`, which formats the prefix, dispatches
         to the branch's own formatter, and appends the traits.
 
         PRIMARY KEY and UNIQUE are spelled here rather than delegated because
@@ -912,7 +912,7 @@ class SQLServerDialect(
         constraint_parts = []
         for constraint in col_def.constraints:
             # The trait refusals run first and unconditionally, before either
-            # branch spelled below or the delegated core rendering, so no path
+            # branch spelled below or the delegated core formatting, so no path
             # can silently drop a clause T-SQL does not parse.  PRIMARY KEY and
             # UNIQUE are spelled here rather than delegated, so this is the only
             # place that sees their traits -- without the call they would be
@@ -937,7 +937,7 @@ class SQLServerDialect(
             else:
                 # The rest -- NOT NULL, NULL, DEFAULT, CHECK, GENERATED, and the
                 # column-level REFERENCES that T-SQL refuses by name -- go
-                # through core's production formatter, which renders the
+                # through core's production formatter, which formats the
                 # CONSTRAINT prefix, dispatches to the branch, and appends the
                 # traits.  The trait refusals (ENFORCED / DEFERRABLE /
                 # INITIALLY, all Msg 102 or 156 on 2019) happen in
@@ -976,7 +976,7 @@ class SQLServerDialect(
     ) -> Tuple[str, tuple]:
         """Format a table constraint for SQL Server.
 
-        Two reasons this overrides core's production renderer: the
+        Two reasons this overrides core's production formatter: the
         memory-optimized spellings (``PRIMARY KEY NONCLUSTERED`` /
         ``UNIQUE NONCLUSTERED``), and the refusal of the SQL-standard traits.
         Everything else -- the ``CONSTRAINT <name>`` prefix, the branch bodies
@@ -990,7 +990,7 @@ class SQLServerDialect(
         Raises:
             TypeError: The foreign-key branch's ``references`` does not pair a
                 Table with its columns.  Another object kind would have had its
-                own name rendered as the referenced relation.
+                own name formatted as the referenced relation.
             UnsupportedFeatureError: ``ENFORCED`` / ``NOT ENFORCED`` /
                 ``DEFERRABLE`` / ``NOT DEFERRABLE`` / ``INITIALLY ...`` --
                 all Msg 102 or 156 on 2019 -- or ``CONSTRAINT <name>`` where
@@ -1005,10 +1005,10 @@ class SQLServerDialect(
         branch = t_const.branch
 
         # The trait refusals run first and unconditionally, before either the
-        # memory-optimized spelling below or the delegated core rendering, so
-        # neither path can render a clause T-SQL does not parse.  The helper is
+        # memory-optimized spelling below or the delegated core formatting, so
+        # neither path can format a clause T-SQL does not parse.  The helper is
         # the mixin's so the column seam (``format_column_constraint``) and
-        # this one cannot drift apart; core's own trait renderer would refuse
+        # this one cannot drift apart; core's own trait formatter would refuse
         # the same traits too, but without naming the spelling that was asked
         # for.
         self._refuse_constraint_traits(
@@ -1102,9 +1102,9 @@ class SQLServerDialect(
 
         Raises:
             TypeError: ``expr.index`` is not an Index. A table handed here would
-                render as a well-formed ``CREATE INDEX`` over that table's name.
+                format as a well-formed ``CREATE INDEX`` over that table's name.
             TypeError: ``expr.table`` is not a Table. An index handed here would
-                render as a well-formed ``CREATE INDEX ... ON <index>``.
+                format as a well-formed ``CREATE INDEX ... ON <index>``.
         """
         from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 
@@ -1179,13 +1179,13 @@ class SQLServerDialect(
     # spelling is exactly the one core's SequenceMixin emits, and that mixin now
     # consults supports_sequence() and the option probes before every clause.
     # Answering the probes in SQLServerSequenceMixin is therefore the whole
-    # implementation, and one renderer serves every dialect.
+    # implementation, and one formatter serves every dialect.
 
     def format_alter_sequence_statement(self, expr: "AlterSequenceStatement") -> Tuple[str, tuple]:
         """Format ALTER SEQUENCE for SQL Server.
 
         SQL Server's ALTER SEQUENCE grammar differs from the standard form core
-        renders: it changes the start point with ``RESTART WITH`` and has no
+        formats: it changes the start point with ``RESTART WITH`` and has no
         ``START WITH`` clause -- the engine rejects that argument with error
         11710 -- and it has no ``ORDER``/``OWNED BY`` clause either. The
         formatter is kept here rather than deferred to ``SequenceMixin`` so
@@ -1202,12 +1202,12 @@ class SQLServerDialect(
         ``cycle`` / ``no_cycle``, ``cache`` / ``no_cache``, ``order`` /
         ``no_order``. The parameter selects the spelling; the probe answers
         whether the dialect can express the option at all. An unset pair
-        renders nothing, and an explicit spelling whose probe is ``False``
+        formats nothing, and an explicit spelling whose probe is ``False``
         raises naming the requested spelling.
 
         Raises:
             TypeError: ``expr.sequence`` is not a Sequence. A table handed here
-                would render as a well-formed ``ALTER SEQUENCE`` over that
+                would format as a well-formed ``ALTER SEQUENCE`` over that
                 table's name.
             UnsupportedFeatureError: If the dialect has no sequence object, or
                 the expression asks for an option SQL Server's ALTER SEQUENCE
@@ -1218,7 +1218,7 @@ class SQLServerDialect(
                 f"AlterSequenceStatement.sequence must be a Sequence, "
                 f"got {type(expr.sequence).__name__}"
             )
-        # A malformed two-spelling option is judged here, at render time, by
+        # A malformed two-spelling option is judged here, at format time, by
         # core's public validation rather than in the constructor.
         expr.validate()
         if not self.supports_sequence():
@@ -1267,7 +1267,7 @@ class SQLServerDialect(
             parts.append(f"MAXVALUE {expr.maxvalue}")
         if expr.cycle or expr.no_cycle:
             # One parameter per spelling: ``cycle`` selects CYCLE, ``no_cycle``
-            # selects NO CYCLE, and neither renders nothing. The probe answers
+            # selects NO CYCLE, and neither formats nothing. The probe answers
             # whether the option can be expressed at all; an explicit spelling
             # whose probe is False is refused by name, never dropped.
             if not self.supports_sequence_cycle():
@@ -1322,7 +1322,7 @@ class SQLServerDialect(
         """Format TRUNCATE TABLE for SQL Server.
 
         SQL Server's TRUNCATE TABLE is a DDL operation (minimal logging) with
-        no modifiers, so the statement renders the table object and nothing
+        no modifiers, so the statement formats the table object and nothing
         else. The node's modifier pairs (``cascade`` / ``restrict``,
         ``restart_identity`` / ``continue_identity``) are still consumed: this
         override replaces core's gated formatter, so an explicitly requested
@@ -1331,7 +1331,7 @@ class SQLServerDialect(
 
         Raises:
             TypeError: ``expr.table`` is not a Table. A view or a sequence
-                handed here would render as a well-formed ``TRUNCATE TABLE``
+                handed here would format as a well-formed ``TRUNCATE TABLE``
                 over that object's name.
             UnsupportedFeatureError: If a TRUNCATE modifier SQL Server cannot
                 spell was requested.
@@ -1382,7 +1382,7 @@ class SQLServerDialect(
 
         Raises:
             TypeError: ``expr.target_table`` is not a Table. Any other object kind
-                would have its own name rendered as the MERGE target.
+                would have its own name formatted as the MERGE target.
         """
         from rhosocial.activerecord.backend.expression.statements import MergeActionType
 
@@ -1406,7 +1406,7 @@ class SQLServerDialect(
 
         # OUTPUT / HOLDLOCK are declared by the SQL Server MERGE node; the
         # generic statement has no such fields, so the dispatch is on the
-        # declared class and the generic node renders the plain MERGE form.
+        # declared class and the generic node formats the plain MERGE form.
         from .expression.operators.dml import SQLServerMergeExpression
 
         output_columns = None
@@ -1568,7 +1568,7 @@ class SQLServerDialect(
 
             OPTION (hint1, hint2, ...)
 
-        The clause holds pre-rendered hint strings (see
+        The clause holds pre-formatted hint strings (see
         ``expression.query_parts.option_hint`` factories such as ``recompile_hint``,
         ``maxdop_hint``, and ``optimize_for_hint``).
         """

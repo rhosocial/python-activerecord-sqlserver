@@ -43,7 +43,7 @@ class SQLServerLateralMixin:
         self,
         expr: "LateralExpression",
     ) -> Tuple[str, tuple]:
-        """Refuse to render a lateral source on its own.
+        """Refuse to format a lateral source on its own.
 
         The node is a plain row source, and T-SQL has no ``LATERAL`` table
         source for a ``FROM`` list: the correlated source is only legal as the
@@ -65,11 +65,11 @@ class SQLServerLateralMixin:
     def format_join_clause(self, expr: "JoinClause") -> Tuple[str, tuple]:
         """Spell the APPLY around a lateral right side; otherwise join normally.
 
-        A ``JoinClause`` whose right side is a lateral source renders
+        A ``JoinClause`` whose right side is a lateral source formats
         ``left CROSS APPLY right`` / ``left OUTER APPLY right`` with the join
         type mapped by member -- CROSS/INNER to CROSS APPLY, LEFT/LEFT_OUTER
         to OUTER APPLY -- and refuses the join forms APPLY has no spelling
-        for. Every other right side renders through the generic join
+        for. Every other right side formats through the generic join
         formatter.
         """
         from rhosocial.activerecord.backend.expression.query_parts.query_parts import JoinType
@@ -112,7 +112,7 @@ class SQLServerLateralMixin:
             left_sql = f"({left_sql})"
         all_params.extend(left_params)
 
-        # The lateral source itself must not render: T-SQL has no LATERAL
+        # The lateral source itself must not format: T-SQL has no LATERAL
         # table source, so the APPLY operand is spelled here from the node's
         # parts -- the wrapped expression, parenthesised, under the alias the
         # node carries.

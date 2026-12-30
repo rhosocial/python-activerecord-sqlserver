@@ -45,7 +45,7 @@ _SQL_SERVER_PARTITION_VERSION = (10, 0, 0)
 
 
 def _partition_table_name(dialect, name: str, schema: Optional[str]) -> str:
-    """Render a table name, with *schema* when the caller supplied one.
+    """Format a table name, with *schema* when the caller supplied one.
 
     Module-level rather than a mixin method because the partition formatters
     are copied onto :class:`SQLServerDialect`; only ``supports_`` and
@@ -57,11 +57,11 @@ def _partition_table_name(dialect, name: str, schema: Optional[str]) -> str:
 
 
 def _partition_boundary_text(alias: str) -> str:
-    """A readable, type-aware rendering of one ``sql_variant`` boundary.
+    """A readable, type-aware formatting of one ``sql_variant`` boundary.
 
     ``sys.partition_range_values.value`` is ``sql_variant`` and pyodbc cannot
     fetch it, so every projection casts it to text. Date/time values are
-    rendered ISO-style rather than in the server's language-dependent default,
+    formatted ISO-style rather than in the server's language-dependent default,
     so a report reads the same on any login. The text is for display only:
     boundary comparison is done by the server through
     ``SQLServerPartitionBoundaryQueryStatement``.
@@ -230,7 +230,7 @@ class SQLServerPartitionMixin:
         keys_sql = ", ".join(parts)
         return f" ON partition_scheme_name ({keys_sql})", tuple(params)
 
-    # --- Rendering SQL Server's own named objects -----------------------
+    # --- Formatting SQL Server's own named objects -----------------------
     #
     # Partition functions and schemes are named catalogue entries with no
     # counterpart in the shared object tree, so the dialect supplies their two
@@ -244,11 +244,11 @@ class SQLServerPartitionMixin:
     #
     # The parameter types name the two kinds rather than ``Any``, for the same
     # reason the core mixins do: a partition scheme handed where a function
-    # belongs would otherwise render as a well-formed statement naming the
+    # belongs would otherwise format as a well-formed statement naming the
     # wrong object.
 
     def format_partition_function_object(self, expr: PartitionFunction) -> Tuple[str, tuple]:
-        """Render *expr* as a partition function name.
+        """Format *expr* as a partition function name.
 
         Raises:
             UnsupportedFeatureError: *expr* carries a namespace level SQL
@@ -258,7 +258,7 @@ class SQLServerPartitionMixin:
         return self.format_qualified_name(expr)
 
     def format_partition_scheme_object(self, expr: PartitionScheme) -> Tuple[str, tuple]:
-        """Render *expr* as a partition scheme name.
+        """Format *expr* as a partition scheme name.
 
         Raises:
             UnsupportedFeatureError: *expr* carries a namespace level SQL
@@ -282,7 +282,7 @@ class SQLServerPartitionMixin:
         :class:`SQLServerPartitionFunctionExpression`: a partition function is
         handed its name as text, optionally dotted, and
         ``qualified_object_name_from_dotted`` is what turns that into a
-        :class:`PartitionFunction` rendered the way every other kind is.
+        :class:`PartitionFunction` formatted the way every other kind is.
         """
         boundary_parts = []
         for value in expr.boundary_values:
@@ -313,7 +313,7 @@ class SQLServerPartitionMixin:
 
         ``expr.function_name`` is the same deliberate text field as the one in
         :meth:`format_partition_function_expression`: the partition function is
-        named by text and objectified at the rendering boundary.
+        named by text and objectified at the formatting boundary.
         """
         scheme_name = self.qualified_object_name(PartitionScheme, expr.scheme_name)
         func_name = self.qualified_object_name_from_dotted(
@@ -353,7 +353,7 @@ class SQLServerPartitionMixin:
     def format_partition_function_split_expression(
         self, expr: "SQLServerPartitionFunctionSplitExpression"
     ) -> Tuple[str, tuple]:
-        """Render ``ALTER PARTITION FUNCTION ... SPLIT RANGE``."""
+        """Format ``ALTER PARTITION FUNCTION ... SPLIT RANGE``."""
         self.check_feature_support(  # type: ignore[attr-defined]
             "supports_split_partition",
             "SPLIT RANGE",
@@ -368,7 +368,7 @@ class SQLServerPartitionMixin:
     def format_partition_function_merge_expression(
         self, expr: "SQLServerPartitionFunctionMergeExpression"
     ) -> Tuple[str, tuple]:
-        """Render ``ALTER PARTITION FUNCTION ... MERGE RANGE``."""
+        """Format ``ALTER PARTITION FUNCTION ... MERGE RANGE``."""
         self.check_feature_support(  # type: ignore[attr-defined]
             "supports_merge_partition",
             "MERGE RANGE",
@@ -383,7 +383,7 @@ class SQLServerPartitionMixin:
     def format_partition_scheme_next_used_expression(
         self, expr: "SQLServerPartitionSchemeNextUsedExpression"
     ) -> Tuple[str, tuple]:
-        """Render ``ALTER PARTITION SCHEME ... NEXT USED``."""
+        """Format ``ALTER PARTITION SCHEME ... NEXT USED``."""
         scheme = self.qualified_object_name(PartitionScheme, expr.scheme_name)
         filegroup = self.format_identifier(expr.filegroup)  # type: ignore[attr-defined]
         return f"ALTER PARTITION SCHEME {scheme} NEXT USED {filegroup}", ()
@@ -391,7 +391,7 @@ class SQLServerPartitionMixin:
     def format_switch_partition_expression(
         self, expr: "SQLServerSwitchPartitionExpression"
     ) -> Tuple[str, tuple]:
-        """Render ``ALTER TABLE ... SWITCH [PARTITION n] TO ...``."""
+        """Format ``ALTER TABLE ... SWITCH [PARTITION n] TO ...``."""
         self.check_feature_support(  # type: ignore[attr-defined]
             "supports_exchange_partition",
             "SWITCH PARTITION",
@@ -418,7 +418,7 @@ class SQLServerPartitionMixin:
     def format_drop_partition_function_expression(
         self, expr: "SQLServerDropPartitionFunctionExpression"
     ) -> Tuple[str, tuple]:
-        """Render ``DROP PARTITION FUNCTION``."""
+        """Format ``DROP PARTITION FUNCTION``."""
         name = self.qualified_object_name_from_dotted(
             PartitionFunction, expr.function_name
         )
@@ -427,20 +427,20 @@ class SQLServerPartitionMixin:
     def format_drop_partition_scheme_expression(
         self, expr: "SQLServerDropPartitionSchemeExpression"
     ) -> Tuple[str, tuple]:
-        """Render ``DROP PARTITION SCHEME``."""
+        """Format ``DROP PARTITION SCHEME``."""
         name = self.qualified_object_name(PartitionScheme, expr.scheme_name)
         return f"DROP PARTITION SCHEME {name}", ()
 
     # --- Catalogue questions ------------------------------------------- #
     #
     # The text is fixed apart from one optional name filter, so each formatter
-    # builds it directly; the statement carries the filter and the executor
+    # creates it directly; the statement carries the filter and the executor
     # runs what comes back.
 
     def format_partition_function_query_statement(
         self, expr: "SQLServerPartitionFunctionQueryStatement"
     ) -> Tuple[str, tuple]:
-        """Render the partition-function listing, one row per boundary."""
+        """Format the partition-function listing, one row per boundary."""
         where = ""
         params: tuple = ()
         if expr.function_name:
@@ -466,7 +466,7 @@ class SQLServerPartitionMixin:
     def format_partition_scheme_query_statement(
         self, expr: "SQLServerPartitionSchemeQueryStatement"
     ) -> Tuple[str, tuple]:
-        """Render the partition-scheme listing, one row per destination."""
+        """Format the partition-scheme listing, one row per destination."""
         conditions = []
         params: tuple = ()
         if expr.scheme_name:
@@ -494,7 +494,7 @@ class SQLServerPartitionMixin:
     def format_partition_table_query_statement(
         self, expr: "SQLServerPartitionTableQueryStatement"
     ) -> Tuple[str, tuple]:
-        """Render the listing of tables built on a partition scheme."""
+        """Format the listing of tables created on a partition scheme."""
         conditions = []
         params: tuple = ()
         if expr.schema:
@@ -531,7 +531,7 @@ class SQLServerPartitionMixin:
     def format_partition_range_query_statement(
         self, expr: "SQLServerPartitionRangeQueryStatement"
     ) -> Tuple[str, tuple]:
-        """Render one table's partitions, with bounds, rows and bytes."""
+        """Format one table's partitions, with bounds, rows and bytes."""
         conditions = ["t.name = ?"]
         params: tuple = (expr.table_name,)
         if expr.schema:
@@ -571,7 +571,7 @@ class SQLServerPartitionMixin:
     def format_partition_boundary_query_statement(
         self, expr: "SQLServerPartitionBoundaryQueryStatement"
     ) -> Tuple[str, tuple]:
-        """Render the question "does this boundary already exist?"."""
+        """Format the question "does this boundary already exist?"."""
         sql = (
             "SELECT CASE WHEN EXISTS ("
             "SELECT 1 FROM sys.partition_range_values AS prv "

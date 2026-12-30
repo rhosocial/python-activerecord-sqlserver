@@ -16,7 +16,7 @@ is re-exported from core.
 The address of the object being renamed is a value object, not a spelling: the
 constructor settles which parts the address has -- three for a column, one for
 every other kind, because ``sp_rename`` resolves a column through its table --
-and every part is required. The formatter therefore renders fields; it never
+and every part is required. The formatter therefore formats fields; it never
 reads the address back out of its text.
 """
 
@@ -47,7 +47,7 @@ class SQLServerObjectAddress:
     addressed by one opaque name (``schema.table`` for a table, which the
     procedure reads as a name and not as a hierarchy of parts). Which of the
     two an address is follows from the statement's kind and is settled when the
-    address is built, so a renderer joins the parts it is handed instead of
+    address is created, so a formatter joins the parts it is handed instead of
     counting separators in text.
 
     Args:
@@ -108,12 +108,12 @@ class SQLServerRenameObjectStatement(BaseExpression):
 
     Args:
         dialect: The dialect this statement is bound to; ``None`` is accepted
-            and the tree can be rendered later through ``to_sql(dialect)``.
+            and the tree can be formatted later through ``to_sql(dialect)``.
         old_name: The object's current address. ``sp_rename`` wants the full
             dotted address for a column (``schema.table.column``) and just
             ``schema.table`` for a table. It is read into an
             :class:`SQLServerObjectAddress` here, so a misspelled address is
-            refused where the statement is built.
+            refused where the statement is created.
         new_name: The new leaf name (not a dotted address).
         kind: ``"COLUMN"`` / ``"OBJECT"`` (and the other documented kinds).
             The word is checked here, in either case, and kept upper-case.
@@ -155,5 +155,5 @@ class SQLServerRenameObjectStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this statement."""
+        """The dialect formatting method that formats this statement."""
         return "format_rename_object_statement"

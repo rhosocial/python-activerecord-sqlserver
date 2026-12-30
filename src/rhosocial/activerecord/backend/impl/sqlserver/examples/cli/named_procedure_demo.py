@@ -87,7 +87,7 @@ python -m rhosocial.activerecord.backend.impl.sqlserver named-procedure \
 
 
 def connection_args():
-    """Build connection arguments from environment (or defaults).
+    """Create connection arguments from environment (or defaults).
 
     pyodbc may resolve 'localhost' to ::1 where the SQL Server container
     does not listen, so the demos pass an explicit host/port.

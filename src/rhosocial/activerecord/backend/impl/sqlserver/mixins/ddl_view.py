@@ -86,7 +86,7 @@ class SQLServerViewMixin:
 
         Raises:
             TypeError: ``expr.view`` is not a View. A table or a materialized
-                view handed here would render as a well-formed ``CREATE VIEW``
+                view handed here would format as a well-formed ``CREATE VIEW``
                 over that object's name.
         """
         if not isinstance(expr.view, View):
@@ -126,7 +126,7 @@ class SQLServerViewMixin:
     ) -> Tuple[str, tuple]:
         """Format DROP VIEW statement for SQL Server.
 
-        ``IF EXISTS`` is rendered only on SQL Server 2016+; a request for it on
+        ``IF EXISTS`` is formatted only on SQL Server 2016+; a request for it on
         an older version is a no-op rather than a syntax error, which is the
         spelling this dialect has always produced.
 
@@ -137,7 +137,7 @@ class SQLServerViewMixin:
 
         Raises:
             TypeError: ``expr.view`` is not a View. A table handed here would
-                render as a well-formed ``DROP VIEW`` over that table's name.
+                format as a well-formed ``DROP VIEW`` over that table's name.
             UnsupportedFeatureError: If CASCADE or RESTRICT was requested.
         """
         if not isinstance(expr.view, View):

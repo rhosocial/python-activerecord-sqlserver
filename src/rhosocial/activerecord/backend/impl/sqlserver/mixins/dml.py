@@ -28,7 +28,7 @@ class SQLServerDMLMixin:
 
         Raises:
             TypeError: ``expr.into`` is not a Table. A view or a sequence handed
-                here would render as a well-formed ``INSERT INTO`` over that
+                here would format as a well-formed ``INSERT INTO`` over that
                 object's name.
         """
         if not isinstance(expr.into, Table):
@@ -71,7 +71,7 @@ class SQLServerDMLMixin:
             parts.append("DEFAULT VALUES")
         elif isinstance(expr.source, ValuesSource):
             # The core owns the per-cell decision an INSERT's VALUES list
-            # turns on: an expression renders through its own to_sql(), a
+            # turns on: an expression formats through its own to_sql(), a
             # bare host value becomes a bind parameter directly (core
             # 8e2e4d82). Re-implementing the loop here is what used to make
             # a bare scalar cell fail instead of bind.
@@ -92,7 +92,7 @@ class SQLServerDMLMixin:
 
         Raises:
             TypeError: ``expr.table`` is not a Table. A view handed here would
-                render as a well-formed ``UPDATE`` over that view's name.
+                format as a well-formed ``UPDATE`` over that view's name.
         """
         if not isinstance(expr.table, Table):
             raise TypeError(
@@ -134,7 +134,7 @@ class SQLServerDMLMixin:
 
         Raises:
             TypeError: An entry of ``expr.tables`` is not a Table. Any other
-                object kind would have its own name rendered as a delete
+                object kind would have its own name formatted as a delete
                 target.
         """
         for _table in expr.tables or ():

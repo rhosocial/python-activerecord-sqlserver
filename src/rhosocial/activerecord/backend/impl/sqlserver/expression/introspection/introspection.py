@@ -23,7 +23,7 @@ have no core entry point and are SQL Server's own:
 
 Each class collects all its parameters at construction -- keyword-only, since
 the question is asked once and never edited -- and names, through
-``format_method``, the one dialect formatter that renders it. The SQL lives on
+``format_method``, the one dialect formatter that formats it. The SQL lives on
 the dialect (``SQLServerIntrospectionMixin`` in ``mixins/introspection.py``);
 this module only carries the question.
 
@@ -72,7 +72,7 @@ class SQLServerPrimaryKeyQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that renders this statement."""
+        """The dialect formatter that formats this statement."""
         return "format_primary_key_query_statement"
 
     def __repr__(self) -> str:
@@ -96,7 +96,7 @@ class SQLServerSchemaListQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that renders this statement."""
+        """The dialect formatter that formats this statement."""
         return "format_schema_list_query_statement"
 
     def __repr__(self) -> str:
@@ -159,7 +159,7 @@ class SQLServerExtendedPropertyListQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that renders this statement."""
+        """The dialect formatter that formats this statement."""
         return "format_extended_property_list_query_statement"
 
     def __repr__(self) -> str:
@@ -199,7 +199,7 @@ class SQLServerRoutineListQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that renders this statement."""
+        """The dialect formatter that formats this statement."""
         return "format_routine_list_query_statement"
 
     def __repr__(self) -> str:
@@ -224,7 +224,7 @@ class SQLServerSequenceListQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that renders this statement."""
+        """The dialect formatter that formats this statement."""
         return "format_sequence_list_query_statement"
 
     def __repr__(self) -> str:
@@ -259,7 +259,7 @@ class SQLServerTemporalHistoryListQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that renders this statement."""
+        """The dialect formatter that formats this statement."""
         return "format_temporal_history_list_query_statement"
 
     def __repr__(self) -> str:
@@ -287,7 +287,7 @@ class SQLServerTypeListQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that renders this statement."""
+        """The dialect formatter that formats this statement."""
         return "format_type_list_query_statement"
 
     def __repr__(self) -> str:
@@ -317,7 +317,7 @@ class SQLServerConstraintListQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that renders this statement."""
+        """The dialect formatter that formats this statement."""
         return "format_constraint_list_query_statement"
 
     def __repr__(self) -> str:

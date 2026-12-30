@@ -23,16 +23,16 @@ One node, one formatter
 
 The three operations differ only in the procedure name and in whether a value
 is sent. The first eight parameter slots are the same contract, so they are
-one expression carrying its operation as a word, rendered by one public
+one expression carrying its operation as a word, formatted by one public
 ``format_extended_property_write_statement``. Three classes pointing at one
 formatter would break the backend's one-to-one node/formatter rule; three
 copies of the same argument list in three formatters would be the price of
-avoiding a shared private renderer. The word on the node is the identity the
+avoiding a shared private formatter. The word on the node is the identity the
 formatter needs, so it belongs on the node (formal spec §3.1, absent-expression
 case: SQL Server owns this vocabulary, core does not).
 
 Core has no counterpart: ``CommentOnStatement`` is a read-side analogue at
-best, and this backend deliberately declines to render it (``COMMENT ON`` is
+best, and this backend deliberately declines to format it (``COMMENT ON`` is
 not T-SQL). Nothing here is re-exported from core.
 """
 
@@ -107,5 +107,5 @@ class SQLServerExtendedPropertyWriteStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that renders this procedure call."""
+        """The dialect formatter that formats this procedure call."""
         return "format_extended_property_write_statement"

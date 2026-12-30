@@ -3,7 +3,7 @@
 
 The generic answer is ``False``, which is right for engines whose DDL
 autocommits and cannot be rolled back. SQL Server is the other case for the
-statements this library renders: ``CREATE TABLE``, ``CREATE INDEX``,
+statements this library formats: ``CREATE TABLE``, ``CREATE INDEX``,
 constraint changes and ``ALTER TABLE`` are ordinary statements in the user
 transaction, so a migration group that fails part-way is rolled back whole
 rather than left half-applied.
@@ -24,14 +24,14 @@ class SQLServerTransactionalDDLMixin:
     def supports_transactional_ddl(self) -> bool:
         """SQL Server runs DDL inside the surrounding transaction.
 
-        Scope: the schema statements this library renders -- ``CREATE TABLE``,
+        Scope: the schema statements this library formats -- ``CREATE TABLE``,
         ``CREATE INDEX``, constraint changes and ``ALTER TABLE`` -- participate
         in the user transaction, so a failed migration group rolls its schema
         changes back with the data it touched.
 
         Known exceptions: server-scoped statements that SQL Server refuses
         inside a transaction -- ``CREATE DATABASE``, ``DROP DATABASE``,
-        ``RESTORE DATABASE`` and several ``DBCC`` commands -- are not rendered
+        ``RESTORE DATABASE`` and several ``DBCC`` commands -- are not formatted
         as transactional migration steps and must run outside a transactional
         group when a migration needs them.
         """

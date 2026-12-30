@@ -1,5 +1,5 @@
 # src/rhosocial/activerecord/backend/impl/sqlserver/suggestion/partition_build_suggestion.py
-"""SQL Server's partition build suggestion.
+"""SQL Server's partition create suggestion.
 
 Suggests the function -> scheme -> ON chain for CREATE TABLE time. Real chains
 are returned only when the plan names a function, data type and boundaries and
@@ -47,7 +47,7 @@ class SQLServerPartitionBuildSuggestionMixin(SQLServerPartitionSuggestionBase):
         )
         # A partition function addresses exactly one column: SQL Server refuses
         # CREATE PARTITION FUNCTION ... (<a>, <b>), so a composite key is refused
-        # here instead of being rendered as SQL the server would reject.
+        # here instead of being formatted as SQL the server would reject.
         one_key = valid_keys and len(keys) == 1
         definitions_ok = (
             range_ok

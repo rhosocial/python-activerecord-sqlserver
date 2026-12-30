@@ -8,8 +8,8 @@ names follow MySQL's SHOW spellings into the typed result dataclasses the
 shared ``show()`` API returns, so a caller written against MySQL's vocabulary
 can read SQL Server's catalogue.
 
-It deliberately builds no SQL. The catalogue questions live in
-``..query_nodes`` as expression nodes and are rendered by the dialect (org
+It deliberately creates no SQL. The catalogue questions live in
+``..query_nodes`` as expression nodes and are formatted by the dialect (org
 guide §16.2), because a query written here would be a second place where
 SQL Server's SQL is spelled, and a catalogue read written as text is exactly
 what this wave removes. The translation this layer does own is the row shape:

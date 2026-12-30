@@ -11,12 +11,12 @@ Shapes this server forces:
   the deprecated non-Unicode type and cannot hold characters outside the
   database collation.
 * **a byte string is ``VARBINARY(MAX)``.** ``BlobType`` and this backend's
-  :class:`SQLServerVarBinaryMaxType` render the same declaration; the backend
+  :class:`SQLServerVarBinaryMaxType` format the same declaration; the backend
   class is named because it is the one this server's adapter writes.
 * **a document and the four sequence entries share ``NVARCHAR(MAX)``**:
   SQL Server has no JSON *type* on any version this backend targets. A JSON
   value is text in an ordinary column and ``OPENJSON`` / ``JSON_VALUE`` /
-  ``ISJSON`` are functions over it, which is what :class:`JsonType` renders
+  ``ISJSON`` are functions over it, which is what :class:`JsonType` formats
   here; there is no array type either, so ``list``/``tuple``/``set``/
   ``frozenset`` spend the same word.
 * **a UUID is native.** ``UNIQUEIDENTIFIER`` is the server's own 16-byte GUID,

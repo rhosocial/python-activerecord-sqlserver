@@ -3,7 +3,7 @@
 
 Every named object the backend touches is a
 :class:`~rhosocial.activerecord.backend.expression.objects.SchemaObject`: three
-fixed slots (catalog, schema, name), no rendering, no dialect. The shared tree
+fixed slots (catalog, schema, name), no formatting, no dialect. The shared tree
 in ``backend.expression.objects`` already names the kinds SQL Server uses for
 tables, views, indexes, sequences, types and routines. Two things are missing,
 and they are defined here rather than smuggled into name strings:
@@ -11,8 +11,8 @@ and they are defined here rather than smuggled into name strings:
 :class:`SQLServerTable`
     SQL Server has no ``TEMPORARY`` keyword. A temporary table is spelled by
     prefixing the *name* with ``#``, so the prefix is part of what the table is
-    called rather than a rendering decision. ``temporary`` is therefore a field
-    on the object, settled once at construction, and the qualified-name renderer
+    called rather than a formatting decision. ``temporary`` is therefore a field
+    on the object, settled once at construction, and the qualified-name formatter
     never has to ask whether it is looking at a temporary table.
 :class:`SQLServerPartitionFunction` / :class:`SQLServerPartitionScheme`
     SQL Server's partitioning model has two named objects of its own. The
@@ -22,9 +22,9 @@ and they are defined here rather than smuggled into name strings:
     same pair.
 
 Because these three kinds are SQL Server's own, they declare the formatter that
-renders them and the dialect implements it: ``format_table_object`` is already
+formats them and the dialect implements it: ``format_table_object`` is already
 core's for every table, so :class:`SQLServerTable` inherits it, while the two
-partition kinds each get a small renderer on
+partition kinds each get a small formatter on
 :class:`~...mixins.partition.SQLServerPartitionMixin`.
 """
 
@@ -46,7 +46,7 @@ class LocalTemporaryName(str):
     """A table name explicitly declared to carry SQL Server's local ``#``.
 
     This is a :class:`str` subclass, so it drops into every place a name is
-    used -- rendering, identity and comparison -- without changing the shape
+    used -- formatting, identity and comparison -- without changing the shape
     of :attr:`SQLServerTable.name`. What it adds is a *declaration*: passing
     one of these says "this name already is a local temporary name" without
     the constructor having to inspect a string boundary to guess. The
@@ -70,9 +70,9 @@ class SQLServerTable(Table):
 
     ``temporary`` records what the table *is*, and the ``#`` prefix is folded
     into :attr:`name` at construction. That is what keeps the qualified-name
-    renderer free of a ``if temporary:`` branch: ``CREATE TABLE [#stage]`` and
+    formatter free of a ``if temporary:`` branch: ``CREATE TABLE [#stage]`` and
     ``CREATE TABLE [stage]`` differ only in the object, not in how the object
-    is rendered.
+    is formatted.
     """
     KIND_RESERVED = ("SQLServer",)
 
@@ -93,7 +93,7 @@ class SQLServerTable(Table):
         """Record the table's identity.
 
         Args:
-            dialect: The dialect that will render this table.
+            dialect: The dialect that will format this table.
             name: The table's own name, without the temporary marker. When the
                 caller already has a local temporary name, pass it wrapped in
                 :class:`LocalTemporaryName`; that declares the marker instead
@@ -141,7 +141,7 @@ class SQLServerPartitionFunction(SchemaObject):
     """A SQL Server ``PARTITION FUNCTION``.
 
     Named by ``CREATE PARTITION FUNCTION`` and referenced by name from a
-    partition scheme, so it renders through the dialect's
+    partition scheme, so it formats through the dialect's
     ``format_partition_function_object``.
     """
 
@@ -149,7 +149,7 @@ class SQLServerPartitionFunction(SchemaObject):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this partition function."""
+        """The dialect formatting method that formats this partition function."""
         return "format_partition_function_object"
 
 
@@ -157,7 +157,7 @@ class SQLServerPartitionScheme(SchemaObject):
     """A SQL Server ``PARTITION SCHEME``.
 
     Named by ``CREATE PARTITION SCHEME`` and referenced from ``CREATE TABLE ...
-    ON <scheme>``, so it renders through the dialect's
+    ON <scheme>``, so it formats through the dialect's
     ``format_partition_scheme_object``.
     """
 
@@ -165,7 +165,7 @@ class SQLServerPartitionScheme(SchemaObject):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this partition scheme."""
+        """The dialect formatting method that formats this partition scheme."""
         return "format_partition_scheme_object"
 
 

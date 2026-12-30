@@ -30,7 +30,7 @@ class SQLServerCreateTriggerStatement(BaseExpression):
         timing: Either ``AFTER`` or ``INSTEAD OF``.
         events: List of ``INSERT`` / ``UPDATE`` / ``DELETE``.
         body: Raw T-SQL body passed through verbatim.
-        or_alter: Whether to render ``CREATE OR ALTER TRIGGER``.
+        or_alter: Whether to format ``CREATE OR ALTER TRIGGER``.
 
     Example:
         >>> expr = SQLServerCreateTriggerStatement(
@@ -79,7 +79,7 @@ class SQLServerCreateTriggerStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that renders this CREATE TRIGGER statement."""
+        """The dialect formatter that formats this CREATE TRIGGER statement."""
         return "format_create_trigger_statement"
 
 
@@ -89,7 +89,7 @@ class SQLServerDropTriggerStatement(BaseExpression):
     Attributes:
         name: Trigger name.
         schema: Optional schema holding the trigger.
-        if_exists: Render ``IF EXISTS`` (SQL Server 2016+ only).
+        if_exists: Format ``IF EXISTS`` (SQL Server 2016+ only).
 
     Example:
         >>> expr = SQLServerDropTriggerStatement(dialect, "trg")
@@ -119,5 +119,5 @@ class SQLServerDropTriggerStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that renders this DROP TRIGGER statement."""
+        """The dialect formatter that formats this DROP TRIGGER statement."""
         return "format_drop_trigger_statement"

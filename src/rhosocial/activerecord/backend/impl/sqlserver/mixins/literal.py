@@ -55,7 +55,7 @@ class SQLServerLiteralValueMixin:
     __capability_kind__ = "container"
 
     def format_literal(self, expr: Any) -> str:
-        """Render *value* as inline SQL text, SQL Server's spelling where it has one.
+        """Format *value* as inline SQL text, SQL Server's spelling where it has one.
 
         Args:
             value: The host value to write into the statement.

@@ -28,7 +28,7 @@ __all__ = ["SQLServerCreateIndexOptions", "SQLServerCreateIndexStatement"]
 class SQLServerCreateIndexOptions:
     """Typed WITH options for SQL Server ``CREATE INDEX``.
 
-    Only scalar options with an unambiguous rendering are modeled.
+    Only scalar options with an unambiguous formatting are modeled.
     """
 
     pad_index: Optional[bool] = None
