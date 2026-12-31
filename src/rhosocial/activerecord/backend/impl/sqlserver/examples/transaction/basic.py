@@ -4,7 +4,7 @@ Basic transaction with context manager for automatic commit/rollback.
 
 
 def main():
-    from rhosocial.activerecord.base.derivation import TableDeriver  # noqa: E402
+    from rhosocial.activerecord.backend.suggestion import column_parts  # noqa: E402
     from rhosocial.activerecord.backend.expression.types import IntegerType  # noqa: E402
 
     import os
@@ -49,12 +49,12 @@ def main():
         dialect=dialect,
         table=Table(dialect, 'txn_users'),
         columns=[
-            ColumnDefinition('id', TableDeriver.integer_auto_increment_parts(dialect, IntegerType())[0], constraints=[
+            ColumnDefinition('id', column_parts(dialect, IntegerType())[0], constraints=[
                 ColumnConstraint(
                     dialect,
                     branch=ColumnPrimaryKeyConstraint(dialect),
                 ),
-            ], attributes=TableDeriver.integer_auto_increment_parts(dialect, IntegerType())[1]),
+            ], attributes=column_parts(dialect, IntegerType())[1]),
             ColumnDefinition('name', 'NVARCHAR(100)', constraints=[
                 ColumnConstraint(dialect, branch=ColumnNotNullConstraint(dialect)),
             ]),

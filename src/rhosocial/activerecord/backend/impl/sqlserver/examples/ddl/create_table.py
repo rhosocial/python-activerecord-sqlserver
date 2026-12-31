@@ -4,7 +4,7 @@ Create a table with primary key, IDENTITY, and constraints.
 
 
 def main():
-    from rhosocial.activerecord.base.derivation import TableDeriver  # noqa: E402
+    from rhosocial.activerecord.backend.suggestion import column_parts  # noqa: E402
     from rhosocial.activerecord.backend.expression.types import IntegerType  # noqa: E402
 
     import os
@@ -50,11 +50,11 @@ def main():
     columns = [
         ColumnDefinition(
             name='id',
-            data_type=TableDeriver.integer_auto_increment_parts(dialect, IntegerType())[0],
+            data_type=column_parts(dialect, IntegerType())[0],
             constraints=[
                 ColumnConstraint(dialect, branch=ColumnPrimaryKeyConstraint(dialect)),
             ],
-         attributes=TableDeriver.integer_auto_increment_parts(dialect, IntegerType())[1]),
+         attributes=column_parts(dialect, IntegerType())[1]),
         ColumnDefinition(
             name='name',
             data_type='NVARCHAR(100)',

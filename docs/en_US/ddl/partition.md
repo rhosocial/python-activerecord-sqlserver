@@ -266,7 +266,7 @@ a rendered `statement`, a `target`, or both:
 | Role | SQL Server's plan |
 |------|-------------------|
 | `GENERATED_KEY_OBJECT` | Never materialised: `IDENTITY` is a column property, and a `SEQUENCE` recipe leaves the name to the caller. |
-| `TABLE` | The table itself; its statement is built by the derivation layer. |
+| `TABLE` | The table itself; the caller builds its statement. |
 | `PARTITION_CHILD` | Never: `ON <scheme>` is a clause of the table, not a child table. |
 | `INDEX` | `CREATE INDEX` when the layout splits indexes (SQL Server always splits). |
 | `COMMENT` | One step per declared comment; SQL Server writes comments as extended properties. |

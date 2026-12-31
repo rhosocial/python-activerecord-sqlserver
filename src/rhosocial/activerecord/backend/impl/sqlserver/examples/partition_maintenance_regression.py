@@ -283,7 +283,7 @@ def _run(backend, dialect, steps: Iterable[Step], apply: bool) -> Summary:
 def _preview_statement(statement: Any) -> str:
     """Format one planned statement, or say who materialises it."""
     if statement is None:
-        return "<statement built by the derivation layer>"
+        return "<statement built by the caller>"
     try:
         sql, params = statement.to_sql()
     except Exception as error:  # noqa: BLE001 -- a plan step is reported, not hidden
