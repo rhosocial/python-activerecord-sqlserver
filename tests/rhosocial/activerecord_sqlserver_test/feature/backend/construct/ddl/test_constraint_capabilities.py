@@ -39,7 +39,7 @@ spell at all were already driven through the two-spelling pair walk in
 ``test_clause_pair_guard.py``; duplicating the assertions would
 let the two files disagree.
 """
-from rhosocial.activerecord.base.derivation import TableDeriver  # noqa: E402
+from rhosocial.activerecord.backend.suggestion import column_parts
 
 import pytest
 
@@ -485,13 +485,13 @@ class TestColumnLevelNarrowing:
         column = ColumnDefinition(
             d,
             "id",
-            TableDeriver.integer_auto_increment_parts(d, IntegerType(d))[0],
+            column_parts(d, IntegerType(d))[0],
             constraints=[
                 ColumnConstraint(
                     d, branch=ColumnPrimaryKeyConstraint(d)
                 )
             ],
-         attributes=TableDeriver.integer_auto_increment_parts(d, IntegerType(d))[1])
+         attributes=column_parts(d, IntegerType(d))[1])
         sql, params = column.to_sql()
         assert sql == "[id] INT PRIMARY KEY IDENTITY(1, 1)"
         assert params == ()

@@ -1,6 +1,6 @@
 # tests/rhosocial/activerecord_sqlserver_test/feature/backend/construct/dialect/test_dialect_comprehensive.py
 """Comprehensive SQL Server dialect formatting tests."""
-from rhosocial.activerecord.base.derivation import TableDeriver  # noqa: E402
+from rhosocial.activerecord.backend.suggestion import column_parts
 
 import pytest
 from rhosocial.activerecord.backend.impl.sqlserver.dialect import (
@@ -927,7 +927,7 @@ class TestDialectDDL:
             columns=[
                 ColumnDefinition(dialect,
                     name="id",
-                    data_type=TableDeriver.integer_auto_increment_parts(dialect, IntegerType(dialect))[0],
+                    data_type=column_parts(dialect, IntegerType(dialect))[0],
                     constraints=[
                         ColumnConstraint(
                             dialect,
@@ -936,7 +936,7 @@ class TestDialectDDL:
                             ),
                         )
                     ],
-                 attributes=TableDeriver.integer_auto_increment_parts(dialect, IntegerType(dialect))[1]),
+                 attributes=column_parts(dialect, IntegerType(dialect))[1]),
                 ColumnDefinition(dialect,
                     name="name",
                     data_type=VarCharType(dialect, length=255),
