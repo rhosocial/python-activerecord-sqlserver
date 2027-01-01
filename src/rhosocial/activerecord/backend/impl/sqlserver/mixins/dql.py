@@ -16,6 +16,10 @@ from rhosocial.activerecord.backend.expression.statements import QueryStatement
 
 
 class SQLServerDQLMixin:
+    def supports_having_without_group_by(self) -> bool:
+        """SQL Server allows HAVING without GROUP BY (one implicit aggregated group)."""
+        return True
+
     """SQL Server SELECT / LIMIT / OFFSET formatting."""
 
     #: This module aggregates statement kinds; it answers no single question.
