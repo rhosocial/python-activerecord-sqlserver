@@ -190,6 +190,44 @@ class TestCreateIndexExpression:
         assert "[user_id]" in sql
         assert "[created_at]" in sql
 
+    def test_same_schema_index_name_is_rendered_bare(self, dialect):
+        """CREATE INDEX puts the schema on ON <table>, not on the index name."""
+        from rhosocial.activerecord.backend.expression import CreateIndexStatement
+        from rhosocial.activerecord.backend.expression.objects import Index, Table
+
+        idx = CreateIndexStatement(
+            dialect=dialect,
+            index=Index(dialect, "idx_users_email", schema_name="dbo"),
+            table=Table(dialect, "users", schema_name="dbo"),
+            columns=["email"],
+        )
+
+        sql, params = dialect.format_create_index_statement(idx)
+        assert sql == "CREATE INDEX [idx_users_email] ON [dbo].[users] ([email])"
+        assert params == ()
+
+    def test_mismatched_index_schema_is_refused(self, dialect):
+        from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
+        from rhosocial.activerecord.backend.expression import CreateIndexStatement
+        from rhosocial.activerecord.backend.expression.objects import Index, Table
+
+        idx = CreateIndexStatement(
+            dialect=dialect,
+            index=Index(dialect, "idx_users_email", schema_name="other"),
+            table=Table(dialect, "users", schema_name="dbo"),
+            columns=["email"],
+        )
+
+        with pytest.raises(UnsupportedFeatureError) as excinfo:
+            dialect.format_create_index_statement(idx)
+        assert "schema-qualified index name in CREATE INDEX" in str(excinfo.value)
+        assert excinfo.value.suggestion is not None
+        assert "name the index bare; its schema is the table's" in excinfo.value.suggestion
+
+    def test_create_index_schema_qualification_is_not_a_dialect_capability(self, dialect):
+        """SQL Server creates the index in its table's schema, so it answers False."""
+        assert dialect.supports_create_index_schema_qualification() is False
+
 
 class TestJoinClause:
     """Test cases for JOIN expression formatting."""

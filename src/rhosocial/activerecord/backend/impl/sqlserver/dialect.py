@@ -1099,12 +1099,18 @@ class SQLServerDialect(
 
         SQL Server doesn't support IF NOT EXISTS for CREATE INDEX, and has no
         index TABLESPACE concept; declared values are never silently dropped.
+        The index name is formatted through ``format_create_index_name``: an
+        index is created in its table's schema, and T-SQL has no schema
+        qualifier on the index name of ``CREATE INDEX``, so a schema the caller
+        put on the index is either carried by ``ON <table>`` or refused.
 
         Raises:
             TypeError: ``expr.index`` is not an Index. A table handed here would
                 format as a well-formed ``CREATE INDEX`` over that table's name.
             TypeError: ``expr.table`` is not a Table. An index handed here would
                 format as a well-formed ``CREATE INDEX ... ON <index>``.
+            UnsupportedFeatureError: If the index carries a schema this position
+                cannot express and the table does not carry it.
         """
         from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 
@@ -1140,7 +1146,7 @@ class SQLServerDialect(
                 parts.append(index_type)
 
         parts.append("INDEX")
-        parts.append(expr.index.to_sql()[0])
+        parts.append(self.format_create_index_name(expr))
         parts.append("ON")
         parts.append(expr.table.to_sql()[0])
 
