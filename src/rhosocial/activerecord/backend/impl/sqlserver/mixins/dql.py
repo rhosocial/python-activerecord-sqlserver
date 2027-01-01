@@ -33,6 +33,13 @@ class SQLServerDQLMixin:
         """SQL Server does not support explicit NULLS FIRST/LAST ordering."""
         return False
 
+    def default_nulls_order(self, direction):
+        """SQL Server treats NULL as the lowest value (ASC -> FIRST, DESC -> LAST)."""
+        from rhosocial.activerecord.backend.expression.query_parts.query_parts import NullsOrder, SortDirection
+
+        direction = SortDirection(direction) if isinstance(direction, str) else direction
+        return NullsOrder.LAST if direction == SortDirection.DESC else NullsOrder.FIRST
+
     def format_limit_offset_clause(self, expr: "LimitOffsetClause") -> Tuple[str, tuple]:
         """Format LIMIT/OFFSET clause for SQL Server using OFFSET FETCH syntax."""
         if expr.with_ties:
